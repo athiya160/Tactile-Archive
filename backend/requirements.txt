@@ -31,3 +31,6 @@ slowapi
 jinja2
 google-generativeai
 alembic>=1.13.0
+Pillow>=10.0.0
+pytesseract
+redis
