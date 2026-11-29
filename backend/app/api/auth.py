@@ -725,7 +725,8 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
             detail="Google OAuth server configuration is missing. GOOGLE_CLIENT_ID must be configured."
         )
         
-    # 2. Cryptographically verify Google ID Token with Google's public keys
+    # 2. Cryptographically verify Google ID Token (or Google OAuth 2.0 Access Token) with Google
+    id_info = None
     try:
         from google.oauth2 import id_token
         from google.auth.transport import requests as google_requests
@@ -746,11 +747,47 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
             token_aud = id_info.get("aud")
             if token_aud not in allowed_client_ids:
                 raise ValueError(f"Token audience '{token_aud}' is not in allowed client IDs.")
-    except Exception as e:
-        raise HTTPException(
-            status_code=401,
-            detail=f"Google ID token verification failed: {str(e)}"
-        )
+    except Exception as id_err:
+        # Fallback: Support Google OAuth 2.0 Access Token (returned by Flutter Web GIS token client)
+        try:
+            import urllib.request
+            import urllib.parse
+            import json
+
+            tokeninfo_url = f"https://oauth2.googleapis.com/tokeninfo?access_token={urllib.parse.quote(credential)}"
+            req_obj = urllib.request.Request(tokeninfo_url, headers={"User-Agent": "LibriFlow-Backend"})
+            with urllib.request.urlopen(req_obj, timeout=10) as resp:
+                token_data = json.loads(resp.read().decode())
+            
+            token_aud = token_data.get("aud") or token_data.get("azp")
+            if token_aud and token_aud not in allowed_client_ids:
+                raise ValueError(f"Access token client '{token_aud}' does not match allowed client IDs.")
+            
+            # Fetch profile details if available
+            name_val = body.get("name") or ""
+            pic_val = ""
+            try:
+                userinfo_url = "https://www.googleapis.com/oauth2/v3/userinfo"
+                u_req = urllib.request.Request(userinfo_url, headers={"Authorization": f"Bearer {credential}", "User-Agent": "LibriFlow-Backend"})
+                with urllib.request.urlopen(u_req, timeout=5) as u_resp:
+                    u_data = json.loads(u_resp.read().decode())
+                    name_val = u_data.get("name") or name_val
+                    pic_val = u_data.get("picture") or ""
+            except Exception:
+                pass
+            
+            id_info = {
+                "sub": token_data.get("sub"),
+                "email": token_data.get("email"),
+                "email_verified": token_data.get("email_verified", True),
+                "name": name_val,
+                "picture": pic_val,
+            }
+        except Exception as access_err:
+            raise HTTPException(
+                status_code=401,
+                detail=f"Google token verification failed (ID token: {str(id_err)}; Access token: {str(access_err)})"
+            )
         
     # 3. Enforce email verification and extract verified identity claims
     is_email_verified = id_info.get("email_verified")
