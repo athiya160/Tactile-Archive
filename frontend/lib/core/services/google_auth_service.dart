@@ -92,7 +92,17 @@ class GoogleAuthService {
       } catch (e) {
         debugPrint('[GoogleAuthService] Unexpected error during Google signIn: $e');
         if (!context.mounted) return false;
-        _showSnackBar(context, 'Unable to launch Google Sign-In ($e).', isError: true);
+        final errorStr = e.toString();
+        if (errorStr.contains('people.googleapis.com') || errorStr.contains('People API')) {
+          _showSnackBar(
+            context,
+            'Google People API is disabled. Please enable it in Google Cloud Console (1-click free).',
+            isError: true,
+            duration: const Duration(seconds: 8),
+          );
+        } else {
+          _showSnackBar(context, 'Unable to launch Google Sign-In ($e).', isError: true);
+        }
         return false;
       }
 
