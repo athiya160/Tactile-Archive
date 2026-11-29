@@ -32,3 +32,8 @@ def load_environment():
         # Fallback to standard dotenv loading in current working directory
         print(f"[CONFIG] Environment file {env_file} not found. Falling back to default load_dotenv()")
         load_dotenv()
+        
+    # Also load .env.local if present in the workspace root
+    root_env_local = os.path.join(os.path.dirname(base_dir), ".env.local")
+    if os.path.exists(root_env_local):
+        load_dotenv(dotenv_path=root_env_local, override=False)
