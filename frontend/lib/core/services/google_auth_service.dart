@@ -30,7 +30,7 @@ class GoogleAuthService {
 
     _instance = GoogleSignIn(
       clientId: kIsWeb ? effectiveClientId : null,
-      serverClientId: kIsWeb ? null : effectiveClientId,
+      serverClientId: effectiveClientId,
       scopes: const <String>[
         'email',
         'profile',
@@ -148,22 +148,24 @@ class GoogleAuthService {
       }
 
       final idToken = auth.idToken;
+      final accessToken = auth.accessToken;
+      final effectiveToken = (idToken != null && idToken.isNotEmpty) ? idToken : (accessToken ?? '');
 
-      if (idToken == null || idToken.isEmpty) {
-        debugPrint('[GoogleAuthService] idToken is null. Check serverClientId configuration.');
+      if (effectiveToken.isEmpty) {
+        debugPrint('[GoogleAuthService] Neither idToken nor accessToken returned.');
         if (!context.mounted) return false;
         _showSnackBar(
           context,
-          'Google did not return an ID token. Ensure OAuth serverClientId is configured for your environment.',
+          'Google did not return an authentication token. Please try signing in again.',
           isError: true,
           duration: const Duration(seconds: 5),
         );
         return false;
       }
 
-      // 3. Send ID token to secured FastAPI backend
+      // 3. Send token to secured FastAPI backend
       final error = await ApiService.loginWithGoogle(
-        credential: idToken,
+        credential: effectiveToken,
         personaHint: personaHint,
         email: googleAccount.email,
         name: googleAccount.displayName,
