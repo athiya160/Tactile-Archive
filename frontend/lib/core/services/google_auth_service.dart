@@ -14,7 +14,7 @@ class GoogleAuthService {
   /// Pass via `--dart-define=GOOGLE_CLIENT_ID=your_client_id.apps.googleusercontent.com`
   static const String configuredClientId = String.fromEnvironment(
     'GOOGLE_CLIENT_ID',
-    defaultValue: '627667915511-e2hq9dqgnjhl9b9fje15nddeoau2v8q3.apps.googleusercontent.com',
+    defaultValue: '627667915511-dl5snr3a3h068d1ul6pg8a9l0duekc8u.apps.googleusercontent.com',
   );
 
   static GoogleSignIn? _instance;

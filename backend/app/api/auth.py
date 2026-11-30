@@ -710,7 +710,7 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
     credential = credential.strip()
     
     # 1. Retrieve configured and allowed Google Client IDs (fail-closed if missing)
-    DEFAULT_GOOGLE_CLIENT_ID = "627667915511-e2hq9dqgnjhl9b9fje15nddeoau2v8q3.apps.googleusercontent.com"
+    DEFAULT_GOOGLE_CLIENT_ID = "627667915511-dl5snr3a3h068d1ul6pg8a9l0duekc8u.apps.googleusercontent.com,627667915511-e2hq9dqgnjhl9b9fje15nddeoau2v8q3.apps.googleusercontent.com"
     client_id_env = os.getenv("GOOGLE_CLIENT_ID", DEFAULT_GOOGLE_CLIENT_ID).strip()
     client_ids_env = os.getenv("GOOGLE_CLIENT_IDS", "").strip()
     allowed_client_ids = []
