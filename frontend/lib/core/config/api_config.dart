@@ -42,7 +42,10 @@ class ApiConfig {
   ///
   /// Never logs or displays sensitive tokens, credentials, or keys.
   static String resolveProductionApiUrl({String? explicitUrl}) {
-    const compileTimeUrl = String.fromEnvironment('API_URL');
+    const compileTimeUrl = String.fromEnvironment(
+      'API_URL',
+      defaultValue: 'https://tactile-archive.onrender.com',
+    );
     final rawUrl = (explicitUrl ?? compileTimeUrl).trim();
 
     if (rawUrl.isEmpty) {

@@ -14,7 +14,10 @@ import '../data/mock_catalog_datasource.dart';
 import '../../features/home/domain/entities/book.dart';
 
 // Mapped dynamically via build configurations or emulator/localhost defaults
-const String _envApiUrl = String.fromEnvironment('API_URL');
+const String _envApiUrl = String.fromEnvironment(
+  'API_URL',
+  defaultValue: 'https://tactile-archive.onrender.com',
+);
 
 String getDefaultBaseUrl() {
   if (_envApiUrl.isNotEmpty) {
