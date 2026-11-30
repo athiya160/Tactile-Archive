@@ -6,6 +6,7 @@ from typing import List, Tuple, Optional
 DEFAULT_PROD_ORIGINS = [
     "https://libriflow.app",
     "https://www.libriflow.app",
+    "https://tactile-archive.vercel.app",
     "https://the-tactile-archive-production.up.railway.app",
 ]
 
@@ -21,11 +22,12 @@ DEFAULT_DEV_ORIGINS = [
     "http://127.0.0.1:8080",
     "https://libriflow.app",
     "https://www.libriflow.app",
+    "https://tactile-archive.vercel.app",
     "https://the-tactile-archive-production.up.railway.app",
 ]
 
-# Anchored regex for production: only HTTPS, only libriflow.app apex and subdomains
-PROD_ORIGIN_REGEX = r"^https://([a-zA-Z0-9-]+\.)*libriflow\.app$"
+# Anchored regex for production: HTTPS for libriflow.app and vercel.app subdomains
+PROD_ORIGIN_REGEX = r"^https://([a-zA-Z0-9-]+\.)*(libriflow\.app|vercel\.app)$"
 
 # Anchored regex for development: localhost, 127.0.0.1, 10.* and 192.168.* LAN IPs with optional port
 DEV_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?$"
