@@ -98,49 +98,44 @@ class _GlobalChatbotOverlayState extends State<GlobalChatbotOverlay> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: AppRouter.router.routerDelegate,
-      builder: (context, _) {
-        final currentPath = GlobalChatbotOverlay.getCurrentPath();
-        final showChatbot = GlobalChatbotOverlay.shouldShowChatbot(currentPath);
+    final currentPath = GlobalChatbotOverlay.getCurrentPath();
+    final showChatbot = GlobalChatbotOverlay.shouldShowChatbot(currentPath);
 
-        final mediaQuery = MediaQuery.of(context);
-        final screenWidth = mediaQuery.size.width;
-        final isDesktop = screenWidth >= 700;
-        final isShell = GlobalChatbotOverlay.isShellRoute(currentPath);
-        final paddingBottom = mediaQuery.padding.bottom;
-        final keyboardHeight = mediaQuery.viewInsets.bottom;
+    final mediaQuery = MediaQuery.of(context);
+    final screenWidth = mediaQuery.size.width;
+    final isDesktop = screenWidth >= 700;
+    final isShell = GlobalChatbotOverlay.isShellRoute(currentPath);
+    final paddingBottom = mediaQuery.padding.bottom;
+    final keyboardHeight = mediaQuery.viewInsets.bottom;
 
-        // On mobile, if on a shell route, elevate 84px to clear the bottom navigation bar.
-        // On non-shell routes (like /book/:id, /provider, /admin), elevate 24px + safe area.
-        // When open, position neatly above the bottom edge and keyboard.
-        final bottomOffset = isDesktop
-            ? 24.0
-            : (_isChatOpen
-                ? (8.0 + keyboardHeight)
-                : (isShell ? (84.0 + paddingBottom) : (24.0 + paddingBottom)));
-        final rightOffset = isDesktop ? 24.0 : (_isChatOpen ? 12.0 : 16.0);
-        final leftOffset = isDesktop ? null : (_isChatOpen ? 12.0 : null);
+    // On mobile, if on a shell route, elevate 84px to clear the bottom navigation bar.
+    // On non-shell routes (like /book/:id, /provider, /admin), elevate 24px + safe area.
+    // When open, position neatly above the bottom edge and keyboard.
+    final bottomOffset = isDesktop
+        ? 24.0
+        : (_isChatOpen
+            ? (8.0 + keyboardHeight)
+            : (isShell ? (84.0 + paddingBottom) : (24.0 + paddingBottom)));
+    final rightOffset = isDesktop ? 24.0 : (_isChatOpen ? 12.0 : 16.0);
+    final leftOffset = isDesktop ? null : (_isChatOpen ? 12.0 : null);
 
-        return Stack(
-          children: [
-            if (widget.child != null) widget.child!,
-            if (showChatbot)
-              Positioned(
-                key: const ValueKey('global_floating_chatbot_positioned'),
-                left: leftOffset,
-                right: rightOffset,
-                bottom: bottomOffset,
-                child: FloatingChatbot(
-                  key: const ValueKey('global_floating_chatbot'),
-                  currentRoute: currentPath,
-                  isOpen: _isChatOpen,
-                  onToggle: _handleToggle,
-                ),
-              ),
-          ],
-        );
-      },
+    return Stack(
+      children: [
+        if (widget.child != null) widget.child!,
+        if (showChatbot)
+          Positioned(
+            key: const ValueKey('global_floating_chatbot_positioned'),
+            left: leftOffset,
+            right: rightOffset,
+            bottom: bottomOffset,
+            child: FloatingChatbot(
+              key: const ValueKey('global_floating_chatbot'),
+              currentRoute: currentPath,
+              isOpen: _isChatOpen,
+              onToggle: _handleToggle,
+            ),
+          ),
+      ],
     );
   }
 }
