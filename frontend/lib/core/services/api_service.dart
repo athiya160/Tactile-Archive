@@ -8,7 +8,7 @@ import '../network/api_client.dart';
 
 enum UserRole { customer, provider, none }
 
-enum UserType { student, reader }
+enum UserType { customer, student, reader }
 
 class ApiResponse {
   final int statusCode;
@@ -212,8 +212,8 @@ class ApiService {
   static String? token;
   static String? refreshToken;
   static UserRole role = UserRole.none;
-  static UserType userType = UserType.reader;
-  static UserType activeExperience = UserType.reader;
+  static UserType userType = UserType.customer;
+  static UserType activeExperience = UserType.customer;
   static bool providerEnabled = false;
   static String providerStatus = 'not_enrolled';
   static bool onboardingCompleted = false;
@@ -320,10 +320,10 @@ class ApiService {
   static final roleState = ValueNotifier<UserRole>(UserRole.none);
 
   /// Reactive user type state
-  static final userTypeState = ValueNotifier<UserType>(UserType.reader);
+  static final userTypeState = ValueNotifier<UserType>(UserType.customer);
 
-  /// Reactive active experience state (Student or Reader dashboard)
-  static final experienceState = ValueNotifier<UserType>(UserType.reader);
+  /// Reactive active experience state (Customer, Student, or Reader dashboard)
+  static final experienceState = ValueNotifier<UserType>(UserType.customer);
 
   /// Reactive provider capability state
   static final providerState = ValueNotifier<bool>(false);
@@ -345,6 +345,20 @@ class ApiService {
 
   static bool get isProvider =>
       role == UserRole.provider || (providerEnabled && providerStatus == 'active');
+
+  static bool get isCustomer => !isProvider && activeExperience == UserType.customer;
+  static bool get isStudent => !isProvider && activeExperience == UserType.student;
+  static bool get isReader => !isProvider && activeExperience == UserType.reader;
+  static bool get isLender => isProvider || providerEnabled;
+
+  static UserType parseUserType(dynamic val, {UserType defaultType = UserType.customer}) {
+    if (val == null) return defaultType;
+    final s = val.toString().toLowerCase().trim();
+    if (s == 'student') return UserType.student;
+    if (s == 'reader') return UserType.reader;
+    if (s == 'customer') return UserType.customer;
+    return defaultType;
+  }
 
   /// Sets guest mode flag — persists across hot reloads.
   static void setGuestMode(bool value) {
@@ -391,17 +405,11 @@ class ApiService {
     }
     final savedType = prefs.getString(_personaKey) ?? prefs.getString(_userTypeKey);
     if (savedType != null) {
-      userType = UserType.values.firstWhere(
-        (e) => e.name == savedType,
-        orElse: () => UserType.reader,
-      );
+      userType = parseUserType(savedType, defaultType: UserType.customer);
     }
     final savedExp = prefs.getString(_experienceKey) ?? savedType;
     if (savedExp != null) {
-      activeExperience = UserType.values.firstWhere(
-        (e) => e.name == savedExp,
-        orElse: () => userType,
-      );
+      activeExperience = parseUserType(savedExp, defaultType: userType);
     } else {
       activeExperience = userType;
     }
@@ -440,7 +448,7 @@ class ApiService {
     String t,
     UserRole r, {
     String? name,
-    UserType uType = UserType.reader,
+    UserType uType = UserType.customer,
     UserType? exp,
     bool onboarding = false,
     bool provEnabled = false,
@@ -602,8 +610,8 @@ class ApiService {
     studentProfileData = null;
     authState.value = false;
     roleState.value = UserRole.none;
-    userTypeState.value = UserType.reader;
-    experienceState.value = UserType.reader;
+    userTypeState.value = UserType.customer;
+    experienceState.value = UserType.customer;
     providerState.value = false;
     onboardingState.value = false;
     _isGuest = false;
@@ -647,12 +655,10 @@ class ApiService {
         final userRole = data['role'] == 'provider'
             ? UserRole.provider
             : UserRole.customer;
-        final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'reader';
-        final parsedUserType =
-            uTypeStr == 'student' ? UserType.student : UserType.reader;
+        final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
+        final parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
         final expStr = data['active_experience'] ?? uTypeStr;
-        final parsedExp =
-            expStr == 'student' ? UserType.student : UserType.reader;
+        final parsedExp = parseUserType(expStr, defaultType: parsedUserType);
         final isProv = data['provider_enabled'] == true || data['role'] == 'provider';
         final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
         final isCompleted = data['onboarding_completed'] == true;
@@ -737,9 +743,8 @@ class ApiService {
         final userRole = data['role'] == 'provider'
             ? UserRole.provider
             : UserRole.customer;
-        final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'reader';
-        final parsedUserType =
-            uTypeStr == 'student' ? UserType.student : UserType.reader;
+        final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
+        final parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
         final isCompleted = data['onboarding_completed'] == true;
         final isAdm = data['is_admin'] == true;
         final isProv = data['provider_enabled'] == true || userRole == UserRole.provider;
@@ -923,9 +928,8 @@ class ApiService {
         final userRole = data['role'] == 'provider'
             ? UserRole.provider
             : UserRole.customer;
-        final uTypeStr = data['persona'] ?? data['user_type'] ?? 'reader';
-        final parsedUserType =
-            uTypeStr == 'student' ? UserType.student : UserType.reader;
+        final uTypeStr = data['persona'] ?? data['user_type'] ?? 'customer';
+        final parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
         final isCompleted = data['onboarding_completed'] == true;
 
         await _saveSession(
@@ -1031,9 +1035,7 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        userType = data['user_type'] == 'student'
-            ? UserType.student
-            : UserType.reader;
+        userType = parseUserType(data['user_type'], defaultType: newType);
         onboardingCompleted = data['onboarding_completed'] == true;
 
         final prefs = await SharedPreferences.getInstance();
@@ -1174,7 +1176,7 @@ class ApiService {
         }
         final pStr = data['persona'] ?? data['user_type'];
         if (pStr != null) {
-          userType = pStr == 'student' ? UserType.student : UserType.reader;
+          userType = parseUserType(pStr, defaultType: userType);
           userTypeState.value = userType;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(_userTypeKey, userType.name);
@@ -1182,7 +1184,7 @@ class ApiService {
         }
         final expStr = data['active_experience'] ?? pStr;
         if (expStr != null) {
-          activeExperience = expStr == 'student' ? UserType.student : UserType.reader;
+          activeExperience = parseUserType(expStr, defaultType: activeExperience);
           experienceState.value = activeExperience;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(_experienceKey, activeExperience.name);
@@ -2065,6 +2067,23 @@ class ApiService {
     } else {
       debugPrint('[API] uploadBookImages failed: ${response.statusCode} ${response.body}');
       throw Exception("Failed to upload book images.");
+    }
+  }
+
+  static Future<String> uploadVideoBytes(List<int> bytes, String filename) async {
+    final request = http.MultipartRequest('POST', Uri.parse("$baseUrl/uploads/video"));
+    request.headers.addAll(_headers());
+    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+
+    final streamedResponse = await request.send();
+    final response = await http.Response.fromStream(streamedResponse);
+
+    if (response.statusCode == 200) {
+      final jsonResponse = jsonDecode(response.body);
+      return jsonResponse['url'] as String;
+    } else {
+      debugPrint('[API] uploadVideoBytes failed: ${response.statusCode} ${response.body}');
+      throw Exception("Failed to upload book condition video: ${response.body}");
     }
   }
 

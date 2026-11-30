@@ -72,6 +72,9 @@ def get_provider_dashboard(
     my_book_ids = [b.id for b in my_books]
     
     total_listings = len(my_books)
+    active_listings = sum(1 for b in my_books if b.approval_status == "approved" and (b.stock or 0) > 0)
+    pending_approval = sum(1 for b in my_books if b.approval_status == "pending_approval")
+    rejected_listings = sum(1 for b in my_books if b.approval_status == "rejected")
     available_books = sum(1 for b in my_books if (b.stock or 0) > 0)
     
     active_rentals = db.query(RentalOrder).filter(
@@ -130,6 +133,9 @@ def get_provider_dashboard(
         "total_reviews": len(reviews),
         "metrics": {
             "total_listings": total_listings,
+            "active_listings": active_listings,
+            "pending_approval": pending_approval,
+            "rejected_listings": rejected_listings,
             "available_books": available_books,
             "rentals_count": active_rentals,
             "sold_count": sold_count,

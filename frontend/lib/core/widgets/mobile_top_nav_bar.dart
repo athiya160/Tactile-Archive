@@ -394,7 +394,9 @@ class TactileMobileDrawer extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                isStudent ? '🎓 Student Mode' : '📖 Reader Mode',
+                                isStudent
+                                    ? '🎓 Student Mode'
+                                    : (activeExp == UserType.reader ? '📖 Reader Mode' : '🛍️ Customer Mode'),
                                 style: GoogleFonts.inter(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
@@ -442,14 +444,16 @@ class TactileMobileDrawer extends StatelessWidget {
                 child: Row(
                   children: [
                     Icon(
-                      isStudent ? Icons.auto_stories_outlined : Icons.school_outlined,
+                      activeExp == UserType.student
+                          ? Icons.school_outlined
+                          : (activeExp == UserType.reader ? Icons.auto_stories_outlined : Icons.shopping_bag_outlined),
                       size: 16,
                       color: DSColors.deepForestGreen,
                     ),
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        isStudent ? 'Switch to Reader Experience' : 'Switch to Student Experience',
+                        'Experience: ${activeExp.name.toUpperCase()}',
                         style: GoogleFonts.inter(
                           fontSize: 11,
                           fontWeight: FontWeight.w600,
@@ -457,15 +461,35 @@ class TactileMobileDrawer extends StatelessWidget {
                         ),
                       ),
                     ),
-                    InkWell(
-                      onTap: () async {
+                    PopupMenuButton<UserType>(
+                      tooltip: 'Change Experience',
+                      onSelected: (target) async {
                         Navigator.pop(context);
-                        final target = isStudent ? UserType.reader : UserType.student;
                         await ApiService.switchExperience(target);
                         if (context.mounted) {
-                          context.go(target == UserType.student ? '/student' : '/reader');
+                          if (target == UserType.student) {
+                            context.go('/student');
+                          } else if (target == UserType.reader) {
+                            context.go('/reader');
+                          } else {
+                            context.go('/customer');
+                          }
                         }
                       },
+                      itemBuilder: (context) => [
+                        const PopupMenuItem(
+                          value: UserType.customer,
+                          child: Text('Customer Experience'),
+                        ),
+                        const PopupMenuItem(
+                          value: UserType.student,
+                          child: Text('Student Experience'),
+                        ),
+                        const PopupMenuItem(
+                          value: UserType.reader,
+                          child: Text('Reader Experience'),
+                        ),
+                      ],
                       child: Container(
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                         decoration: BoxDecoration(
@@ -557,44 +581,98 @@ class TactileMobileDrawer extends StatelessWidget {
                     ),
 
                     const Divider(height: 20, indent: 16, endIndent: 16),
-                    const _DrawerSectionHeader(title: 'Marketplace & Sharing'),
+                    const _DrawerSectionHeader(title: 'Marketplace & Provider Studio'),
                     _DrawerItem(
                       icon: Icons.storefront_outlined,
                       label: 'Peer Marketplace',
-                      isActive: location == '/',
+                      isActive: location == '/' || location == '/customer',
                       onTap: () {
                         Navigator.pop(context);
-                        context.go('/');
+                        context.go('/customer');
                       },
                     ),
                     _DrawerItem(
-                      icon: Icons.swap_horiz_rounded,
-                      label: 'Free Book Swaps',
-                      isActive: false,
-                      badge: 'FREE',
-                      badgeColor: DSColors.secondaryGreen,
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/browse?swap=true');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.sell_outlined,
-                      label: 'Sell or Lend Textbooks',
-                      isActive: location.startsWith('/sell'),
-                      badge: 'EARN',
+                      icon: Icons.store_outlined,
+                      label: hasProvider ? 'Provider Studio' : 'Become a Provider',
+                      isActive: location.startsWith('/provider'),
+                      badge: hasProvider ? 'STUDIO' : 'JOIN',
                       badgeColor: DSColors.accentTerracotta,
                       onTap: () {
                         Navigator.pop(context);
                         if (hasProvider) {
-                          context.go('/sell');
+                          context.go('/provider');
+                        } else {
+                          context.go('/profile');
+                        }
+                      },
+                    ),
+                  ] else if (activeExp == UserType.customer) ...[
+                    // 2. GENERAL CUSTOMER MARKETPLACE (NO STUDENT CONTROLS)
+                    const _DrawerSectionHeader(title: 'Customer Marketplace'),
+                    _DrawerItem(
+                      icon: Icons.explore_outlined,
+                      label: 'Explore Marketplace',
+                      isActive: location == '/customer' || location == '/',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/customer');
+                      },
+                    ),
+                    _DrawerItem(
+                      icon: Icons.search_outlined,
+                      label: 'Search Books',
+                      isActive: location == '/browse',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/browse');
+                      },
+                    ),
+                    _DrawerItem(
+                      icon: Icons.category_outlined,
+                      label: 'Browse Categories',
+                      isActive: location == '/categories',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/categories');
+                      },
+                    ),
+                    _DrawerItem(
+                      icon: Icons.local_shipping_outlined,
+                      label: 'Buy, Rent & Borrow',
+                      isActive: location == '/browse',
+                      badge: 'ALL',
+                      badgeColor: DSColors.secondaryGreen,
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/browse');
+                      },
+                    ),
+                    _DrawerItem(
+                      icon: Icons.receipt_long_outlined,
+                      label: 'My Orders & Rentals',
+                      isActive: location == '/order-history',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/order-history');
+                      },
+                    ),
+                    _DrawerItem(
+                      icon: Icons.store_outlined,
+                      label: hasProvider ? 'Provider Studio' : 'Become a Provider',
+                      isActive: location.startsWith('/provider'),
+                      badge: hasProvider ? 'STUDIO' : 'JOIN',
+                      badgeColor: DSColors.accentTerracotta,
+                      onTap: () {
+                        Navigator.pop(context);
+                        if (hasProvider) {
+                          context.go('/provider');
                         } else {
                           context.go('/profile');
                         }
                       },
                     ),
                   ] else ...[
-                    // 1. READER LIVING BOOKSHELF & DISCOVERY
+                    // 3. READER LIVING BOOKSHELF & DISCOVERY (NO STUDENT SWITCHING)
                     const _DrawerSectionHeader(title: 'Living Bookshelf & Reading'),
                     _DrawerItem(
                       icon: Icons.home_outlined,
@@ -624,28 +702,6 @@ class TactileMobileDrawer extends StatelessWidget {
                       },
                     ),
                     _DrawerItem(
-                      icon: Icons.auto_awesome,
-                      label: 'AI Reading Concierge',
-                      isActive: location == '/ai-concierge',
-                      badge: 'CONCIERGE',
-                      badgeColor: const Color(0xFFD69E2E),
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push('/ai-concierge');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.psychology_outlined,
-                      label: 'AI Mood Match & Ambience',
-                      isActive: location == '/mood-match',
-                      badge: 'AI MATCH',
-                      badgeColor: const Color(0xFF2E7D32),
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push('/mood-match');
-                      },
-                    ),
-                    _DrawerItem(
                       icon: Icons.military_tech_outlined,
                       label: 'Reader Passport & Goals',
                       isActive: location == '/passport',
@@ -657,18 +713,6 @@ class TactileMobileDrawer extends StatelessWidget {
                       },
                     ),
                     _DrawerItem(
-                      icon: Icons.location_on_outlined,
-                      label: 'Community Exchange Hubs',
-                      isActive: location == '/exchange-map',
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/exchange-map');
-                      },
-                    ),
-
-                    const Divider(height: 20, indent: 16, endIndent: 16),
-                    const _DrawerSectionHeader(title: 'Marketplace & Capabilities'),
-                    _DrawerItem(
                       icon: Icons.category_outlined,
                       label: 'Book Categories',
                       isActive: location == '/categories',
@@ -678,26 +722,15 @@ class TactileMobileDrawer extends StatelessWidget {
                       },
                     ),
                     _DrawerItem(
-                      icon: Icons.swap_horiz_rounded,
-                      label: 'Free Community Swaps',
-                      isActive: false,
-                      badge: 'FREE',
-                      badgeColor: DSColors.secondaryGreen,
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/browse?swap=true');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.sell_outlined,
-                      label: 'Sell or Lend Books',
-                      isActive: location.startsWith('/sell'),
-                      badge: 'EARN',
+                      icon: Icons.store_outlined,
+                      label: hasProvider ? 'Provider Studio' : 'Become a Provider',
+                      isActive: location.startsWith('/provider'),
+                      badge: hasProvider ? 'STUDIO' : 'JOIN',
                       badgeColor: DSColors.accentTerracotta,
                       onTap: () {
                         Navigator.pop(context);
                         if (hasProvider) {
-                          context.go('/sell');
+                          context.go('/provider');
                         } else {
                           context.go('/profile');
                         }
@@ -705,22 +738,20 @@ class TactileMobileDrawer extends StatelessWidget {
                     ),
                   ],
 
-                  if (hasProvider) ...[
-                    const Divider(height: 20, indent: 16, endIndent: 16),
-                    const _DrawerSectionHeader(title: 'Provider Portal'),
-                    _DrawerItem(
-                      icon: Icons.storefront_outlined,
-                      label: 'Provider Operating Hub',
-                      isActive: location == '/provider',
-                      iconColor: const Color(0xFF2E7D32),
-                      badge: 'ACTIVE',
-                      badgeColor: const Color(0xFF2E7D32),
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push('/provider');
-                      },
-                    ),
-                  ],
+                  const Divider(height: 20, indent: 16, endIndent: 16),
+                  const _DrawerSectionHeader(title: 'Lender & Provider Hub'),
+                  _DrawerItem(
+                    icon: Icons.storefront_outlined,
+                    label: hasProvider ? 'Lender Operating Hub' : 'Become a Lender / Provider',
+                    isActive: location == '/lender' || location == '/provider',
+                    iconColor: const Color(0xFF2E7D32),
+                    badge: hasProvider ? 'ACTIVE' : 'EARN',
+                    badgeColor: const Color(0xFF2E7D32),
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.push('/lender');
+                    },
+                  ),
 
                   const Divider(height: 20, indent: 16, endIndent: 16),
 

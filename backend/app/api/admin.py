@@ -255,7 +255,7 @@ def get_pending_books(db: Session = Depends(get_db), admin: User = Depends(requi
 @router.post("/books/{book_id}/approve")
 def approve_book(
     book_id: int,
-    data: AdminBookApprovalRequest,
+    data: Optional[AdminBookApprovalRequest] = None,
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
@@ -265,7 +265,7 @@ def approve_book(
         
     book.approval_status = "approved"
     book.condition_verification = "verified"
-    if data.notes:
+    if data and data.notes:
         book.verification_notes = data.notes
         
     db.commit()
@@ -275,7 +275,7 @@ def approve_book(
 @router.post("/books/{book_id}/reject")
 def reject_book(
     book_id: int,
-    data: AdminBookApprovalRequest,
+    data: Optional[AdminBookApprovalRequest] = None,
     db: Session = Depends(get_db),
     admin: User = Depends(require_admin)
 ):
@@ -285,7 +285,7 @@ def reject_book(
         
     book.approval_status = "rejected"
     book.condition_verification = "rejected"
-    if data.notes:
+    if data and data.notes:
         book.verification_notes = data.notes
         
     db.commit()

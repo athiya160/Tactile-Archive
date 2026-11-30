@@ -125,7 +125,7 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
-          'Provider Operating Hub',
+          'Lender & Provider Hub',
           style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.bold),
         ),
         actions: [
@@ -551,9 +551,12 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
   Widget _buildMetricsGrid() {
     final metrics = _dashboardData['metrics'] ?? {};
     final totalListings = metrics['total_listings'] ?? 0;
-    final totalEarnings = metrics['total_earnings'] ?? 0.0;
-    final rentalsCount = metrics['rentals_count'] ?? 0;
+    final activeListings = metrics['active_listings'] ?? metrics['available_books'] ?? 0;
+    final pendingApproval = metrics['pending_approval'] ?? 0;
+    final rejectedListings = metrics['rejected_listings'] ?? 0;
     final soldCount = metrics['sold_count'] ?? 0;
+    final rentalsCount = metrics['rentals_count'] ?? 0;
+    final totalEarnings = metrics['total_earnings'] ?? 0.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -566,10 +569,14 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
           physics: const NeverScrollableScrollPhysics(),
           childAspectRatio: isCompact ? 1.6 : 1.8,
           children: [
-            _buildMetricTile('$totalListings', 'Listings', Icons.collections_bookmark_outlined, DSColors.deepForestGreen),
-            _buildMetricTile('$rentalsCount', 'Active Rentals', Icons.cached, DSColors.success),
+            _buildMetricTile('$totalListings', 'Total Listings', Icons.collections_bookmark_outlined, DSColors.deepForestGreen),
+            _buildMetricTile('$activeListings', 'Active / In Stock', Icons.check_circle_outline, DSColors.success),
+            _buildMetricTile('$pendingApproval', 'Pending Review', Icons.hourglass_empty_rounded, const Color(0xFFE67E22)),
+            _buildMetricTile('$rejectedListings', 'Rejected / Revisions', Icons.error_outline_rounded, Colors.redAccent),
             _buildMetricTile('$soldCount', 'Books Sold', Icons.sell_outlined, DSColors.terracotta),
-            _buildMetricTile('₹${totalEarnings.toInt()}', 'Earnings', Icons.account_balance_wallet_outlined, const Color(0xFFD69E2E)),
+            _buildMetricTile('$rentalsCount', 'Active Rentals', Icons.cached, const Color(0xFF2B6CB0)),
+            _buildMetricTile('${_requests.length}', 'Lending / Orders', Icons.volunteer_activism, const Color(0xFFB7791F)),
+            _buildMetricTile('₹${totalEarnings.toInt()}', 'Total Earnings', Icons.account_balance_wallet_outlined, const Color(0xFFD69E2E)),
           ],
         );
       },
@@ -887,19 +894,29 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                 children: [
                   {'label': 'All', 'filter': 'All', 'count': _inventory.length},
                   {
-                    'label': 'Available / Active',
-                    'filter': 'Active / Available',
-                    'count': _inventory.where((b) => (b['stock'] ?? 1) > 0 && (b['approval_status'] ?? '').toString().toLowerCase() != 'pending_approval' && (b['approval_status'] ?? '').toString().toLowerCase() != 'rejected').length
+                    'label': 'Active',
+                    'filter': 'Active',
+                    'count': _inventory.where((b) => (b['stock'] ?? 1) > 0 && (b['approval_status'] ?? '').toString().toLowerCase() == 'approved').length
                   },
                   {
-                    'label': 'Pending Approval',
+                    'label': 'Pending Review',
                     'filter': 'Pending Review',
                     'count': _inventory.where((b) => (b['approval_status'] ?? '').toString().toLowerCase() == 'pending_approval').length
                   },
                   {
-                    'label': 'Unavailable / Sold',
-                    'filter': 'Unavailable / Sold',
-                    'count': _inventory.where((b) => (b['stock'] ?? 1) <= 0 || (b['approval_status'] ?? '').toString().toLowerCase() == 'rejected').length
+                    'label': 'Draft',
+                    'filter': 'Draft',
+                    'count': _inventory.where((b) => (b['approval_status'] ?? '').toString().toLowerCase() == 'draft').length
+                  },
+                  {
+                    'label': 'Sold / Out of Stock',
+                    'filter': 'Sold',
+                    'count': _inventory.where((b) => (b['stock'] ?? 1) <= 0).length
+                  },
+                  {
+                    'label': 'Rejected',
+                    'filter': 'Rejected',
+                    'count': _inventory.where((b) => (b['approval_status'] ?? '').toString().toLowerCase() == 'rejected').length
                   },
                 ].map((item) {
                   final String filter = item['filter'] as String;
@@ -965,14 +982,20 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                 ..._inventory.where((b) {
                   final int stock = b['stock'] ?? 1;
                   final String approval = (b['approval_status'] ?? 'approved').toString().toLowerCase();
-                  if (_inventoryFilter == 'Active / Available') {
-                    return stock > 0 && approval != 'pending_approval' && approval != 'rejected';
+                  if (_inventoryFilter == 'Active') {
+                    return stock > 0 && approval == 'approved';
                   }
                   if (_inventoryFilter == 'Pending Review') {
                     return approval == 'pending_approval';
                   }
-                  if (_inventoryFilter == 'Unavailable / Sold') {
-                    return stock <= 0 || approval == 'rejected';
+                  if (_inventoryFilter == 'Draft') {
+                    return approval == 'draft';
+                  }
+                  if (_inventoryFilter == 'Sold') {
+                    return stock <= 0;
+                  }
+                  if (_inventoryFilter == 'Rejected') {
+                    return approval == 'rejected';
                   }
                   return true;
                 }).map((b) {

@@ -115,9 +115,27 @@ def serialize_book(book: Book, user_id: Optional[int] = None, db: Optional[Sessi
     is_approved = (book.approval_status or "approved") == "approved"
     is_available = is_in_stock and is_approved
 
-    can_buy = is_available and (book.price or 0.0) > 0.0 and listing_type in ["forSale", "forRent"]
-    can_rent = is_available and listing_type in ["forRent", "forSale"]
-    can_borrow = is_available and (listing_type in ["donate", "borrow"] or (book.description and "borrow" in book.description.lower()))
+    comm_listing_type = getattr(book, "listing_type", None) or "sell"
+    if comm_listing_type == "sell":
+        can_buy = is_available and (book.price or 0.0) > 0.0
+        can_rent = False
+        can_borrow = False
+    elif comm_listing_type == "rent":
+        can_buy = False
+        can_rent = is_available
+        can_borrow = False
+    elif comm_listing_type in ["lend", "borrow", "donate"]:
+        can_buy = False
+        can_rent = False
+        can_borrow = is_available
+    elif comm_listing_type == "all":
+        can_buy = is_available and (book.price or 0.0) > 0.0
+        can_rent = is_available
+        can_borrow = is_available
+    else:
+        can_buy = is_available and (book.price or 0.0) > 0.0 and listing_type in ["forSale", "forRent"]
+        can_rent = is_available and listing_type in ["forRent", "forSale"]
+        can_borrow = is_available and (listing_type in ["donate", "borrow"] or (book.description and "borrow" in book.description.lower()))
 
     base_price = book.price or 0.0
     rental_options = {
@@ -169,6 +187,20 @@ def serialize_book(book: Book, user_id: Optional[int] = None, db: Optional[Sessi
         "can_rent": can_rent,
         "can_borrow": can_borrow,
         "rental_options": rental_options,
+        "listing_type": comm_listing_type,
+        "video_url": getattr(book, "video_url", None),
+        "rental_price": getattr(book, "rental_price", 0.0) or (book.price if listing_type == "forRent" else 0.0),
+        "rental_duration": getattr(book, "rental_duration", "weekly") or "weekly",
+        "min_rental_days": getattr(book, "min_rental_days", 7) or 7,
+        "max_rental_days": getattr(book, "max_rental_days", 30) or 30,
+        "security_deposit": getattr(book, "security_deposit", 0.0) or rental_options["deposit"],
+        "rental_terms": getattr(book, "rental_terms", None),
+        "lending_duration_days": getattr(book, "lending_duration_days", 14) or 14,
+        "lending_terms": getattr(book, "lending_terms", None),
+        "is_price_negotiable": bool(getattr(book, "is_price_negotiable", False)),
+        "shipping_preference": getattr(book, "shipping_preference", "both") or "both",
+        "defects_description": getattr(book, "defects_description", None),
+        "binding_type": getattr(book, "binding_type", None),
     }
 
 # 🔒 Add Book (Protected)
@@ -178,15 +210,31 @@ def add_book(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user)
 ):
-    # Auto-approve all books for demonstration purposes
-    status = "approved"
-    verification = "verified"
+    # Enforce Provider mode or capability
+    if not (user.is_admin or user.role == "provider" or getattr(user, "provider_enabled", False)):
+        # Auto-activate provider capability if user is customer listing a book
+        user.provider_enabled = True
+        user.provider_status = "active"
+        db.commit()
+
+    # Listings submitted by providers enter pending_approval for review, unless admin
+    status = "approved" if user.is_admin else "pending_approval"
+    verification = "verified" if user.is_admin else "pending"
+
+    # Resolve intention / listing type
+    l_type = (book.listing_type or book.listingType or "sell").lower()
+    if l_type in ["sell", "forsale"]:
+        l_type = "sell"
+    elif l_type in ["rent", "forrent"]:
+        l_type = "rent"
+    elif l_type in ["lend", "borrow", "donate"]:
+        l_type = "lend"
 
     new_book = Book(
         title=book.title,
         author=book.author,
         description=book.description,
-        price=book.price,
+        price=book.price or 0.0,
         category=book.category.strip().title() if book.category else None,
         cover_url=book.resolved_cover_url,
         stock=book.stock if book.stock is not None else 1,
@@ -198,7 +246,21 @@ def add_book(
         condition=book.condition,
         owner_id=user.id,
         approval_status=status,
-        condition_verification=verification
+        condition_verification=verification,
+        video_url=book.video_url,
+        listing_type=l_type,
+        rental_price=book.rental_price or 0.0,
+        rental_duration=book.rental_duration or "weekly",
+        min_rental_days=book.min_rental_days or 7,
+        max_rental_days=book.max_rental_days or 30,
+        security_deposit=book.security_deposit or 0.0,
+        rental_terms=book.rental_terms,
+        lending_duration_days=book.lending_duration_days or 14,
+        lending_terms=book.lending_terms,
+        is_price_negotiable=bool(book.is_price_negotiable),
+        shipping_preference=book.shipping_preference or "both",
+        defects_description=book.defects_description,
+        binding_type=book.binding_type,
     )
     db.add(new_book)
     db.commit()
@@ -325,16 +387,31 @@ def _build_book_query(
     if listing_type and listing_type.strip() and listing_type.strip().lower() != "all":
         lt = listing_type.strip().lower()
         if lt in ["forsale", "sale", "buy"]:
-            query = query.filter(Book.price >= 5.0)
+            query = query.filter(
+                or_(
+                    Book.listing_type.in_(["sell", "forSale", "all"]),
+                    Book.price >= 5.0
+                )
+            )
         elif lt in ["forrent", "rent", "rental"]:
             query = query.filter(
                 or_(
+                    Book.listing_type.in_(["rent", "forRent", "all"]),
                     (Book.price > 0) & (Book.price < 5.0),
                     func.lower(func.coalesce(Book.description, '')).contains('rent'),
                     func.lower(func.coalesce(Book.edition, '')).contains('academic')
                 )
             )
-        elif lt in ["donate", "borrow", "exchange"]:
+        elif lt in ["donate", "borrow", "lend", "lending"]:
+            query = query.filter(
+                or_(
+                    Book.listing_type.in_(["lend", "borrow", "donate", "all"]),
+                    Book.price == 0.0,
+                    Book.price == None,
+                    func.lower(func.coalesce(Book.description, '')).contains('borrow'),
+                    func.lower(func.coalesce(Book.description, '')).contains('lend')
+                )
+            )
             query = query.filter(
                 or_(
                     Book.price == 0.0,

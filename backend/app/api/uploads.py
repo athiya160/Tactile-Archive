@@ -145,6 +145,48 @@ async def upload_book_images(
     return {"urls": urls}
 
 
+@router.post("/uploads/video")
+async def upload_video(
+    request: Request,
+    file: UploadFile = File(...),
+    user: User = Depends(get_current_user),
+):
+    """
+    Upload a book condition inspection video up to 60 seconds (max 25 MiB).
+    Accepts: MP4, MOV, WEBM.
+    """
+    MAX_VIDEO_SIZE = 25 * 1024 * 1024
+    contents = await read_bounded_file(file, max_size=MAX_VIDEO_SIZE)
+
+    # Validate header signature for MP4 / MOV / WEBM
+    header = contents[:16]
+    is_valid_video = (
+        b"ftyp" in header or
+        b"\x1a\x45\xdf\xa3" in header or # EBML / WebM
+        (file.filename and file.filename.lower().endswith((".mp4", ".mov", ".webm")))
+    )
+    if not is_valid_video:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid video file. Supported formats: MP4, MOV, WEBM."
+        )
+
+    ext = "mp4"
+    if file.filename and "." in file.filename:
+        client_ext = file.filename.rsplit(".", 1)[1].lower()
+        if client_ext in ["mp4", "mov", "webm"]:
+            ext = client_ext
+
+    storage_filename = generate_secure_storage_filename(ext)
+    safe_path = resolve_safe_local_path(storage_filename, UPLOAD_DIR)
+    with open(safe_path, "wb") as fh:
+        fh.write(contents)
+
+    base_url = str(request.base_url).rstrip("/")
+    vid_url = f"{base_url}/images/{storage_filename}"
+    return {"url": vid_url, "video_url": vid_url}
+
+
 @router.get("/uploads/storage-status")
 def check_storage_status(
     user: User = Depends(get_current_user),

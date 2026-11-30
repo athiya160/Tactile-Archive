@@ -189,3 +189,40 @@ def test_update_persona_endpoint():
     login_res2 = client.post("/login", json={"email": email, "password": password})
     assert login_res2.status_code == 200
     assert login_res2.json()["persona"] == "student"
+
+def test_register_customer_user(monkeypatch):
+    """Verify a customer user can be registered and can switch experience."""
+    monkeypatch.setattr("app.api.auth.send_welcome_email", lambda *args: True)
+    monkeypatch.setattr("app.api.auth.send_verification_email", lambda *args: True)
+
+    email = "new_customer_user@example.com"
+    db = SessionLocal()
+    try:
+        u = db.query(User).filter(User.email == email).first()
+        if u:
+            db.delete(u)
+            db.commit()
+    finally:
+        db.close()
+
+    res = client.post("/register", json={
+        "email": email,
+        "password": "Password123!",
+        "name": "General Marketplace Customer",
+        "persona": "customer"
+    })
+    assert res.status_code == 200
+    data = res.json()
+    assert data["persona"] == "customer"
+    assert data["user_type"] == "customer"
+    assert data["role"] == "customer"
+
+    # Verify in DB
+    db = SessionLocal()
+    try:
+        user_in_db = db.query(User).filter(User.email == email).first()
+        assert user_in_db is not None
+        assert user_in_db.persona == "customer"
+        assert user_in_db.user_type == "customer"
+    finally:
+        db.close()

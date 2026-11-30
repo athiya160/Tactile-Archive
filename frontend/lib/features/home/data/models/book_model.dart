@@ -42,6 +42,20 @@ class BookModel extends Book {
     super.canRent = true,
     super.canBorrow = true,
     super.rentalOptions,
+    super.videoUrl,
+    super.commercialListingType,
+    super.rentalPrice,
+    super.rentalDuration,
+    super.minRentalDays,
+    super.maxRentalDays,
+    super.securityDeposit,
+    super.rentalTerms,
+    super.lendingDurationDays,
+    super.lendingTerms,
+    super.isPriceNegotiable = false,
+    super.shippingPreference,
+    super.defectsDescription,
+    super.bindingType,
   });
 
   factory BookModel.fromJson(Map<String, dynamic> json) {
@@ -116,6 +130,20 @@ class BookModel extends Book {
       canRent: json['can_rent'] != null ? json['can_rent'] == true : true,
       canBorrow: json['can_borrow'] != null ? json['can_borrow'] == true : true,
       rentalOptions: rentalOptionsMap,
+      videoUrl: json['video_url']?.toString(),
+      commercialListingType: json['listing_type']?.toString(),
+      rentalPrice: _parseDouble(json['rental_price']),
+      rentalDuration: json['rental_duration']?.toString(),
+      minRentalDays: json['min_rental_days'] as int?,
+      maxRentalDays: json['max_rental_days'] as int?,
+      securityDeposit: _parseDouble(json['security_deposit']),
+      rentalTerms: json['rental_terms']?.toString(),
+      lendingDurationDays: json['lending_duration_days'] as int?,
+      lendingTerms: json['lending_terms']?.toString(),
+      isPriceNegotiable: json['is_price_negotiable'] == true,
+      shippingPreference: json['shipping_preference']?.toString(),
+      defectsDescription: json['defects_description']?.toString(),
+      bindingType: json['binding_type']?.toString(),
     );
   }
 

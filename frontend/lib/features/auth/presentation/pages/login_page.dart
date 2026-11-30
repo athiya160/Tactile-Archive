@@ -31,14 +31,16 @@ class _LoginPageState extends State<LoginPage> {
 
   void _routeAfterLogin() {
     if (!mounted) return;
-    if (ApiService.role == UserRole.provider) {
-      context.go('/provider');
+    if (ApiService.role == UserRole.provider || ApiService.isProvider) {
+      context.go('/lender');
     } else if (ApiService.activeExperience == UserType.student) {
       if (!ApiService.onboardingCompleted) {
         context.go('/onboarding/student-preferences');
       } else {
         context.go('/student');
       }
+    } else if (ApiService.activeExperience == UserType.customer) {
+      context.go('/customer');
     } else {
       context.go('/reader');
     }
@@ -537,21 +539,27 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 const SizedBox(height: 18),
                                 _buildRightFeatureItem(
-                                  Icons.school_outlined,
-                                  'Student Experience',
-                                  'Discover textbooks, track syllabi, and save with campus exchanges.',
+                                  Icons.shopping_bag_outlined,
+                                  'Customer Marketplace',
+                                  'Explore verified books, buy new & used, rent with zero deposit, or borrow locally.',
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 14),
+                                _buildRightFeatureItem(
+                                  Icons.school_outlined,
+                                  'Student Academic Hub',
+                                  'Discover textbooks, track syllabus plans, and collaborate in peer study sessions.',
+                                ),
+                                const SizedBox(height: 14),
                                 _buildRightFeatureItem(
                                   Icons.auto_stories_outlined,
-                                  'Reader Experience',
-                                  'Build your personal bookshelf, track reading goals, and discover curated titles.',
+                                  'Reader Bookshelf',
+                                  'Build your personal library, log reading progress, and receive AI book recommendations.',
                                 ),
-                                const SizedBox(height: 16),
+                                const SizedBox(height: 14),
                                 _buildRightFeatureItem(
                                   Icons.storefront_outlined,
-                                  'Community Sharing',
-                                  'List physical books for rent, sale, or community donation with zero escrow risk.',
+                                  'Lender & Provider Portal',
+                                  'List physical books to earn passive rental revenue with 100% community escrow protection.',
                                 ),
                               ],
                             ),

@@ -21,6 +21,19 @@ class BookCreate(BaseModel):
     listing_type: Optional[str] = None
     pickupAddress: Optional[str] = None
     pickup_address: Optional[str] = None
+    video_url: Optional[str] = None
+    rental_price: Optional[float] = 0.0
+    rental_duration: Optional[str] = "weekly"
+    min_rental_days: Optional[int] = 7
+    max_rental_days: Optional[int] = 30
+    security_deposit: Optional[float] = 0.0
+    rental_terms: Optional[str] = None
+    lending_duration_days: Optional[int] = 14
+    lending_terms: Optional[str] = None
+    is_price_negotiable: Optional[bool] = False
+    shipping_preference: Optional[str] = "both"
+    defects_description: Optional[str] = None
+    binding_type: Optional[str] = None
 
     @property
     def resolved_cover_url(self) -> Optional[str]:
@@ -66,10 +79,24 @@ class BookResponse(BaseModel):
     verification_notes: Optional[str] = ""
     images: Optional[List[str]] = []
     listingType: Optional[str] = "forSale"
+    listing_type: Optional[str] = "sell"
     originalPrice: Optional[float] = None
     discountPercentage: Optional[float] = None
     isStaffPick: Optional[bool] = False
     categories: Optional[List[str]] = []
+    video_url: Optional[str] = None
+    rental_price: Optional[float] = 0.0
+    rental_duration: Optional[str] = "weekly"
+    min_rental_days: Optional[int] = 7
+    max_rental_days: Optional[int] = 30
+    security_deposit: Optional[float] = 0.0
+    rental_terms: Optional[str] = None
+    lending_duration_days: Optional[int] = 14
+    lending_terms: Optional[str] = None
+    is_price_negotiable: Optional[bool] = False
+    shipping_preference: Optional[str] = "both"
+    defects_description: Optional[str] = None
+    binding_type: Optional[str] = None
 
     class Config:
         from_attributes = True

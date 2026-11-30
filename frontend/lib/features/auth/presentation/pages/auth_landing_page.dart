@@ -236,11 +236,22 @@ class AuthLandingPage extends StatelessWidget {
 
                           _buildExperienceQuickCard(
                             context: context,
+                            title: "I'm a Customer",
+                            subtitle: 'Browse marketplace, buy new & pre-owned books, rent, or borrow.',
+                            icon: Icons.shopping_bag_outlined,
+                            badge: 'Marketplace Mode',
+                            color: const Color(0xFF1E3A2F),
+                            onTap: () => context.push('/register', extra: UserType.customer),
+                          ),
+                          const SizedBox(height: 10),
+
+                          _buildExperienceQuickCard(
+                            context: context,
                             title: "I'm a Student",
                             subtitle: 'Study, discover, manage syllabus, and track academic reading.',
                             icon: Icons.school_rounded,
                             badge: 'Study Mode',
-                            color: DSColors.deepForestGreen,
+                            color: const Color(0xFF2E7D32),
                             onTap: () => context.push('/register', extra: UserType.student),
                           ),
                           const SizedBox(height: 10),
@@ -248,11 +259,22 @@ class AuthLandingPage extends StatelessWidget {
                           _buildExperienceQuickCard(
                             context: context,
                             title: "I'm a Reader",
-                            subtitle: 'Discover books, buy, rent, borrow, and build your personal library.',
+                            subtitle: 'Discover books, build living bookshelf, and track reading goals.',
                             icon: Icons.auto_stories_rounded,
                             badge: 'Reading Mode',
                             color: const Color(0xFF2B6CB0),
                             onTap: () => context.push('/register', extra: UserType.reader),
+                          ),
+                          const SizedBox(height: 10),
+
+                          _buildExperienceQuickCard(
+                            context: context,
+                            title: "I want to Lend or Sell",
+                            subtitle: 'List unused books, earn rental income, and manage lending records.',
+                            icon: Icons.storefront_rounded,
+                            badge: 'Lender Mode',
+                            color: const Color(0xFFB7791F),
+                            onTap: () => context.push('/register', extra: UserRole.provider),
                           ),
                           const SizedBox(height: 24),
 

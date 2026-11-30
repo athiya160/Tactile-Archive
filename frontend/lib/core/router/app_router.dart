@@ -79,6 +79,7 @@ import '../../features/personalization/presentation/pages/reader_reading_compani
 import '../../features/personalization/presentation/pages/persona_plans_page.dart';
 import '../../features/personalization/presentation/pages/shelf_scanner_page.dart';
 import '../../features/home/presentation/pages/student_dashboard_page.dart';
+import '../../features/home/presentation/pages/customer_dashboard_page.dart';
 import '../../features/home/presentation/pages/reader_dashboard_page.dart';
 import '../../features/browse_books/presentation/pages/mood_recommendation_page.dart';
 import '../../features/study_plan/presentation/pages/reading_plan_page.dart';
@@ -141,6 +142,8 @@ class AppRouter {
     final protectedRoutes = [
       '/student',
       '/reader',
+      '/customer',
+      '/lender',
       '/onboarding/student-preferences',
       '/onboarding/reader-preferences',
       '/student/onboarding',
@@ -176,9 +179,9 @@ class AppRouter {
 
     final exp = activeExperience ?? userType;
 
-    // 2. Reader users must NEVER be forced through student onboarding
-    if (loc.startsWith('/onboarding/student-preferences') && exp == UserType.reader) {
-      return '/reader';
+    // 2. Non-student users (Reader or Customer) must NEVER be forced through student onboarding
+    if (loc.startsWith('/onboarding/student-preferences') && exp != UserType.student) {
+      return exp == UserType.customer ? '/customer' : '/reader';
     }
 
     // 3. Student attempting /student dashboard when onboarding is incomplete -> redirect to student onboarding
@@ -188,11 +191,14 @@ class AppRouter {
 
     // 4. Authenticated user landing on auth pages (e.g. /login, /register, /welcome)
     if (onAuthPage && isAuth) {
-      if (role == UserRole.provider) {
+      if (role == UserRole.provider || ApiService.isProvider) {
         return '/provider';
       }
       if (exp == UserType.student) {
         return onboardingCompleted ? '/student' : '/onboarding/student-preferences';
+      }
+      if (exp == UserType.customer) {
+        return '/customer';
       }
       return '/reader';
     }
@@ -205,11 +211,14 @@ class AppRouter {
     // 6. Root path ('/') persona-aware routing
     if (loc == '/') {
       if (isAuth) {
-        if (role == UserRole.provider) {
+        if (role == UserRole.provider || ApiService.isProvider) {
           return '/provider';
         }
         if (exp == UserType.student) {
           return onboardingCompleted ? '/student' : '/onboarding/student-preferences';
+        }
+        if (exp == UserType.customer) {
+          return null; // Public Home / Marketplace with Customer actions
         }
         if (exp == UserType.reader) {
           return '/reader';
@@ -369,6 +378,11 @@ class AppRouter {
       ),
       GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
+        path: '/lender',
+        builder: (context, state) => const ProviderDashboardPage(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
         path: '/provider',
         builder: (context, state) => const ProviderDashboardPage(),
       ),
@@ -412,6 +426,13 @@ class AppRouter {
                     builder: (context, state) => BlocProvider(
                       create: (context) => sl<HomeBloc>()..add(HomeStarted()),
                       child: const HomePage(),
+                    ),
+                  ),
+                  GoRoute(
+                    path: '/customer',
+                    builder: (context, state) => BlocProvider(
+                      create: (context) => sl<HomeBloc>()..add(HomeStarted()),
+                      child: const CustomerDashboardPage(),
                     ),
                   ),
                   GoRoute(

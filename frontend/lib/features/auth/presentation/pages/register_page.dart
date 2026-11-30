@@ -70,7 +70,7 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
       _selectedExperience = widget.persona!;
       _currentStep = 2; // Jump directly to registration form if persona was preselected
     } else {
-      _selectedExperience = UserType.student; // Default recommendation
+      _selectedExperience = UserType.student; // Default student recommendation
     }
 
     _fadeCtrl = AnimationController(
@@ -187,7 +187,9 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                 child: Text(
                   isProvider
                       ? 'Welcome, Book Provider!'
-                      : (_selectedExperience == UserType.student ? 'Welcome, Scholar!' : 'Welcome, Reader!'),
+                      : (_selectedExperience == UserType.student
+                          ? 'Welcome, Scholar!'
+                          : (_selectedExperience == UserType.reader ? 'Welcome, Reader!' : 'Welcome, Customer!')),
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.w700, color: _primary),
                 ),
@@ -213,6 +215,8 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                     context.go('/provider');
                   } else if (_selectedExperience == UserType.student) {
                     context.go('/student');
+                  } else if (_selectedExperience == UserType.customer) {
+                    context.go('/customer');
                   } else {
                     context.go('/reader');
                   }
@@ -487,15 +491,31 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         ),
         const SizedBox(height: 24),
 
-        // CHOICE 1: STUDENT
+        // CHOICE 1: CUSTOMER (DEFAULT)
+        _ExperienceCard(
+          isSelected: _selectedRole != UserRole.provider && _selectedExperience == UserType.customer,
+          badgeLabel: 'Default Marketplace',
+          badgeColor: _primary,
+          title: "I'm a Customer",
+          icon: Icons.shopping_bag_outlined,
+          description: 'Explore books, buy, rent, or borrow from community providers. Simple shopping without academic clutter.',
+          footerTag: 'Marketplace discovery + rentals + borrowing',
+          onTap: () => setState(() {
+            _selectedRole = UserRole.customer;
+            _selectedExperience = UserType.customer;
+          }),
+        ),
+        const SizedBox(height: 16),
+
+        // CHOICE 2: STUDENT (OPTIONAL ACADEMIC)
         _ExperienceCard(
           isSelected: _selectedRole != UserRole.provider && _selectedExperience == UserType.student,
           badgeLabel: 'Study mode',
-          badgeColor: _primary,
+          badgeColor: const Color(0xFF2E7D32),
           title: "I'm a Student",
           icon: Icons.school_rounded,
-          description: 'Discover textbooks, organize semesters, manage syllabus, plan study sessions and track academic reading.',
-          footerTag: 'Student dashboard + marketplace',
+          description: 'Discover academic textbooks, organize semester courses, plan study sessions, and track learning.',
+          footerTag: 'Student dashboard + study planner + academic books',
           onTap: () => setState(() {
             _selectedRole = UserRole.customer;
             _selectedExperience = UserType.student;
@@ -503,15 +523,15 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         ),
         const SizedBox(height: 16),
 
-        // CHOICE 2: READER
+        // CHOICE 3: READER (READING PLANS & BOOKSHELF)
         _ExperienceCard(
           isSelected: _selectedRole != UserRole.provider && _selectedExperience == UserType.reader,
           badgeLabel: 'Reading mode',
           badgeColor: const Color(0xFF2B6CB0),
           title: "I'm a Reader",
           icon: Icons.auto_stories_rounded,
-          description: 'Discover books, buy, rent, borrow, save favourites, track reading and explore personalized recommendations.',
-          footerTag: 'Reader dashboard + marketplace',
+          description: 'Personal bookshelf, reading plans, reading progress, and curated recommendations without student switches.',
+          footerTag: 'Reader dashboard + bookshelf + reading goals',
           onTap: () => setState(() {
             _selectedRole = UserRole.customer;
             _selectedExperience = UserType.reader;
@@ -519,15 +539,15 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         ),
         const SizedBox(height: 16),
 
-        // CHOICE 3: PROVIDER / LENDER
+        // CHOICE 4: PROVIDER (SELL, RENT, LEND)
         _ExperienceCard(
           isSelected: _selectedRole == UserRole.provider,
-          badgeLabel: 'Lending & selling mode',
+          badgeLabel: 'Listings & Studio',
           badgeColor: const Color(0xFFB7791F),
           title: 'I want to sell or lend books',
           icon: Icons.storefront_rounded,
-          description: 'List books, manage inventory, respond to rental & purchase requests, and track provider activity.',
-          footerTag: 'Provider dashboard + book lending',
+          description: 'List your books for Sale, Rent, or Lending. Manage inventory, view earnings, and track order fulfillment.',
+          footerTag: 'Provider Studio + inventory + earnings',
           onTap: () => setState(() => _selectedRole = UserRole.provider),
         ),
         const SizedBox(height: 28),
@@ -553,7 +573,9 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                   Text(
                     _selectedRole == UserRole.provider
                         ? 'Continue to Lender Signup'
-                        : (_selectedExperience == UserType.student ? 'Continue to Student Signup' : 'Continue to Reader Signup'),
+                        : (_selectedExperience == UserType.student
+                            ? 'Continue to Student Signup'
+                            : (_selectedExperience == UserType.reader ? 'Continue to Reader Signup' : 'Continue to Customer Signup')),
                     style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold),
                   ),
                   const SizedBox(width: 8),

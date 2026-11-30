@@ -253,11 +253,47 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                   ),
                                   const SizedBox(width: 20),
                                   _NavLink(
-                                    label: 'Sell / Lend',
-                                    isActive: location.startsWith('/sell'),
+                                    label: 'Provider Studio',
+                                    isActive: location == '/provider' || location == '/lender' || location.startsWith('/sell'),
                                     onTap: () {
-                                      if (ApiService.providerEnabled) {
-                                        context.go('/sell');
+                                      if (ApiService.providerEnabled || ApiService.isProvider) {
+                                        context.go('/provider');
+                                      } else {
+                                        context.go('/profile');
+                                      }
+                                    },
+                                  ),
+                                ] else if (isAuth && activeExp == UserType.customer) ...[
+                                  _NavLink(
+                                    label: 'Marketplace',
+                                    isActive: location == '/customer' || location == '/' || location == '/home',
+                                    onTap: () => context.go('/customer'),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _NavLink(
+                                    label: 'Discover',
+                                    isActive: location == '/browse',
+                                    onTap: () => context.go('/browse'),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _NavLink(
+                                    label: 'Categories',
+                                    isActive: location == '/categories',
+                                    onTap: () => context.go('/categories'),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _NavLink(
+                                    label: 'Exchange Hubs',
+                                    isActive: location == '/exchange-map',
+                                    onTap: () => context.go('/exchange-map'),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _NavLink(
+                                    label: 'Provider Studio',
+                                    isActive: location == '/provider' || location == '/lender' || location.startsWith('/sell'),
+                                    onTap: () {
+                                      if (ApiService.providerEnabled || ApiService.isProvider) {
+                                        context.go('/provider');
                                       } else {
                                         context.go('/profile');
                                       }
@@ -295,11 +331,11 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                   ),
                                   const SizedBox(width: 20),
                                   _NavLink(
-                                    label: 'Sell / Lend',
-                                    isActive: location.startsWith('/sell'),
+                                    label: 'Provider Studio',
+                                    isActive: location == '/provider' || location == '/lender' || location.startsWith('/sell'),
                                     onTap: () {
-                                      if (ApiService.providerEnabled) {
-                                        context.go('/sell');
+                                      if (ApiService.providerEnabled || ApiService.isProvider) {
+                                        context.go('/provider');
                                       } else {
                                         context.go('/profile');
                                       }
@@ -521,18 +557,22 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                     case 'profile':
                                       context.go('/profile');
                                       break;
-                                    case 'switch_experience':
-                                      final target = ApiService.activeExperience == UserType.student
-                                          ? UserType.reader
-                                          : UserType.student;
-                                      await ApiService.switchExperience(target);
-                                      if (context.mounted) {
-                                        context.go(target == UserType.student ? '/student' : '/reader');
-                                      }
+                                    case 'switch_to_customer':
+                                      await ApiService.switchExperience(UserType.customer);
+                                      if (context.mounted) context.go('/customer');
                                       break;
+                                    case 'switch_to_student':
+                                      await ApiService.switchExperience(UserType.student);
+                                      if (context.mounted) context.go('/student');
+                                      break;
+                                    case 'switch_to_reader':
+                                      await ApiService.switchExperience(UserType.reader);
+                                      if (context.mounted) context.go('/reader');
+                                      break;
+                                    case 'lender':
                                     case 'provider':
-                                      if (ApiService.providerEnabled) {
-                                        context.go('/provider');
+                                      if (ApiService.providerEnabled || ApiService.isProvider) {
+                                        context.go('/lender');
                                       } else {
                                         context.go('/profile');
                                       }
@@ -556,29 +596,47 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                   }
                                 },
                                 itemBuilder: (context) {
-                                  final isStudent = ApiService.activeExperience == UserType.student;
+                                  final currentExp = ApiService.activeExperience;
                                   final isProv = ApiService.providerEnabled;
 
                                   return [
                                     _buildPopupItem(
                                       'profile',
                                       FontAwesomeIcons.user,
-                                      isStudent ? 'Academic Profile' : 'Reader Profile',
+                                      currentExp == UserType.student
+                                          ? 'Academic Profile'
+                                          : (currentExp == UserType.reader ? 'Reader Profile' : 'Customer Profile'),
                                     ),
-                                    _buildPopupItem(
-                                      'switch_experience',
-                                      isStudent ? FontAwesomeIcons.bookOpen : FontAwesomeIcons.graduationCap,
-                                      isStudent ? 'Switch to Reader Mode' : 'Switch to Student Mode',
-                                    ),
+                                    if (currentExp != UserType.customer)
+                                      _buildPopupItem(
+                                        'switch_to_customer',
+                                        FontAwesomeIcons.bagShopping,
+                                        'Customer Experience',
+                                      ),
+                                    if (currentExp != UserType.student)
+                                      _buildPopupItem(
+                                        'switch_to_student',
+                                        FontAwesomeIcons.graduationCap,
+                                        'Student Experience',
+                                      ),
+                                    if (currentExp != UserType.reader)
+                                      _buildPopupItem(
+                                        'switch_to_reader',
+                                        FontAwesomeIcons.bookOpen,
+                                        'Reader Experience',
+                                      ),
                                     _buildPopupItem(
                                       'provider',
                                       FontAwesomeIcons.store,
-                                      isProv ? 'Provider Operating Hub' : 'Become a Provider',
+                                      isProv ? 'Provider Studio' : 'Become a Provider',
                                     ),
                                     const PopupMenuDivider(),
                                     _buildPopupItem('wishlist', FontAwesomeIcons.heart, 'Wishlist'),
                                     _buildPopupItem('orders', FontAwesomeIcons.receipt, 'My Orders'),
-                                    _buildPopupItem('books', FontAwesomeIcons.book, isStudent ? 'My Course Books' : 'Living Bookshelf'),
+                                    if (currentExp == UserType.student)
+                                      _buildPopupItem('books', FontAwesomeIcons.book, 'My Course Books')
+                                    else if (currentExp == UserType.reader)
+                                      _buildPopupItem('books', FontAwesomeIcons.book, 'Living Bookshelf'),
                                     _buildPopupItem('settings', FontAwesomeIcons.gear, 'Account Settings'),
                                     const PopupMenuDivider(),
                                     _buildPopupItem('logout', FontAwesomeIcons.arrowRightFromBracket, 'Logout', isDestructive: true),

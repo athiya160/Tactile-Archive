@@ -28,36 +28,16 @@ class GlobalChatbotOverlay extends StatefulWidget {
   }
 
   /// Evaluates whether the floating chatbot launcher should be visible.
-  /// Suppressed on auth and checkout routes.
+  /// Visible everywhere across the app (homepage, customer, reader, student,
+  /// lender/provider dashboards, marketplace, cart, checkout, details, profile),
+  /// and suppressed only on the standalone full-screen /archive-ai route to prevent duplication.
   static bool shouldShowChatbot(String path) {
     if (path.isEmpty) return true;
     final normalized = path.endsWith('/') && path.length > 1
         ? path.substring(0, path.length - 1)
         : path;
 
-    const excludedExact = {
-      '/login',
-      '/register',
-      '/forgot-password',
-      '/reset-password',
-      '/welcome',
-      '/checkout',
-      '/buy-now-checkout',
-      '/delivery-address',
-      '/archive-ai',
-      '/onboarding/user-type',
-    };
-
-    if (excludedExact.contains(normalized)) {
-      return false;
-    }
-
-    if (normalized.startsWith('/checkout') ||
-        normalized.startsWith('/buy-now-checkout') ||
-        normalized.startsWith('/delivery-address') ||
-        normalized.startsWith('/login') ||
-        normalized.startsWith('/register') ||
-        normalized.startsWith('/onboarding/user-type')) {
+    if (normalized == '/archive-ai') {
       return false;
     }
 
@@ -65,17 +45,40 @@ class GlobalChatbotOverlay extends StatefulWidget {
   }
 
   /// Determines whether the current route belongs to the indexed shell navigation
-  /// which contains the bottom navigation bar on mobile (~70px height).
+  /// which contains the bottom navigation bar on mobile (~60-70px height).
   static bool isShellRoute(String path) {
+    if (path.isEmpty) return true;
     final normalized = path.endsWith('/') && path.length > 1
         ? path.substring(0, path.length - 1)
         : path;
-    return normalized == '/' ||
-        normalized == '/home' ||
-        normalized == '/browse' ||
-        normalized == '/library' ||
-        normalized == '/favorites' ||
-        normalized == '/profile';
+
+    const shellPrefixes = [
+      '/',
+      '/home',
+      '/customer',
+      '/student',
+      '/reader',
+      '/browse',
+      '/explore',
+      '/library',
+      '/favorites',
+      '/saved',
+      '/exchange-map',
+      '/profile',
+      '/account',
+      '/categories',
+      '/about',
+      '/contact',
+      '/terms-and-conditions',
+      '/privacy-policy',
+      '/shipping-policy',
+    ];
+
+    if (shellPrefixes.contains(normalized)) return true;
+    for (final prefix in shellPrefixes) {
+      if (prefix != '/' && normalized.startsWith(prefix)) return true;
+    }
+    return false;
   }
 
   @override

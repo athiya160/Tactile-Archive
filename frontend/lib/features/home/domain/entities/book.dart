@@ -45,6 +45,22 @@ class Book {
   final bool canBorrow;
   final Map<String, dynamic>? rentalOptions;
 
+  // Provider Commercial & Condition Details
+  final String? videoUrl;
+  final String? commercialListingType;
+  final double? rentalPrice;
+  final String? rentalDuration;
+  final int? minRentalDays;
+  final int? maxRentalDays;
+  final double? securityDeposit;
+  final String? rentalTerms;
+  final int? lendingDurationDays;
+  final String? lendingTerms;
+  final bool isPriceNegotiable;
+  final String? shippingPreference;
+  final String? defectsDescription;
+  final String? bindingType;
+
   const Book({
     required this.id,
     required this.title,
@@ -85,6 +101,20 @@ class Book {
     this.canRent = true,
     this.canBorrow = true,
     this.rentalOptions,
+    this.videoUrl,
+    this.commercialListingType,
+    this.rentalPrice,
+    this.rentalDuration,
+    this.minRentalDays,
+    this.maxRentalDays,
+    this.securityDeposit,
+    this.rentalTerms,
+    this.lendingDurationDays,
+    this.lendingTerms,
+    this.isPriceNegotiable = false,
+    this.shippingPreference,
+    this.defectsDescription,
+    this.bindingType,
   });
 
   Book copyWith({

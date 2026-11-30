@@ -403,6 +403,117 @@ class _BookInfoSectionState extends State<BookInfoSectionV2> {
             ],
           ),
         ),
+        const SizedBox(height: 16),
+
+        // 6b. CONDITION & TRANSPARENT COMMERCIAL TERMS
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: const Color(0xFFFBFBF9),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: DSColors.softBorder),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  const Icon(Icons.verified_outlined, size: 16, color: DSColors.deepForestGreen),
+                  const SizedBox(width: 8),
+                  Text(
+                    'Condition & Commercial Terms',
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      color: DSColors.charcoal,
+                    ),
+                  ),
+                  const Spacer(),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: DSColors.warmIvory,
+                      borderRadius: BorderRadius.circular(4),
+                      border: Border.all(color: DSColors.softBorder),
+                    ),
+                    child: Text(
+                      widget.book.condition.toUpperCase(),
+                      style: GoogleFonts.inter(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: DSColors.deepForestGreen,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (widget.book.bindingType != null && widget.book.bindingType!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Binding: ${widget.book.bindingType}',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w500,
+                    color: DSColors.charcoal,
+                  ),
+                ),
+              ],
+              if (widget.book.defectsDescription != null && widget.book.defectsDescription!.isNotEmpty) ...[
+                const SizedBox(height: 6),
+                Text(
+                  'Condition Notes: ${widget.book.defectsDescription}',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontStyle: FontStyle.italic,
+                    color: const Color(0xFF713F12),
+                  ),
+                ),
+              ],
+              if (widget.book.videoUrl != null && widget.book.videoUrl!.isNotEmpty) ...[
+                const SizedBox(height: 10),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFEFF6FF),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: const Color(0xFFBFDBFE)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.videocam_outlined, size: 16, color: Color(0xFF1D4ED8)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Provider video verification available (60s condition preview)',
+                          style: GoogleFonts.inter(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: const Color(0xFF1E40AF),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              if (widget.book.commercialListingType == 'rent' || widget.book.canRent) ...[
+                const SizedBox(height: 10),
+                Text(
+                  '• Rental: ₹${widget.book.rentalPrice ?? widget.book.price} / ${widget.book.rentalDuration ?? "week"} | Refundable Security Deposit: ₹${widget.book.securityDeposit ?? 0.0}',
+                  style: GoogleFonts.inter(fontSize: 11.5, color: DSColors.charcoal),
+                ),
+              ],
+              if (widget.book.commercialListingType == 'lend' || widget.book.canBorrow) ...[
+                const SizedBox(height: 6),
+                Text(
+                  '• Lending: Free borrowing for ${widget.book.lendingDurationDays ?? 14} days | Refundable Deposit: ₹${widget.book.securityDeposit ?? 0.0}',
+                  style: GoogleFonts.inter(fontSize: 11.5, color: DSColors.charcoal),
+                ),
+              ],
+            ],
+          ),
+        ),
         const SizedBox(height: 22),
 
         // 7. ABOUT THIS BOOK DESCRIPTION

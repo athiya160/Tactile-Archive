@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, ForeignKey, Float, DateTime
+from sqlalchemy import Column, Integer, String, ForeignKey, Float, DateTime, Boolean
 from sqlalchemy.orm import relationship
 import datetime
 from app.core.database import Base
@@ -28,6 +28,22 @@ class Book(Base):
     approval_status = Column(String, default="pending_approval")
     condition_verification = Column(String, default="pending")
     verification_notes = Column(String, nullable=True)
+
+    # Provider 4-Step Listing & Commercial Terms
+    video_url = Column(String, nullable=True)
+    listing_type = Column(String, default="sell") # 'sell', 'rent', 'lend'
+    rental_price = Column(Float, default=0.0)
+    rental_duration = Column(String, default="weekly") # 'daily', 'weekly', 'monthly'
+    min_rental_days = Column(Integer, default=7)
+    max_rental_days = Column(Integer, default=30)
+    security_deposit = Column(Float, default=0.0)
+    rental_terms = Column(String, nullable=True)
+    lending_duration_days = Column(Integer, default=14)
+    lending_terms = Column(String, nullable=True)
+    is_price_negotiable = Column(Boolean, default=False)
+    shipping_preference = Column(String, default="both") # 'shipping', 'pickup', 'both'
+    defects_description = Column(String, nullable=True)
+    binding_type = Column(String, nullable=True)
 
     owner = relationship("User", back_populates="books")
     favorited_by = relationship("Favorite", back_populates="book", cascade="all, delete-orphan")

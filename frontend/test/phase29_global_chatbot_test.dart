@@ -89,7 +89,13 @@ void main() {
   group('Phase 29: Global Floating Chatbot Suite', () {
     test('1. Route visibility rules check: supported vs excluded routes', () {
       final supportedRoutes = [
+        '/',
         '/home',
+        '/customer',
+        '/student',
+        '/reader',
+        '/lender',
+        '/provider',
         '/browse',
         '/explore',
         '/library',
@@ -97,7 +103,10 @@ void main() {
         '/profile',
         '/book/1',
         '/book/42',
-        '/provider',
+        '/cart',
+        '/checkout',
+        '/buy-now-checkout',
+        '/delivery-address',
         '/provider-portfolio',
         '/add-book',
         '/admin',
@@ -116,16 +125,7 @@ void main() {
       }
 
       final excludedRoutes = [
-        '/login',
-        '/register',
-        '/checkout',
-        '/buy-now-checkout',
-        '/delivery-address',
         '/archive-ai',
-        '/forgot-password',
-        '/reset-password',
-        '/welcome',
-        '/onboarding/user-type',
       ];
 
       for (final route in excludedRoutes) {
@@ -138,11 +138,21 @@ void main() {
     });
 
     test('2. Shell route vs non-shell route detection for bottom offset elevation', () {
+      expect(GlobalChatbotOverlay.isShellRoute('/'), isTrue);
       expect(GlobalChatbotOverlay.isShellRoute('/home'), isTrue);
+      expect(GlobalChatbotOverlay.isShellRoute('/customer'), isTrue);
+      expect(GlobalChatbotOverlay.isShellRoute('/student'), isTrue);
+      expect(GlobalChatbotOverlay.isShellRoute('/reader'), isTrue);
       expect(GlobalChatbotOverlay.isShellRoute('/browse'), isTrue);
       expect(GlobalChatbotOverlay.isShellRoute('/library'), isTrue);
       expect(GlobalChatbotOverlay.isShellRoute('/favorites'), isTrue);
       expect(GlobalChatbotOverlay.isShellRoute('/profile'), isTrue);
+      expect(GlobalChatbotOverlay.isShellRoute('/categories'), isTrue);
+      expect(GlobalChatbotOverlay.isShellRoute('/about'), isTrue);
+      expect(GlobalChatbotOverlay.isShellRoute('/contact'), isTrue);
+      expect(GlobalChatbotOverlay.isShellRoute('/book/42'), isFalse);
+      expect(GlobalChatbotOverlay.isShellRoute('/provider'), isFalse);
+      expect(GlobalChatbotOverlay.isShellRoute('/admin'), isFalse);
       expect(GlobalChatbotOverlay.isShellRoute('/'), isTrue);
 
       expect(GlobalChatbotOverlay.isShellRoute('/book/1'), isFalse);

@@ -111,7 +111,7 @@ def register(request: Request, user: UserCreate, background_tasks: BackgroundTas
         selected_persona = user.customer_type or user.persona or user.user_type or "reader"
         if hasattr(selected_persona, "value"):
             selected_persona = selected_persona.value
-        if selected_persona not in ["student", "reader"]:
+        if selected_persona not in ["student", "reader", "customer"]:
             selected_persona = "reader"
     else:
         selected_persona = None
@@ -1373,10 +1373,10 @@ def update_user_persona(
     from sqlalchemy.orm import object_session
     from app.core.database import SessionLocal
     db = object_session(user) or SessionLocal()
-    selected = payload.persona or payload.user_type or payload.active_experience or "reader"
+    selected = payload.persona or payload.user_type or payload.active_experience or "customer"
     selected_val = selected.value if hasattr(selected, "value") else str(selected)
-    if selected_val not in ["student", "reader"]:
-        selected_val = "reader"
+    if selected_val not in ["student", "reader", "customer"]:
+        selected_val = "customer"
 
     user.user_type = selected_val
     user.active_experience = selected_val
@@ -1408,8 +1408,8 @@ def update_user_experience(
     if not chosen:
         raise HTTPException(status_code=400, detail="Missing experience field ('active_experience', 'experience', or 'persona').")
     exp = chosen.strip().lower()
-    if exp not in ["student", "reader"]:
-        raise HTTPException(status_code=400, detail="Invalid experience. Must be 'student' or 'reader'.")
+    if exp not in ["student", "reader", "customer"]:
+        raise HTTPException(status_code=400, detail="Invalid experience. Must be 'student', 'reader', or 'customer'.")
     user.active_experience = exp
     user.user_type = exp
     db.commit()

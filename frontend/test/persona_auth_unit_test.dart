@@ -445,5 +445,52 @@ void main() {
       );
       expect(readerAccidentallyOnOnboarding, equals('/reader'));
     });
+
+    test('Customer experience: session restoration and marketplace routing', () async {
+      SharedPreferences.setMockInitialValues({
+        'auth_token': 'mock_jwt_customer',
+        'user_role': 'customer',
+        'user_persona': 'customer',
+        'user_name': 'Marketplace Customer',
+      });
+
+      await ApiService.loadToken();
+      expect(ApiService.isLoggedIn, isTrue);
+      expect(ApiService.persona, equals(UserType.customer));
+      expect(ApiService.isCustomer, isTrue);
+
+      // Customer on login redirects to /customer
+      final fromLogin = AppRouter.handleRedirect(
+        loc: '/login',
+        isAuth: true,
+        isGuest: false,
+        userType: UserType.customer,
+        role: UserRole.customer,
+        onboardingCompleted: true,
+      );
+      expect(fromLogin, equals('/customer'));
+
+      // Customer on student onboarding is redirected to /customer
+      final onStudentOnboarding = AppRouter.handleRedirect(
+        loc: '/onboarding/student-preferences',
+        isAuth: true,
+        isGuest: false,
+        userType: UserType.customer,
+        role: UserRole.customer,
+        onboardingCompleted: false,
+      );
+      expect(onStudentOnboarding, equals('/customer'));
+
+      // Lender route is preserved
+      final toLender = AppRouter.handleRedirect(
+        loc: '/lender',
+        isAuth: true,
+        isGuest: false,
+        userType: UserType.customer,
+        role: UserRole.provider,
+        onboardingCompleted: true,
+      );
+      expect(toLender, isNull);
+    });
   });
 }

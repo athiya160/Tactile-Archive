@@ -6,6 +6,7 @@ from datetime import datetime
 class PersonaEnum(str, Enum):
     student = "student"
     reader = "reader"
+    customer = "customer"
 
 # Backwards compatibility alias
 UserTypeEnum = PersonaEnum
