@@ -29,8 +29,8 @@ DEFAULT_DEV_ORIGINS = [
 # Anchored regex for production: HTTPS for libriflow.app and vercel.app subdomains
 PROD_ORIGIN_REGEX = r"^https://([a-zA-Z0-9-]+\.)*(libriflow\.app|vercel\.app)$"
 
-# Anchored regex for development: localhost, 127.0.0.1, 10.* and 192.168.* LAN IPs with optional port
-DEV_ORIGIN_REGEX = r"^https?://(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?$"
+# Anchored regex for development: localhost, 127.0.0.1, LAN IPs, plus libriflow.app and vercel.app previews
+DEV_ORIGIN_REGEX = r"^(https?://(localhost|127\.0\.0\.1|10\.\d{1,3}\.\d{1,3}\.\d{1,3}|192\.168\.\d{1,3}\.\d{1,3})(:\d+)?|https://([a-zA-Z0-9-]+\.)*(libriflow\.app|vercel\.app))$"
 
 
 def resolve_cors_configuration() -> Tuple[List[str], str]:
@@ -38,14 +38,18 @@ def resolve_cors_configuration() -> Tuple[List[str], str]:
     Resolves CORS allowed origins and regex pattern safely based on the ENV setting.
     In production:
       - Uses explicit allowlist from ALLOWED_ORIGINS env var, or falls back to DEFAULT_PROD_ORIGINS.
-      - Uses strictly anchored HTTPS regex for libriflow.app subdomains.
+      - Uses strictly anchored HTTPS regex for libriflow.app and vercel.app subdomains.
       - Never allows wildcard (*) or dev LAN/localhost in production.
     In development:
-      - Allows explicit localhost origins + dev LAN IPs via anchored regex.
+      - Allows explicit localhost origins + dev LAN IPs and deployed Vercel frontend via anchored regex.
     """
     env = os.getenv("ENV", "development").strip().lower()
     raw_origins = os.getenv("ALLOWED_ORIGINS", "")
-    explicit_origins = [o.strip() for o in raw_origins.split(",") if o.strip()]
+    explicit_origins = [
+        o.strip().strip('"').strip("'").rstrip("/")
+        for o in raw_origins.split(",")
+        if o.strip()
+    ]
 
     if env == "production":
         origins = explicit_origins if explicit_origins else list(DEFAULT_PROD_ORIGINS)
@@ -53,6 +57,10 @@ def resolve_cors_configuration() -> Tuple[List[str], str]:
     else:
         origins = explicit_origins if explicit_origins else list(DEFAULT_DEV_ORIGINS)
         origin_regex = DEV_ORIGIN_REGEX
+
+    for required_origin in ("https://tactile-archive.vercel.app",):
+        if required_origin not in origins:
+            origins.append(required_origin)
 
     return origins, origin_regex
 
