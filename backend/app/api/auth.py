@@ -819,7 +819,7 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
     token_name = (id_info.get("name") or "").strip()
     name = token_name or verified_email.split('@')[0].capitalize()
     avatar_url = id_info.get("picture") or ""
-    persona_hint = (body.get("persona_hint") or body.get("user_type") or "reader").strip().lower()
+    persona_hint = (body.get("persona_hint") or body.get("user_type") or "customer").strip().lower()
     
     # 4. Look up existing user by Google subject (google_id) first, then by normalized verified email
     user = db.query(User).filter(User.google_id == google_id).first()
@@ -833,6 +833,10 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
             changed = True
         if not user.is_verified:
             user.is_verified = True
+            changed = True
+        if body.get("sync_experience") is True and user.role == "customer" and persona_hint in ("customer", "student", "reader"):
+            user.user_type = persona_hint
+            user.active_experience = persona_hint
             changed = True
         if changed:
             db.commit()
@@ -854,13 +858,21 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
                 user.is_verified = True
             if avatar_url and not user.avatar_url:
                 user.avatar_url = avatar_url
+            if body.get("sync_experience") is True and user.role == "customer" and persona_hint in ("customer", "student", "reader"):
+                user.user_type = persona_hint
+                user.active_experience = persona_hint
             db.commit()
             db.refresh(user)
         else:
             # No existing user found: create exactly one new account
-            # Safe defaults: role is strictly "customer", user_type restricted to "reader" or "student"
+            # Safe defaults: role is strictly "customer", user_type restricted to "customer", "reader", or "student"
             random_pwd = secrets.token_urlsafe(24)
-            initial_user_type = "student" if persona_hint == "student" else "reader"
+            if persona_hint == "student":
+                initial_user_type = "student"
+            elif persona_hint == "reader":
+                initial_user_type = "reader"
+            else:
+                initial_user_type = "customer"
             
             user = User(
                 email=verified_email,
@@ -868,6 +880,7 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
                 name=name,
                 role="customer", # Never provider or admin
                 user_type=initial_user_type,
+                active_experience=initial_user_type,
                 is_admin=False,
                 provider_enabled=False,
                 provider_status="not_enrolled",

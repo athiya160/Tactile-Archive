@@ -70,7 +70,7 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
       _selectedExperience = widget.persona!;
       _currentStep = 2; // Jump directly to registration form if persona was preselected
     } else {
-      _selectedExperience = UserType.student; // Default student recommendation
+      _selectedExperience = UserType.customer; // Default Customer Marketplace experience
     }
 
     _fadeCtrl = AnimationController(
@@ -202,7 +202,9 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                     ? 'Your Provider account is ready. You can now list, lend, sell, and manage physical books in the archive.'
                     : (_selectedExperience == UserType.student
                         ? 'Your Student account has been initialized. Ready to explore syllabus textbooks and plan your semester.'
-                        : 'Your Reader account has been created. Ready to discover books and build your bookshelf.'))
+                        : (_selectedExperience == UserType.customer
+                            ? 'Your Customer account has been created. Ready to discover, buy, rent, and borrow books.'
+                            : 'Your Reader account has been created. Ready to discover books and build your bookshelf.')))
                 : 'Registration successful! A verification link has been sent to your email. Please check your inbox to activate your account.',
             style: GoogleFonts.inter(height: 1.5, color: _textDark),
           ),
@@ -216,7 +218,7 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                   } else if (_selectedExperience == UserType.student) {
                     context.go('/student');
                   } else if (_selectedExperience == UserType.customer) {
-                    context.go('/customer');
+                    context.go('/');
                   } else {
                     context.go('/reader');
                   }
@@ -625,10 +627,18 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         : (isStudent ? _primary : const Color(0xFF2B6CB0));
     final IconData badgeIcon = isProvider
         ? Icons.storefront_rounded
-        : (isStudent ? Icons.school_rounded : Icons.auto_stories_rounded);
+        : (isStudent
+            ? Icons.school_rounded
+            : (_selectedExperience == UserType.reader
+                ? Icons.auto_stories_rounded
+                : Icons.shopping_bag_outlined));
     final String badgeText = isProvider
         ? 'Experience: Book Provider (Lender / Seller)'
-        : (isStudent ? 'Experience: Student (Study Mode)' : 'Experience: Reader (Reading Mode)');
+        : (isStudent
+            ? 'Experience: Student (Study Mode)'
+            : (_selectedExperience == UserType.reader
+                ? 'Experience: Reader (Reading Mode)'
+                : 'Experience: Customer (Marketplace Mode)'));
 
     return Form(
       key: _formKey,
@@ -707,7 +717,12 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
               setState(() => _isLoading = true);
               await GoogleAuthService.signInWithGoogle(
                 context,
-                personaHint: isProvider ? 'provider' : (isStudent ? 'student' : 'reader'),
+                personaHint: isProvider
+                    ? 'provider'
+                    : (isStudent
+                        ? 'student'
+                        : (_selectedExperience == UserType.reader ? 'reader' : 'customer')),
+                syncExperience: !isProvider,
               );
               if (mounted) setState(() => _isLoading = false);
             },
@@ -1008,7 +1023,11 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                   : Text(
                       isProvider
                           ? 'Create Provider Account'
-                          : (isStudent ? 'Create Student Account' : 'Create Reader Account'),
+                          : (isStudent
+                              ? 'Create Student Account'
+                              : (_selectedExperience == UserType.reader
+                                  ? 'Create Reader Account'
+                                  : 'Create Customer Account')),
                       style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold),
                     ),
             ),

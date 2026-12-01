@@ -57,7 +57,8 @@ class GoogleAuthService {
   /// Returns `true` on successful authentication and session creation; `false` on cancel or error.
   static Future<bool> signInWithGoogle(
     BuildContext context, {
-    String personaHint = 'reader',
+    String personaHint = 'customer',
+    bool syncExperience = false,
     bool redirectOnSuccess = true,
   }) async {
     if (_isSigningIn) {
@@ -167,6 +168,7 @@ class GoogleAuthService {
       final error = await ApiService.loginWithGoogle(
         credential: effectiveToken,
         personaHint: personaHint,
+        syncExperience: syncExperience,
         email: googleAccount.email,
         name: googleAccount.displayName,
       );
@@ -187,14 +189,16 @@ class GoogleAuthService {
         );
 
         if (redirectOnSuccess) {
-          if (ApiService.role == UserRole.provider) {
+          if (ApiService.role == UserRole.provider || ApiService.isProvider) {
             context.go('/provider');
-          } else if (ApiService.userType == UserType.student) {
+          } else if (ApiService.activeExperience == UserType.student) {
             if (!ApiService.onboardingCompleted) {
               context.go('/onboarding/student-preferences');
             } else {
               context.go('/student');
             }
+          } else if (ApiService.activeExperience == UserType.reader) {
+            context.go('/reader');
           } else {
             context.go('/');
           }
@@ -212,7 +216,7 @@ class GoogleAuthService {
   /// Backward-compatible alias for existing screens calling `showGoogleSignInSheet`.
   static Future<bool> showGoogleSignInSheet(
     BuildContext context, {
-    String personaHint = 'reader',
+    String personaHint = 'customer',
     bool redirectOnSuccess = true,
   }) async {
     return signInWithGoogle(

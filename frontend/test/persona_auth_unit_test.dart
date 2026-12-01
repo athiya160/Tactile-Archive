@@ -459,7 +459,7 @@ void main() {
       expect(ApiService.persona, equals(UserType.customer));
       expect(ApiService.isCustomer, isTrue);
 
-      // Customer on login redirects to /customer
+      // Customer on login redirects to first HomePage ('/')
       final fromLogin = AppRouter.handleRedirect(
         loc: '/login',
         isAuth: true,
@@ -468,9 +468,9 @@ void main() {
         role: UserRole.customer,
         onboardingCompleted: true,
       );
-      expect(fromLogin, equals('/customer'));
+      expect(fromLogin, equals('/'));
 
-      // Customer on student onboarding is redirected to /customer
+      // Customer on student onboarding is redirected to '/'
       final onStudentOnboarding = AppRouter.handleRedirect(
         loc: '/onboarding/student-preferences',
         isAuth: true,
@@ -479,7 +479,7 @@ void main() {
         role: UserRole.customer,
         onboardingCompleted: false,
       );
-      expect(onStudentOnboarding, equals('/customer'));
+      expect(onStudentOnboarding, equals('/'));
 
       // Lender route is preserved
       final toLender = AppRouter.handleRedirect(

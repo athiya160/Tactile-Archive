@@ -265,8 +265,14 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                   ),
                                 ] else if (isAuth && activeExp == UserType.customer) ...[
                                   _NavLink(
+                                    label: 'Home',
+                                    isActive: location == '/' || location == '/home',
+                                    onTap: () => context.go('/'),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _NavLink(
                                     label: 'Marketplace',
-                                    isActive: location == '/customer' || location == '/' || location == '/home',
+                                    isActive: location == '/customer',
                                     onTap: () => context.go('/customer'),
                                   ),
                                   const SizedBox(width: 20),
@@ -559,7 +565,7 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                       break;
                                     case 'switch_to_customer':
                                       await ApiService.switchExperience(UserType.customer);
-                                      if (context.mounted) context.go('/customer');
+                                      if (context.mounted) context.go('/');
                                       break;
                                     case 'switch_to_student':
                                       await ApiService.switchExperience(UserType.student);

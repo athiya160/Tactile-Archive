@@ -472,7 +472,7 @@ class TactileMobileDrawer extends StatelessWidget {
                           } else if (target == UserType.reader) {
                             context.go('/reader');
                           } else {
-                            context.go('/customer');
+                            context.go('/');
                           }
                         }
                       },

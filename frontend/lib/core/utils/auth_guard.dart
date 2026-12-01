@@ -125,7 +125,7 @@ class _LoginRequiredContent extends StatelessWidget {
                 Navigator.pop(context, false);
                 await GoogleAuthService.showGoogleSignInSheet(
                   context,
-                  personaHint: 'reader',
+                  personaHint: 'customer',
                   redirectOnSuccess: false,
                 );
               },

@@ -99,7 +99,7 @@ class LoginRequiredDialog extends StatelessWidget {
                 Navigator.pop(context);
                 await GoogleAuthService.signInWithGoogle(
                   context,
-                  personaHint: 'reader',
+                  personaHint: 'customer',
                   redirectOnSuccess: false,
                 );
               },

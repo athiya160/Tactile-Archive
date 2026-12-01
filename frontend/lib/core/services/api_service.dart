@@ -694,6 +694,7 @@ class ApiService {
   static Future<String?> loginWithGoogle({
     required String credential,
     String? personaHint,
+    bool syncExperience = false,
     String? email,
     String? name,
   }) async {
@@ -706,6 +707,9 @@ class ApiService {
     };
     if (personaHint != null && personaHint.isNotEmpty) {
       payload["persona_hint"] = personaHint.trim();
+    }
+    if (syncExperience) {
+      payload["sync_experience"] = true;
     }
 
     try {
@@ -745,6 +749,8 @@ class ApiService {
             : UserRole.customer;
         final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
         final parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
+        final expStr = data['active_experience'] ?? uTypeStr;
+        final parsedExp = parseUserType(expStr, defaultType: parsedUserType);
         final isCompleted = data['onboarding_completed'] == true;
         final isAdm = data['is_admin'] == true;
         final isProv = data['provider_enabled'] == true || userRole == UserRole.provider;
@@ -755,6 +761,7 @@ class ApiService {
           userRole,
           name: data['name'] ?? name ?? 'User',
           uType: parsedUserType,
+          exp: parsedExp,
           onboarding: isCompleted,
           provEnabled: isProv,
           provStatus: pStatus,

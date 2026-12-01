@@ -40,7 +40,7 @@ class _LoginPageState extends State<LoginPage> {
         context.go('/student');
       }
     } else if (ApiService.activeExperience == UserType.customer) {
-      context.go('/customer');
+      context.go('/');
     } else {
       context.go('/reader');
     }
@@ -76,7 +76,7 @@ class _LoginPageState extends State<LoginPage> {
     setState(() => _isLoading = true);
     await GoogleAuthService.signInWithGoogle(
       context,
-      personaHint: 'reader',
+      personaHint: 'customer',
     );
     if (mounted) {
       setState(() => _isLoading = false);

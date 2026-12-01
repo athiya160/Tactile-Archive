@@ -181,7 +181,7 @@ class AppRouter {
 
     // 2. Non-student users (Reader or Customer) must NEVER be forced through student onboarding
     if (loc.startsWith('/onboarding/student-preferences') && exp != UserType.student) {
-      return exp == UserType.customer ? '/customer' : '/reader';
+      return exp == UserType.customer ? '/' : '/reader';
     }
 
     // 3. Student attempting /student dashboard when onboarding is incomplete -> redirect to student onboarding
@@ -198,7 +198,7 @@ class AppRouter {
         return onboardingCompleted ? '/student' : '/onboarding/student-preferences';
       }
       if (exp == UserType.customer) {
-        return '/customer';
+        return '/';
       }
       return '/reader';
     }
