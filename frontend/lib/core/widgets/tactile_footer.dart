@@ -28,7 +28,7 @@ class _TactileFooterState extends State<TactileFooter> {
     super.dispose();
   }
 
-  void _handleSubscribe() {
+  Future<void> _handleSubscribe() async {
     final email = _newsletterController.text.trim();
     if (email.isEmpty || !email.contains('@') || !email.contains('.')) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -40,8 +40,11 @@ class _TactileFooterState extends State<TactileFooter> {
       return;
     }
 
+    final ok = await ApiService.subscribeNewsletter(email);
+    if (!mounted) return;
+
     setState(() {
-      _isSubscribed = true;
+      _isSubscribed = ok;
     });
 
     ScaffoldMessenger.of(context).showSnackBar(
@@ -52,7 +55,7 @@ class _TactileFooterState extends State<TactileFooter> {
             const SizedBox(width: 12),
             Expanded(
               child: Text(
-                'Welcome to the Reader Circle! Check $email for your welcome guide.',
+                'Welcome to the Reader Circle! Check $email for updates.',
               ),
             ),
           ],
@@ -411,9 +414,9 @@ class _TactileFooterState extends State<TactileFooter> {
               onTap: () => context.go('/browse?category=Rare+%26+Collector'),
             ),
             _AccordionLinkItem(
-              title: 'Free Community Swaps',
+              title: 'Community Borrowing',
               isHighlighted: true,
-              onTap: () => context.go('/browse?category=Free+Swaps'),
+              onTap: () => context.go('/browse?listingType=donate'),
             ),
           ],
         ),
@@ -508,11 +511,11 @@ class _TactileFooterState extends State<TactileFooter> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(Icons.star, color: DSColors.secondary, size: 14),
+              const Icon(Icons.verified_outlined, color: DSColors.secondary, size: 14),
               const SizedBox(width: 6),
               Flexible(
                 child: Text(
-                  '4.9/5 Rating • 4,800+ Verified Exchanges in Bangalore',
+                  'Escrow-Protected Peer Book Exchange',
                   style: GoogleFonts.inter(
                     color: Colors.white.withValues(alpha: 0.75),
                     fontSize: 11.5,
@@ -715,8 +718,8 @@ class _TactileFooterState extends State<TactileFooter> {
               child: _buildMobileQuickTile(
                 context: context,
                 icon: Icons.swap_horiz_rounded,
-                label: 'Free Swaps',
-                onTap: () => context.go('/browse?category=Free+Swaps'),
+                label: 'Community Borrow',
+                onTap: () => context.go('/browse?listingType=donate'),
               ),
             ),
             const SizedBox(width: 10),

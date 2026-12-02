@@ -22,9 +22,12 @@ class _CheckoutPageState extends State<CheckoutPage> {
   String _selectedPaymentMethod = 'upi';
   bool _isProcessing = false;
 
-  final String _defaultRecipient = 'Athiya Tabassum';
-  final String _defaultPhone = '+91 99864 74220';
-  final String _defaultAddress = 'Flat 402, Green Valley Apartments, 12th Main Road, Indiranagar, Bangalore, Karnataka - 560038';
+  String get _fallbackRecipient {
+    final name = ApiService.userName?.trim() ?? '';
+    return name.isNotEmpty ? name : 'Customer';
+  }
+
+  String get _fallbackEmail => '';
 
   @override
   void initState() {
@@ -36,11 +39,22 @@ class _CheckoutPageState extends State<CheckoutPage> {
   }
 
   Future<void> _handlePlaceOrder(dynamic cart) async {
-    setState(() => _isProcessing = true);
-
     final shippingAddress = (cart.deliveryAddress != null && cart.deliveryAddress.toString().trim().isNotEmpty)
-        ? cart.deliveryAddress.toString()
-        : _defaultAddress;
+        ? cart.deliveryAddress.toString().trim()
+        : '';
+
+    if (shippingAddress.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Please add a delivery address before placing your order.'),
+          backgroundColor: Color(0xFFC05621),
+        ),
+      );
+      context.push('/delivery-address');
+      return;
+    }
+
+    setState(() => _isProcessing = true);
 
     final paymentMethodCode = _selectedPaymentMethod == 'pickup' ? 'cod' : _selectedPaymentMethod;
 
@@ -78,13 +92,20 @@ class _CheckoutPageState extends State<CheckoutPage> {
         throw Exception("Invalid payment configuration returned by server");
       }
 
+      final recipientName = (cart.recipientName != null && cart.recipientName.toString().trim().isNotEmpty)
+          ? cart.recipientName.toString().trim()
+          : _fallbackRecipient;
+      final recipientPhone = (cart.recipientPhone != null && cart.recipientPhone.toString().trim().isNotEmpty)
+          ? cart.recipientPhone.toString().trim()
+          : '';
+
       final result = await PaymentGatewayService.openCheckout(
         keyId: keyId,
         orderId: rzpOrderId,
         amountPaise: amountPaise,
-        userEmail: ApiService.token != null ? 'customer@tactilearchive.com' : 'guest@tactilearchive.com',
-        userPhone: _defaultPhone,
-        userName: _defaultRecipient,
+        userEmail: _fallbackEmail,
+        userPhone: recipientPhone,
+        userName: recipientName,
         description: 'LibriFlow Cart Checkout',
       );
 
@@ -313,11 +334,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Widget _buildAddressSection(dynamic cart) {
     final recipient = (cart.recipientName != null && cart.recipientName.toString().trim().isNotEmpty)
-        ? cart.recipientName.toString()
-        : _defaultRecipient;
+        ? cart.recipientName.toString().trim()
+        : _fallbackRecipient;
+    final phone = (cart.recipientPhone != null && cart.recipientPhone.toString().trim().isNotEmpty)
+        ? cart.recipientPhone.toString().trim()
+        : 'Add phone in delivery address';
     final address = (cart.deliveryAddress != null && cart.deliveryAddress.toString().trim().isNotEmpty)
-        ? cart.deliveryAddress.toString()
-        : _defaultAddress;
+        ? cart.deliveryAddress.toString().trim()
+        : 'No delivery address selected yet. Please add one to proceed.';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -384,7 +408,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
                   const Icon(Icons.phone_outlined, size: 14, color: DSColors.textLight),
                   const SizedBox(width: 6),
                   Text(
-                    _defaultPhone,
+                    phone,
                     style: const TextStyle(fontSize: 13, color: DSColors.textLight),
                   ),
                 ],

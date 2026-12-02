@@ -10,8 +10,6 @@ import '../config/api_config.dart';
 
 import '../services/api_service.dart';
 import '../router/app_router.dart';
-import '../data/mock_catalog_datasource.dart';
-import '../../features/home/domain/entities/book.dart';
 
 // Mapped dynamically via build configurations or emulator/localhost defaults
 const String _envApiUrl = String.fromEnvironment(
@@ -102,7 +100,7 @@ class ApiClient {
     bool isRetry = false,
   }) async {
     final uri = buildUri(path, queryParameters);
-    debugPrint('[ApiClient] GET request to: $uri, headers: $defaultHeaders');
+    debugPrint('[ApiClient] GET request to: $uri');
     try {
       final response = await httpClient
           .get(uri, headers: defaultHeaders)
@@ -127,50 +125,8 @@ class ApiClient {
     Map<String, dynamic>? body,
     bool isRetry = false,
   }) async {
-    if (path == '/payments/create-order') {
-      await Future.delayed(const Duration(milliseconds: 500));
-      return {
-        'id': 'order_mock_${DateTime.now().millisecondsSinceEpoch}',
-        'amount': (body?['amount'] ?? 1000).toInt(),
-        'key': 'mock_key_id',
-        'is_mock': true,
-      };
-    }
-    if (path == '/payments/verify') {
-      await Future.delayed(const Duration(milliseconds: 500));
-      return {'status': 'success'};
-    }
-    
-    if (path == '/books') {
-      await Future.delayed(const Duration(milliseconds: 500));
-      
-      final images = (body?['images'] as List<dynamic>?)?.map((e) => e.toString()).toList() ?? [];
-      final coverUrl = body?['coverUrl'] as String? ?? '';
-      
-      final newBook = Book(
-        id: 'mock_${DateTime.now().millisecondsSinceEpoch}',
-        title: body?['title'] ?? 'Unknown Title',
-        author: body?['author'] ?? 'Unknown Author',
-        coverUrl: coverUrl.isNotEmpty ? coverUrl : (images.isNotEmpty ? images.first : 'https://covers.openlibrary.org/b/id/10521270-L.jpg'),
-        categories: [body?['category'] ?? 'Fiction'],
-        listingType: body?['listingType'] == 'sell' ? ListingType.forSale : ListingType.forRent,
-        rating: 5.0, // newly added books get 5 star rating initially
-        price: (body?['price'] as num?)?.toDouble() ?? 0.0,
-        description: body?['description'] ?? '',
-        isbn: body?['isbn'] ?? '',
-        publisher: body?['publisher'] ?? '',
-        images: images,
-      );
-      
-      MockCatalogDataSource.books.insert(0, newBook);
-      
-      return {'status': 'success', 'book_id': newBook.id};
-    }
-
     final uri = buildUri(path);
-    debugPrint(
-      '[ApiClient] POST request to: $uri, headers: $defaultHeaders, body: $body',
-    );
+    debugPrint('[ApiClient] POST request to: $uri');
     try {
       final response = await httpClient
           .post(
@@ -200,9 +156,7 @@ class ApiClient {
     bool isRetry = false,
   }) async {
     final uri = buildUri(path);
-    debugPrint(
-      '[ApiClient] PUT request to: $uri, headers: $defaultHeaders, body: $body',
-    );
+    debugPrint('[ApiClient] PUT request to: $uri');
     try {
       final response = await httpClient
           .put(
@@ -231,7 +185,7 @@ class ApiClient {
     bool isRetry = false,
   }) async {
     final uri = buildUri(path);
-    debugPrint('[ApiClient] DELETE request to: $uri, headers: $defaultHeaders');
+    debugPrint('[ApiClient] DELETE request to: $uri');
     try {
       final response = await httpClient
           .delete(uri, headers: defaultHeaders)

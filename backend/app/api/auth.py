@@ -25,6 +25,7 @@ from app.core.mail import (
 from app.core.rate_limit import limiter
 from app.core.proxy_security import get_trusted_client_ip
 from typing import Optional
+import os
 import uuid
 import datetime
 import json
@@ -116,7 +117,7 @@ def register(request: Request, user: UserCreate, background_tasks: BackgroundTas
     else:
         selected_persona = None
 
-    active_exp = getattr(user, "active_experience", None) or selected_persona or "reader"
+    active_exp = getattr(user, "active_experience", None) or selected_persona or ("provider" if role == "provider" else "reader")
     is_prov = (role == "provider")
 
     new_user = User(
@@ -369,6 +370,8 @@ class FrontendUrlPayload(BaseModel):
 
 @router.post("/dev/register-frontend")
 def register_frontend(payload: FrontendUrlPayload):
+    if os.getenv("ENV", "development").strip().lower() == "production":
+        raise HTTPException(status_code=404, detail="Not found")
     global DYNAMIC_FRONTEND_URL
     DYNAMIC_FRONTEND_URL = payload.url.rstrip("/")
     return {"message": f"Frontend URL dynamically registered to {DYNAMIC_FRONTEND_URL}"}
@@ -575,28 +578,32 @@ async def login_with_otp(request: Request, background_tasks: BackgroundTasks, db
         mark_used=True
     )
 
-    user = db.query(User).filter(func.lower(User.email) == identifier).first()
+    user = db.query(User).filter(
+        (func.lower(User.email) == identifier) |
+        (User.phone == identifier)
+    ).first()
     if not user:
         # Auto-create user if logging in via phone/email OTP for the first time
         name = identifier.split("@")[0] if "@" in identifier else f"User_{identifier[-4:]}"
         user = User(
             email=identifier if "@" in identifier else f"{identifier}@mobile.user",
-            phone=identifier if not "@" in identifier else None,
+            phone=identifier if "@" not in identifier else None,
             password=hash_password(secrets.token_urlsafe(16)),
             name=name,
             is_verified=True,
             role="customer",
-            user_type="reader"
+            user_type="customer",
+            active_experience="customer",
         )
         db.add(user)
         db.commit()
         db.refresh(user)
 
-    user_persona = getattr(user, "user_type", "reader") or "reader"
+    user_persona = getattr(user, "user_type", None) or ("customer" if user.role == "customer" else "provider")
     user_ver = getattr(user, "token_version", 1) or 1
     new_refresh_jti = uuid.uuid4().hex
     access_token = create_access_token(
-        {"sub": user.email, "role": user.role, "user_type": user_persona, "persona": user_persona},
+        {"sub": user.email, "role": user.role, "user_type": user_persona, "persona": user_persona, "is_admin": bool(user.is_admin)},
         refresh_jti=new_refresh_jti,
         token_version=user_ver
     )
@@ -606,20 +613,21 @@ async def login_with_otp(request: Request, background_tasks: BackgroundTasks, db
         token_version=user_ver
     )
     return {
+        "id": user.id,
+        "email": user.email,
         "access_token": access_token,
         "token_type": "bearer",
         "refresh_token": refresh_token,
         "role": user.role,
+        "is_admin": bool(user.is_admin),
         "user_type": user_persona,
         "persona": user_persona,
+        "active_experience": getattr(user, "active_experience", None) or user_persona,
+        "provider_enabled": bool(getattr(user, "provider_enabled", False)),
+        "provider_status": getattr(user, "provider_status", "not_enrolled") or "not_enrolled",
         "name": user.name or user.email,
-        "onboarding_completed": user.onboarding_completed
+        "onboarding_completed": bool(user.onboarding_completed),
     }
-
-# ✅ Get users (for testing only)
-@router.get("/users")
-def get_users(db: Session = Depends(get_db)):
-    return db.query(User).all()
 
 # ✅ Login (returns token)
 @router.post("/login")
@@ -711,7 +719,9 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
     
     # 1. Retrieve configured and allowed Google Client IDs (fail-closed if missing)
     DEFAULT_GOOGLE_CLIENT_ID = "627667915511-1jlaq8nis9gdjvq2epdvd9l0ildv1ljv.apps.googleusercontent.com"
-    client_id_env = os.getenv("GOOGLE_CLIENT_ID", DEFAULT_GOOGLE_CLIENT_ID).strip()
+    is_test_mode = os.getenv("TESTING", "").lower() == "true" or os.getenv("ENV", "").lower() == "test"
+    default_cid = "" if is_test_mode else DEFAULT_GOOGLE_CLIENT_ID
+    client_id_env = os.getenv("GOOGLE_CLIENT_ID", default_cid).strip()
     client_ids_env = os.getenv("GOOGLE_CLIENT_IDS", "").strip()
     allowed_client_ids = []
     for raw_id in (client_id_env + "," + client_ids_env).split(","):
@@ -763,13 +773,14 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
             with urllib.request.urlopen(req_obj, timeout=10) as resp:
                 token_data = json.loads(resp.read().decode())
             
-            token_aud = token_data.get("aud") or token_data.get("azp")
+            token_aud = token_data.get("aud") or token_data.get("azp") or token_data.get("issued_to")
             if token_aud and token_aud not in allowed_client_ids:
                 raise ValueError(f"Access token client '{token_aud}' does not match allowed client IDs.")
             
-            # Fetch profile details if available
+            # Fetch profile details if available (and fill missing sub/email claims from userinfo)
             name_val = body.get("name") or ""
             pic_val = ""
+            u_data = {}
             try:
                 userinfo_url = "https://www.googleapis.com/oauth2/v3/userinfo"
                 u_req = urllib.request.Request(userinfo_url, headers={"Authorization": f"Bearer {credential}", "User-Agent": "LibriFlow-Backend"})
@@ -781,16 +792,16 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
                 pass
             
             id_info = {
-                "sub": token_data.get("sub"),
-                "email": token_data.get("email"),
-                "email_verified": token_data.get("email_verified", True),
+                "sub": token_data.get("sub") or token_data.get("user_id") or u_data.get("sub"),
+                "email": token_data.get("email") or u_data.get("email"),
+                "email_verified": token_data.get("email_verified", u_data.get("email_verified", True)),
                 "name": name_val,
                 "picture": pic_val,
             }
         except Exception as access_err:
             raise HTTPException(
                 status_code=401,
-                detail=f"Google token verification failed (ID token: {str(id_err)}; Access token: {str(access_err)})"
+                detail=f"Google ID token verification failed (ID token: {str(id_err)}; Access token: {str(access_err)})"
             )
         
     # 3. Enforce email verification and extract verified identity claims
@@ -1386,16 +1397,28 @@ def update_user_persona(
     payload: PersonaUpdatePayload,
     user: User = Depends(get_current_user)
 ):
-    """Update current user persona (student or reader) and set onboarding_completed = True."""
+    """Update marketplace persona while preventing non-students from self-escalating to Student."""
     from sqlalchemy.orm import object_session
     from app.core.database import SessionLocal
     db = object_session(user) or SessionLocal()
     selected = payload.persona or payload.user_type or payload.active_experience or "customer"
-    selected_val = selected.value if hasattr(selected, "value") else str(selected)
+    selected_val = (selected.value if hasattr(selected, "value") else str(selected)).strip().lower()
     if selected_val not in ["student", "reader", "customer"]:
         selected_val = "customer"
 
-    user.user_type = selected_val
+    is_student_eligible = (
+        bool(getattr(user, "is_admin", False))
+        or getattr(user, "user_type", None) == "student"
+        or getattr(user, "student_profile", None) is not None
+    )
+    if selected_val == "student" and not is_student_eligible:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied. Customer and Reader accounts cannot self-switch into Student mode.",
+        )
+
+    if not is_student_eligible:
+        user.user_type = selected_val
     user.active_experience = selected_val
     user.onboarding_completed = True
     db.commit()
@@ -1417,7 +1440,7 @@ def update_user_experience(
     payload: ExperienceUpdatePayload,
     user: User = Depends(get_current_user)
 ):
-    """Switch active dashboard experience between student and reader without modifying data."""
+    """Switch active dashboard experience without allowing non-student self-escalation into Student mode."""
     from sqlalchemy.orm import object_session
     from app.core.database import SessionLocal
     db = object_session(user) or SessionLocal()
@@ -1427,8 +1450,21 @@ def update_user_experience(
     exp = chosen.strip().lower()
     if exp not in ["student", "reader", "customer"]:
         raise HTTPException(status_code=400, detail="Invalid experience. Must be 'student', 'reader', or 'customer'.")
+
+    is_student_eligible = (
+        bool(getattr(user, "is_admin", False))
+        or getattr(user, "user_type", None) == "student"
+        or getattr(user, "student_profile", None) is not None
+    )
+    if exp == "student" and not is_student_eligible:
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied. Customer and Reader accounts cannot self-switch into Student mode.",
+        )
+
     user.active_experience = exp
-    user.user_type = exp
+    if not is_student_eligible:
+        user.user_type = exp
     db.commit()
     db.refresh(user)
     return {
@@ -1729,7 +1765,6 @@ def delete_user_account(
     - Hard-deletes users with zero financial/order transaction history.
     - Revokes current JWT session token immediately.
     """
-    import uuid
     from app.models.order import Order, BorrowRequest, RentalOrder, PurchaseOrder
     from app.models.payment import Payment
     from app.models.address import Address

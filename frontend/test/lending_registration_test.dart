@@ -104,13 +104,14 @@ void main() {
       await tester.pumpWidget(wrapWithApp(const RegisterPage(), testSize));
       await tester.pumpAndSettle();
 
-      // Verify all 3 options are displayed on Step 1
+      // Verify all 4 role options are displayed on Step 1
+      expect(find.text("I'm a Customer"), findsOneWidget);
       expect(find.text("I'm a Student"), findsOneWidget);
       expect(find.text("I'm a Reader"), findsOneWidget);
       expect(find.text('I want to sell or lend books'), findsOneWidget);
 
-      // Initially student is default
-      expect(find.text('Continue to Student Signup'), findsOneWidget);
+      // Initially customer marketplace experience is default
+      expect(find.text('Continue to Customer Signup'), findsOneWidget);
 
       // Ensure visible and tap "I want to sell or lend books"
       final providerFinder = find.text('I want to sell or lend books');

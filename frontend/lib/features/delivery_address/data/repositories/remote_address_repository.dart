@@ -1,13 +1,12 @@
+import '../../../../core/error/failures.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/result.dart';
 import '../../domain/entities/address.dart';
 import '../../domain/repositories/address_repository.dart';
 import '../models/address_model.dart';
-import 'mock_address_repository.dart';
 
 class RemoteAddressRepository implements AddressRepository {
   final ApiClient apiClient;
-  final MockAddressRepository _fallback = MockAddressRepository();
 
   RemoteAddressRepository(this.apiClient);
 
@@ -22,14 +21,14 @@ class RemoteAddressRepository implements AddressRepository {
                   AddressModel.fromJson(Map<String, dynamic>.from(item as Map)),
             )
             .toList();
-        if (addresses.isNotEmpty) {
-          return Result.success(addresses);
-        }
+        return Result.success(addresses);
       }
-    } catch (_) {
-      // Fallback gracefully to mock addresses if offline
+      return Result.failure(const ServerFailure('Unexpected response loading saved addresses.'));
+    } on Failure catch (error) {
+      return Result.failure(error);
+    } catch (e) {
+      return Result.failure(ServerFailure('Unable to load saved addresses: $e'));
     }
-    return _fallback.getSavedAddresses();
   }
 
   @override
@@ -40,8 +39,10 @@ class RemoteAddressRepository implements AddressRepository {
         body: AddressModel.fromEntity(address).toJson(),
       );
       return Result.success(null);
-    } catch (_) {
-      return _fallback.addNewAddress(address);
+    } on Failure catch (error) {
+      return Result.failure(error);
+    } catch (e) {
+      return Result.failure(ServerFailure('Unable to save address: $e'));
     }
   }
 
@@ -53,8 +54,10 @@ class RemoteAddressRepository implements AddressRepository {
         body: AddressModel.fromEntity(address).toJson(),
       );
       return Result.success(null);
-    } catch (_) {
-      return _fallback.editAddress(address);
+    } on Failure catch (error) {
+      return Result.failure(error);
+    } catch (e) {
+      return Result.failure(ServerFailure('Unable to update address: $e'));
     }
   }
 
@@ -63,8 +66,10 @@ class RemoteAddressRepository implements AddressRepository {
     try {
       await apiClient.putJson('/addresses/$id/select');
       return Result.success(null);
-    } catch (_) {
-      return _fallback.selectAddress(id);
+    } on Failure catch (error) {
+      return Result.failure(error);
+    } catch (e) {
+      return Result.failure(ServerFailure('Unable to select address: $e'));
     }
   }
 
@@ -73,8 +78,10 @@ class RemoteAddressRepository implements AddressRepository {
     try {
       await apiClient.deleteJson('/addresses/$id');
       return Result.success(null);
-    } catch (_) {
-      return Result.success(null);
+    } on Failure catch (error) {
+      return Result.failure(error);
+    } catch (e) {
+      return Result.failure(ServerFailure('Unable to delete address: $e'));
     }
   }
 }

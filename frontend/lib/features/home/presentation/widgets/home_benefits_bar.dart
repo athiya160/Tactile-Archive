@@ -1,54 +1,75 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/design_system/design_system.dart';
 
 class HomeBenefitsBar extends StatelessWidget {
   const HomeBenefitsBar({super.key});
 
   static const _benefits = [
-    {'icon': FontAwesomeIcons.bookOpen, 'label': 'Wide Collection', 'bg': Color(0xFFE8F5E9), 'iconColor': Color(0xFF2E7D32)},
-    {'icon': FontAwesomeIcons.shieldHalved, 'label': 'Secure Payments', 'bg': Color(0xFFFFF8E1), 'iconColor': Color(0xFFF57F17)},
-    {'icon': FontAwesomeIcons.truckFast, 'label': 'Fast Delivery', 'bg': Color(0xFFE3F2FD), 'iconColor': Color(0xFF1565C0)},
-    {'icon': FontAwesomeIcons.rotateLeft, 'label': 'Easy Returns', 'bg': Color(0xFFF3E5F5), 'iconColor': Color(0xFF7B1FA2)},
+    {
+      'icon': FontAwesomeIcons.bookOpen,
+      'label': 'Curated Print Catalog',
+      'bg': Color(0xFFE8F5E9),
+      'iconColor': Color(0xFF2E7D32),
+    },
+    {
+      'icon': FontAwesomeIcons.shieldHalved,
+      'label': 'Escrow Protected',
+      'bg': Color(0xFFFFF8E1),
+      'iconColor': Color(0xFFB7791F),
+    },
+    {
+      'icon': FontAwesomeIcons.locationDot,
+      'label': 'Verified Exchange Hubs',
+      'bg': Color(0xFFE3F2FD),
+      'iconColor': Color(0xFF1565C0),
+    },
+    {
+      'icon': FontAwesomeIcons.rotateLeft,
+      'label': 'Flexible Returns',
+      'bg': Color(0xFFF3E5F5),
+      'iconColor': Color(0xFF7B1FA2),
+    },
   ];
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      color: const Color(0xFFFDFDFB),
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
+      color: DSColors.paperWhite,
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       child: Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 1200),
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: DSColors.warmIvory,
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.03),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            border: Border.all(color: DSColors.softBorder),
           ),
           child: LayoutBuilder(
             builder: (context, constraints) {
               final isDesktop = constraints.maxWidth >= 768;
 
               if (!isDesktop) {
-                return GridView.builder(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: 2,
-                    mainAxisSpacing: 14,
-                    crossAxisSpacing: 14,
-                    childAspectRatio: 3.2,
-                  ),
-                  itemCount: _benefits.length,
-                  itemBuilder: (context, index) => _buildItem(_benefits[index]),
+                return Column(
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(child: _buildItem(_benefits[0])),
+                        const SizedBox(width: 12),
+                        Expanded(child: _buildItem(_benefits[1])),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(child: _buildItem(_benefits[2])),
+                        const SizedBox(width: 12),
+                        Expanded(child: _buildItem(_benefits[3])),
+                      ],
+                    ),
+                  ],
                 );
               }
 
@@ -65,11 +86,11 @@ class HomeBenefitsBar extends StatelessWidget {
 
   Widget _buildItem(Map<String, dynamic> item) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisAlignment: MainAxisAlignment.start,
       children: [
         Container(
-          width: 38,
-          height: 38,
+          width: 36,
+          height: 36,
           decoration: BoxDecoration(
             color: item['bg'] as Color,
             shape: BoxShape.circle,
@@ -78,7 +99,7 @@ class HomeBenefitsBar extends StatelessWidget {
             child: FaIcon(
               item['icon'] as dynamic,
               color: item['iconColor'] as Color,
-              size: 15,
+              size: 14,
             ),
           ),
         ),
@@ -86,9 +107,11 @@ class HomeBenefitsBar extends StatelessWidget {
         Flexible(
           child: Text(
             item['label'] as String,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
             style: GoogleFonts.inter(
-              color: const Color(0xFF061B0E),
-              fontSize: 13,
+              color: DSColors.deepForestGreen,
+              fontSize: 12.5,
               fontWeight: FontWeight.w600,
             ),
           ),

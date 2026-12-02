@@ -1,10 +1,13 @@
 import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import '../../../../core/theme/theme.dart';
 import '../../../../core/services/api_service.dart';
+import '../../../orders/presentation/widgets/qr_handoff_dialog.dart';
 import '../../domain/entities/order.dart';
+import '../bloc/orders_bloc.dart';
 import 'package:libri_flow/core/design_system/design_system.dart';
 
 class OrderCard extends StatefulWidget {
@@ -365,8 +368,7 @@ class _OrderCardState extends State<OrderCard> {
             ],
           ],
 
-          // Rate this Book Button
-          // Rate this Book Button
+          // Rate this Book / Cancel / QR Handoff Actions
           if (widget.order.shippingStatus == 'delivered' && firstItem != null) ...[
             const SizedBox(height: DSSpacing.md),
             const Divider(height: 1, color: DSColors.borderLight),
@@ -400,6 +402,82 @@ class _OrderCardState extends State<OrderCard> {
                   ),
                 ),
               ),
+            ),
+          ],
+          if (widget.order.status != OrderStatus.cancelled &&
+              int.tryParse(widget.order.id.replaceAll(RegExp(r'[^0-9]'), '')) != null) ...[
+            const SizedBox(height: DSSpacing.sm),
+            Row(
+              children: [
+                if (widget.order.shippingStatus.toLowerCase() == 'pending' ||
+                    widget.order.status == OrderStatus.inProgress)
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final parsedId = int.parse(
+                          widget.order.id.replaceAll(RegExp(r'[^0-9]'), ''),
+                        );
+                        QRHandoffDialog.show(context, orderId: parsedId);
+                      },
+                      icon: const Icon(Icons.qr_code_2_rounded, size: 16),
+                      label: const Text('QR HANDOFF'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: DSColors.primary,
+                        side: const BorderSide(color: DSColors.primary),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(DSRadius.xl),
+                        ),
+                      ),
+                    ),
+                  ),
+                if ((widget.order.shippingStatus.toLowerCase() == 'pending' ||
+                        widget.order.status == OrderStatus.inProgress) &&
+                    widget.order.shippingStatus.toLowerCase() == 'pending')
+                  const SizedBox(width: DSSpacing.sm),
+                if (widget.order.shippingStatus.toLowerCase() == 'pending')
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final rawId = widget.order.id.replaceAll(RegExp(r'[^0-9]'), '');
+                        try {
+                          final res = await ApiService.put('/orders/$rawId/cancel', data: {});
+                          if (!context.mounted) return;
+                          if (res.statusCode == 200) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Order cancelled successfully.'),
+                                backgroundColor: Color(0xFF166534),
+                              ),
+                            );
+                            context.read<OrdersBloc>().add(OrdersStarted());
+                          } else {
+                            final msg = res.data is Map ? res.data['detail']?.toString() : null;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(msg ?? 'Unable to cancel order.'),
+                                backgroundColor: const Color(0xFF991B1B),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (!context.mounted) return;
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Cancel failed: $e')),
+                          );
+                        }
+                      },
+                      icon: const Icon(Icons.cancel_outlined, size: 16),
+                      label: const Text('CANCEL ORDER'),
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFF991B1B),
+                        side: const BorderSide(color: Color(0xFF991B1B)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(DSRadius.xl),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ],
         ],

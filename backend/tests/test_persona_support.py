@@ -149,7 +149,7 @@ def test_existing_login_and_reader_preservation(monkeypatch):
     assert comp_data["user_type"] == "reader"
 
 def test_update_persona_endpoint():
-    """Verify updating persona from reader to student via /users/me/persona."""
+    """Verify Customer/Reader cannot self-escalate to student via /users/me/persona while Customer<->Reader succeeds."""
     email = "persona_switcher@example.com"
     password = "SwitchPassword123!"
 
@@ -163,10 +163,15 @@ def test_update_persona_endpoint():
                 name="Persona Switcher",
                 role="customer",
                 user_type="reader",
+                active_experience="reader",
                 is_verified=True
             )
             db.add(user)
-            db.commit()
+        else:
+            user.role = "customer"
+            user.user_type = "reader"
+            user.active_experience = "reader"
+        db.commit()
     finally:
         db.close()
 
@@ -174,21 +179,29 @@ def test_update_persona_endpoint():
     assert login_res.status_code == 200
     token = login_res.json()["access_token"]
 
-    # Update persona to student
-    switch_res = client.put(
+    # Non-student self-escalation to student is blocked
+    blocked_res = client.put(
         "/users/me/persona",
         json={"persona": "student"},
         headers={"Authorization": f"Bearer {token}"}
     )
+    assert blocked_res.status_code == 403
+
+    # Reader switching to Customer succeeds
+    switch_res = client.put(
+        "/users/me/persona",
+        json={"persona": "customer"},
+        headers={"Authorization": f"Bearer {token}"}
+    )
     assert switch_res.status_code == 200
     data = switch_res.json()
-    assert data["persona"] == "student"
-    assert data["user_type"] == "student"
+    assert data["persona"] == "customer"
+    assert data["user_type"] == "customer"
 
-    # Verify login now returns student
+    # Verify login now returns customer
     login_res2 = client.post("/login", json={"email": email, "password": password})
     assert login_res2.status_code == 200
-    assert login_res2.json()["persona"] == "student"
+    assert login_res2.json()["persona"] == "customer"
 
 def test_register_customer_user(monkeypatch):
     """Verify a customer user can be registered and can switch experience."""

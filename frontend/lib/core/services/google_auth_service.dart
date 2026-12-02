@@ -30,7 +30,7 @@ class GoogleAuthService {
 
     _instance = GoogleSignIn(
       clientId: kIsWeb ? effectiveClientId : null,
-      serverClientId: effectiveClientId,
+      serverClientId: kIsWeb ? null : effectiveClientId,
       scopes: const <String>[
         'email',
         'profile',
@@ -189,7 +189,9 @@ class GoogleAuthService {
         );
 
         if (redirectOnSuccess) {
-          if (ApiService.role == UserRole.provider || ApiService.isProvider) {
+          if (ApiService.isAdmin) {
+            context.go('/admin');
+          } else if (ApiService.role == UserRole.provider || ApiService.isProvider) {
             context.go('/provider');
           } else if (ApiService.activeExperience == UserType.student) {
             if (!ApiService.onboardingCompleted) {

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../home/domain/entities/book.dart';
 import 'package:libri_flow/core/design_system/tokens/ds_colors.dart';
+import 'package:libri_flow/core/services/api_service.dart';
 
 class BookInfoSectionV2 extends StatefulWidget {
   final Book book;
@@ -14,7 +16,13 @@ class BookInfoSectionV2 extends StatefulWidget {
 
 class _BookInfoSectionState extends State<BookInfoSectionV2> {
   bool _isDescriptionExpanded = false;
-  bool _isWishlisted = false;
+  late bool _isWishlisted;
+
+  @override
+  void initState() {
+    super.initState();
+    _isWishlisted = widget.book.isFavorite;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -211,14 +219,42 @@ class _BookInfoSectionState extends State<BookInfoSectionV2> {
               color: Colors.transparent,
               child: InkWell(
                 borderRadius: BorderRadius.circular(8),
-                onTap: () {
-                  setState(() => _isWishlisted = !_isWishlisted);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(_isWishlisted ? 'Added to Wishlist ♡' : 'Removed from Wishlist'),
-                      duration: const Duration(seconds: 1),
-                    ),
-                  );
+                onTap: () async {
+                  if (!ApiService.isLoggedIn) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Please sign in to save books to your wishlist.')),
+                      );
+                      context.push('/login');
+                    }
+                    return;
+                  }
+                  try {
+                    final res = await ApiService.post('/books/${widget.book.id}/favorite', data: {});
+                    if (!context.mounted) return;
+                    if (res.statusCode == 200) {
+                      final data = res.data;
+                      final nextFav = data is Map && data['isFavorite'] is bool
+                          ? data['isFavorite'] as bool
+                          : !_isWishlisted;
+                      setState(() => _isWishlisted = nextFav);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(
+                          content: Text(_isWishlisted ? 'Added to Wishlist ♡' : 'Removed from Wishlist'),
+                          duration: const Duration(seconds: 1),
+                        ),
+                      );
+                    } else {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Could not update wishlist. Please try again.')),
+                      );
+                    }
+                  } catch (_) {
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Could not update wishlist. Please check your connection.')),
+                    );
+                  }
                 },
                 child: Container(
                   padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
@@ -421,15 +457,17 @@ class _BookInfoSectionState extends State<BookInfoSectionV2> {
                 children: [
                   const Icon(Icons.verified_outlined, size: 16, color: DSColors.deepForestGreen),
                   const SizedBox(width: 8),
-                  Text(
-                    'Condition & Commercial Terms',
-                    style: GoogleFonts.inter(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: DSColors.charcoal,
+                  Expanded(
+                    child: Text(
+                      'Condition & Commercial Terms',
+                      style: GoogleFonts.inter(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w700,
+                        color: DSColors.charcoal,
+                      ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(

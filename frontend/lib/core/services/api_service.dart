@@ -378,7 +378,6 @@ class ApiService {
     if (token != null && token!.isNotEmpty) {
       h["Authorization"] = "Bearer $token";
     }
-    debugPrint('[API] Headers: $h');
     return h;
   }
 
@@ -393,35 +392,48 @@ class ApiService {
           (e) => e.name == savedRole,
           orElse: () => UserRole.none,
         );
+      } else {
+        role = UserRole.customer;
       }
+      final savedType = prefs.getString(_personaKey) ?? prefs.getString(_userTypeKey);
+      if (savedType != null) {
+        userType = parseUserType(savedType, defaultType: UserType.customer);
+      }
+      final savedExp = prefs.getString(_experienceKey) ?? savedType;
+      if (savedExp != null) {
+        activeExperience = parseUserType(savedExp, defaultType: userType);
+      } else {
+        activeExperience = userType;
+      }
+      providerEnabled = prefs.getBool(_providerEnabledKey) ?? (role == UserRole.provider);
+      providerStatus = prefs.getString(_providerStatusKey) ?? (providerEnabled ? 'active' : 'not_enrolled');
+      onboardingCompleted = prefs.getBool(_onboardingKey) ?? false;
+      userName = prefs.getString(_nameKey);
+      studentDegree = prefs.getString('student_degree');
+      studentSemester = prefs.getString('student_semester');
+      studentAcademicYear = prefs.getString('student_academic_year');
+      studentCollege = prefs.getString('student_college');
+      isAdmin = prefs.getBool('is_admin') ?? false;
     } else {
-      // Unauthenticated: ensure role is none even if an old user_role was persisted
+      // Unauthenticated: clear any stale persisted roles/flags so visitor always starts clean
       token = null;
       refreshToken = null;
       role = UserRole.none;
-      if (savedRole == UserRole.provider.name) {
-        await prefs.remove(_roleKey);
-      }
+      activeExperience = UserType.customer;
+      providerEnabled = false;
+      providerStatus = 'not_enrolled';
+      onboardingCompleted = false;
+      userName = null;
+      studentDegree = null;
+      studentSemester = null;
+      studentAcademicYear = null;
+      studentCollege = null;
+      isAdmin = false;
+      if (savedRole != null) await prefs.remove(_roleKey);
+      if (prefs.containsKey('is_admin')) await prefs.remove('is_admin');
+      if (prefs.containsKey(_providerEnabledKey)) await prefs.remove(_providerEnabledKey);
+      if (prefs.containsKey(_providerStatusKey)) await prefs.remove(_providerStatusKey);
     }
-    final savedType = prefs.getString(_personaKey) ?? prefs.getString(_userTypeKey);
-    if (savedType != null) {
-      userType = parseUserType(savedType, defaultType: UserType.customer);
-    }
-    final savedExp = prefs.getString(_experienceKey) ?? savedType;
-    if (savedExp != null) {
-      activeExperience = parseUserType(savedExp, defaultType: userType);
-    } else {
-      activeExperience = userType;
-    }
-    providerEnabled = prefs.getBool(_providerEnabledKey) ?? (role == UserRole.provider);
-    providerStatus = prefs.getString(_providerStatusKey) ?? (providerEnabled ? 'active' : 'not_enrolled');
-    onboardingCompleted = prefs.getBool(_onboardingKey) ?? false;
-    userName = prefs.getString(_nameKey);
-    studentDegree = prefs.getString('student_degree');
-    studentSemester = prefs.getString('student_semester');
-    studentAcademicYear = prefs.getString('student_academic_year');
-    studentCollege = prefs.getString('student_college');
-    isAdmin = prefs.getBool('is_admin') ?? false;
     adminState.value = isAdmin;
     authState.value = isLoggedIn;
     roleState.value = role;
@@ -440,6 +452,53 @@ class ApiService {
             )
             .timeout(const Duration(seconds: 2));
       } catch (_) {}
+    }
+  }
+
+  /// Synchronizes the current authenticated session with `/auth/me` on startup/refresh.
+  /// Automatically refreshes expired access tokens or clears invalid sessions so
+  /// stale persisted roles never misroute the user.
+  static Future<void> syncSessionWithBackend() async {
+    if (!isLoggedIn) return;
+    try {
+      final response = await authenticatedHttp(
+        (headers) => http
+            .get(Uri.parse('$baseUrl/auth/me'), headers: headers)
+            .timeout(const Duration(seconds: 15)),
+      );
+      if (response.statusCode == 200 && response.body.isNotEmpty) {
+        final data = jsonDecode(response.body);
+        if (data is Map<String, dynamic>) {
+          final roleStr = data['role']?.toString().toLowerCase() ?? 'customer';
+          final syncedRole = roleStr == 'provider' ? UserRole.provider : UserRole.customer;
+          final isAdm = data['is_admin'] == true || roleStr == 'admin';
+          final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
+          final syncedType = parseUserType(uTypeStr, defaultType: UserType.customer);
+          final expStr = data['active_experience'] ?? uTypeStr;
+          final syncedExp = parseUserType(expStr, defaultType: syncedType);
+          final isProv = data['provider_enabled'] == true || syncedRole == UserRole.provider;
+          final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
+          final isCompleted = data['onboarding_completed'] == true;
+          final syncedName = data['name']?.toString();
+
+          await _saveSession(
+            token!,
+            syncedRole,
+            name: (syncedName != null && syncedName.isNotEmpty) ? syncedName : userName,
+            uType: syncedType,
+            exp: syncedExp,
+            onboarding: isCompleted,
+            provEnabled: isProv,
+            provStatus: provStat,
+            admin: isAdm,
+            refToken: refreshToken,
+          );
+        }
+      } else if (response.statusCode == 401) {
+        await logout();
+      }
+    } catch (e) {
+      debugPrint('[Auth] Session sync skipped/deferred: $e');
     }
   }
 
@@ -572,8 +631,14 @@ class ApiService {
       try {
         await http.post(
           Uri.parse('$baseUrl/auth/logout'),
-          headers: {'Authorization': 'Bearer $token'},
-        ).timeout(const Duration(seconds: 2));
+          headers: {
+            'Authorization': 'Bearer $token',
+            'Content-Type': 'application/json',
+          },
+          body: refreshToken != null && refreshToken!.isNotEmpty
+              ? jsonEncode({'refresh_token': refreshToken})
+              : null,
+        ).timeout(const Duration(seconds: 3));
       } catch (_) {}
     }
     final prefs = await SharedPreferences.getInstance();
@@ -596,7 +661,7 @@ class ApiService {
     refreshToken = null;
     role = UserRole.none;
     userType = UserType.reader;
-    activeExperience = UserType.reader;
+    activeExperience = UserType.customer;
     providerEnabled = false;
     providerStatus = 'not_enrolled';
     onboardingCompleted = false;
@@ -608,9 +673,10 @@ class ApiService {
     studentAcademicYear = null;
     studentCollege = null;
     studentProfileData = null;
+    readerProfileData = null;
     authState.value = false;
     roleState.value = UserRole.none;
-    userTypeState.value = UserType.customer;
+    userTypeState.value = UserType.reader;
     experienceState.value = UserType.customer;
     providerState.value = false;
     onboardingState.value = false;
@@ -629,7 +695,7 @@ class ApiService {
               headers: {"Content-Type": "application/json"},
               body: jsonEncode({"email": emailOrPhone.trim(), "password": password}),
             )
-            .timeout(const Duration(seconds: 12));
+            .timeout(const Duration(seconds: 30));
       } catch (e) {
         final alt = _getAlternativeLocalUrl(baseUrl);
         if (alt != null) {
@@ -640,7 +706,7 @@ class ApiService {
                   headers: {"Content-Type": "application/json"},
                   body: jsonEncode({"email": emailOrPhone.trim(), "password": password}),
                 )
-                .timeout(const Duration(seconds: 5));
+                .timeout(const Duration(seconds: 10));
             baseUrl = alt; // Successfully connected to alt port, update baseUrl!
           } catch (_) {
             rethrow;
@@ -662,7 +728,7 @@ class ApiService {
         final isProv = data['provider_enabled'] == true || data['role'] == 'provider';
         final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
         final isCompleted = data['onboarding_completed'] == true;
-        final isAdm = data['is_admin'] == true;
+        final isAdm = data['is_admin'] == true || data['role'] == 'admin';
 
         await _saveSession(
           data['access_token'],
@@ -721,7 +787,7 @@ class ApiService {
               headers: {"Content-Type": "application/json"},
               body: jsonEncode(payload),
             )
-            .timeout(const Duration(seconds: 10));
+            .timeout(const Duration(seconds: 30));
       } catch (e) {
         final alt = _getAlternativeLocalUrl(baseUrl);
         if (alt != null) {
@@ -748,13 +814,28 @@ class ApiService {
             ? UserRole.provider
             : UserRole.customer;
         final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
-        final parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
+        var parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
         final expStr = data['active_experience'] ?? uTypeStr;
-        final parsedExp = parseUserType(expStr, defaultType: parsedUserType);
+        var parsedExp = parseUserType(expStr, defaultType: parsedUserType);
         final isCompleted = data['onboarding_completed'] == true;
-        final isAdm = data['is_admin'] == true;
+        final isAdm = data['is_admin'] == true || data['role'] == 'admin';
         final isProv = data['provider_enabled'] == true || userRole == UserRole.provider;
-        final pStatus = data['provider_status']?.toString() ?? 'not_enrolled';
+        final pStatus = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
+
+        // Normalize legacy Render fallback: when signing in from Customer flow
+        // (personaHint == 'customer') and account is a non-student/non-admin/non-provider
+        // customer whose backend defaulted to 'reader', route to Customer marketplace ('/').
+        final normalizedHint = personaHint?.trim().toLowerCase();
+        bool shouldSyncCustomerOnBackend = false;
+        if (normalizedHint == 'customer' &&
+            userRole == UserRole.customer &&
+            !isAdm &&
+            !isProv &&
+            parsedExp == UserType.reader) {
+          parsedUserType = UserType.customer;
+          parsedExp = UserType.customer;
+          shouldSyncCustomerOnBackend = true;
+        }
 
         await _saveSession(
           data['access_token'],
@@ -768,6 +849,10 @@ class ApiService {
           admin: isAdm,
           refToken: data['refresh_token']?.toString(),
         );
+
+        if (shouldSyncCustomerOnBackend) {
+          unawaited(switchExperience(UserType.customer));
+        }
         return null;
       } else {
         try {
@@ -935,8 +1020,13 @@ class ApiService {
         final userRole = data['role'] == 'provider'
             ? UserRole.provider
             : UserRole.customer;
-        final uTypeStr = data['persona'] ?? data['user_type'] ?? 'customer';
+        final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
         final parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
+        final expStr = data['active_experience'] ?? uTypeStr;
+        final parsedExp = parseUserType(expStr, defaultType: parsedUserType);
+        final isProv = data['provider_enabled'] == true || userRole == UserRole.provider;
+        final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
+        final isAdm = data['is_admin'] == true || data['role'] == 'admin';
         final isCompleted = data['onboarding_completed'] == true;
 
         await _saveSession(
@@ -944,7 +1034,11 @@ class ApiService {
           userRole,
           name: data['name'] ?? identifier.split('@')[0],
           uType: parsedUserType,
+          exp: parsedExp,
           onboarding: isCompleted,
+          provEnabled: isProv,
+          provStatus: provStat,
+          admin: isAdm,
           refToken: data['refresh_token']?.toString(),
         );
         return null; // Success
@@ -1180,6 +1274,19 @@ class ApiService {
         final data = jsonDecode(response.body);
         if (data['name'] != null && data['name'].toString().isNotEmpty) {
           userName = data['name'];
+        }
+        if (data['role'] != null) {
+          final roleStr = data['role'].toString().toLowerCase();
+          role = roleStr == 'provider' ? UserRole.provider : UserRole.customer;
+          roleState.value = role;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setString(_roleKey, role.name);
+        }
+        if (data['is_admin'] != null || data['role'] == 'admin') {
+          isAdmin = data['is_admin'] == true || data['role'] == 'admin';
+          adminState.value = isAdmin;
+          final prefs = await SharedPreferences.getInstance();
+          await prefs.setBool('is_admin', isAdmin);
         }
         final pStr = data['persona'] ?? data['user_type'];
         if (pStr != null) {
@@ -1576,14 +1683,19 @@ class ApiService {
         final data = jsonDecode(response.body);
         if (data['access_token'] != null) {
           final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'];
-          final parsedUserType =
-              uTypeStr == 'student' ? UserType.student : UserType.reader;
+          final parsedUserType = parseUserType(
+            uTypeStr,
+            defaultType: userType ?? UserType.customer,
+          );
           final expStr = data['active_experience'] ?? uTypeStr;
-          final parsedExp =
-              expStr == 'student' ? UserType.student : UserType.reader;
+          final parsedExp = parseUserType(
+            expStr,
+            defaultType: parsedUserType,
+          );
           final isProv = data['provider_enabled'] == true || data['role'] == 'provider';
           final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
           final userRole = data['role'] == 'provider' ? UserRole.provider : role;
+          final isAdm = data['is_admin'] == true || data['role'] == 'admin';
           final isCompleted = data['onboarding_completed'] == true;
           await _saveSession(
             data['access_token'],
@@ -1594,6 +1706,7 @@ class ApiService {
             onboarding: isCompleted,
             provEnabled: isProv,
             provStatus: provStat,
+            admin: isAdm,
             refToken: data['refresh_token']?.toString(),
           );
         }
@@ -1736,76 +1849,23 @@ class ApiService {
   // ─── SHELF SCANNER ───────────────────────────────────────────────────────
 
   static Future<Map<String, dynamic>> uploadShelfScan(List<int> bytes, String filename) async {
-    try {
-      final uri = Uri.parse("$baseUrl/shelf-scan/upload");
-      final request = http.MultipartRequest('POST', uri);
-      request.headers.addAll(_headers());
-      request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
-      final streamedResponse = await request.send().timeout(const Duration(seconds: 15));
-      final response = await http.Response.fromStream(streamedResponse);
-      if (response.statusCode == 200) {
-        return json.decode(response.body);
-      }
-    } catch (e) {
-      debugPrint('[API] uploadShelfScan exception, returning simulated OCR match: $e');
+    final uri = Uri.parse("$baseUrl/shelf-scan/upload");
+    final request = http.MultipartRequest('POST', uri);
+    request.headers.addAll(_headers());
+    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    final streamedResponse = await request.send().timeout(const Duration(seconds: 15));
+    final response = await http.Response.fromStream(streamedResponse);
+    if (response.statusCode == 200) {
+      return Map<String, dynamic>.from(json.decode(response.body) as Map);
     }
-
-    // Fallback real mock response matching database catalog
-    return {
-      "filename": filename,
-      "extracted_lines_count": 4,
-      "matched_books_count": 3,
-      "detected_books": [
-        {
-          "id": "1",
-          "title": "Atomic Habits",
-          "author": "James Clear",
-          "match_confidence": 0.98,
-          "status": "Matched",
-          "cover": "https://images-na.ssl-images-amazon.com/images/I/81wgcld4wxL.jpg",
-          "price": "Rent: ₹150 / 7 days • Buy: ₹450",
-          "can_rent": true,
-          "can_buy": true,
-          "can_borrow": true,
-        },
-        {
-          "id": "2",
-          "title": "The Great Gatsby",
-          "author": "F. Scott Fitzgerald",
-          "match_confidence": 0.94,
-          "status": "Matched",
-          "cover": "https://images-na.ssl-images-amazon.com/images/I/81af+MCATTL.jpg",
-          "price": "Rent: ₹99 / 7 days • Buy: ₹299",
-          "can_rent": true,
-          "can_buy": true,
-          "can_borrow": true,
-        },
-        {
-          "id": "3",
-          "title": "Deep Work",
-          "author": "Cal Newport",
-          "match_confidence": 0.88,
-          "status": "Possible Match",
-          "cover": "https://images-na.ssl-images-amazon.com/images/I/71QKq9mwV7L.jpg",
-          "price": "Rent: ₹130 / 7 days • Buy: ₹390",
-          "can_rent": true,
-          "can_buy": true,
-          "can_borrow": false,
-        },
-        {
-          "id": "4",
-          "title": "Unknown Spine #402",
-          "author": "Unrecognized Spine Text",
-          "match_confidence": 0.35,
-          "status": "Unrecognized Book",
-          "cover": "",
-          "price": "Not in catalog yet",
-          "can_rent": false,
-          "can_buy": false,
-          "can_borrow": false,
-        },
-      ]
-    };
+    String message = 'Shelf scan failed (${response.statusCode})';
+    try {
+      final decoded = json.decode(response.body);
+      if (decoded is Map && decoded['detail'] != null) {
+        message = decoded['detail'].toString();
+      }
+    } catch (_) {}
+    throw Exception(message);
   }
 
   static Future<Map<String, dynamic>> inspectBookDamage({

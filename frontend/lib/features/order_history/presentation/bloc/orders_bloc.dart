@@ -22,7 +22,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
     OrdersStarted event,
     Emitter<OrdersState> emit,
   ) async {
-    emit(state.copyWith(isLoading: true));
+    emit(state.copyWith(isLoading: true, clearError: true));
     final ordersResult = await getOrders(state.selectedFilter);
     final statsResult = await getOrderStats(NoParams());
 
@@ -32,6 +32,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         orders: ordersResult.isSuccess ? ordersResult.data ?? [] : [],
         stats: statsResult.isSuccess ? statsResult.data : null,
         error: ordersResult.isFailure ? ordersResult.failure?.message : null,
+        clearError: ordersResult.isSuccess,
       ),
     );
   }
@@ -42,7 +43,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
   ) async {
     if (state.selectedFilter == event.filter) return;
 
-    emit(state.copyWith(isLoading: true, selectedFilter: event.filter));
+    emit(state.copyWith(isLoading: true, selectedFilter: event.filter, clearError: true));
     final result = await getOrders(event.filter);
 
     emit(
@@ -50,6 +51,7 @@ class OrdersBloc extends Bloc<OrdersEvent, OrdersState> {
         isLoading: false,
         orders: result.isSuccess ? result.data ?? [] : [],
         error: result.isFailure ? result.failure?.message : null,
+        clearError: result.isSuccess,
       ),
     );
   }

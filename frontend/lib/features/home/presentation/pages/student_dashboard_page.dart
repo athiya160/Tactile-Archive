@@ -1255,6 +1255,46 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
           ),
         ),
+        OutlinedButton.icon(
+          onPressed: () => context.go('/browse'),
+          icon: const Icon(Icons.storefront_outlined, size: 15, color: DSColors.paperWhite),
+          label: Text('Marketplace', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => context.go('/categories'),
+          icon: const Icon(Icons.category_outlined, size: 15, color: DSColors.paperWhite),
+          label: Text('Categories', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => context.push('/cart'),
+          icon: const Icon(Icons.shopping_bag_outlined, size: 15, color: DSColors.paperWhite),
+          label: Text('Cart', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+          ),
+        ),
+        OutlinedButton.icon(
+          onPressed: () => context.push('/order-history'),
+          icon: const Icon(Icons.receipt_long_outlined, size: 15, color: DSColors.paperWhite),
+          label: Text('Orders', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          style: OutlinedButton.styleFrom(
+            side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+          ),
+        ),
       ],
     );
   }

@@ -374,3 +374,71 @@ def test_account_already_linked_conflict_rejected(test_client):
         res = test_client.post("/auth/google", json={"credential": "attacker_token"})
         assert res.status_code == 409
         assert "already linked to a different Google account" in res.json()["detail"]
+
+
+def test_customer_persona_hint_creates_customer_experience(test_client):
+    """Customer Google Sign-In defaults user_type and active_experience to customer without privilege escalation."""
+    email = "new_customer_google_2026@gmail.com"
+    sub = "google_sub_customer_2026"
+    mock_payload = {
+        "email": email,
+        "sub": sub,
+        "email_verified": True,
+        "name": "Customer User",
+        "aud": TEST_CLIENT_ID
+    }
+
+    with patch("google.oauth2.id_token.verify_oauth2_token", return_value=mock_payload):
+        res = test_client.post("/auth/google", json={
+            "credential": "valid_customer_token",
+            "persona_hint": "customer"
+        })
+        assert res.status_code == 200
+        data = res.json()
+        assert data["role"] == "customer"
+        assert data["user_type"] == "customer"
+        assert data["active_experience"] == "customer"
+        assert data["is_admin"] is False
+        assert data["provider_enabled"] is False
+        assert "access_token" in data
+
+
+def test_access_token_fallback_fills_sub_from_userinfo(test_client):
+    """When GIS returns an OAuth2 access token whose tokeninfo lacks sub, userinfo supplies sub and email."""
+    import io
+    import json
+
+    class _FakeResp:
+        def __init__(self, payload):
+            self._bytes = json.dumps(payload).encode("utf-8")
+        def read(self):
+            return self._bytes
+        def __enter__(self):
+            return self
+        def __exit__(self, *args):
+            return False
+
+    def fake_urlopen(req, timeout=10):
+        url = req.full_url if hasattr(req, "full_url") else str(req)
+        if "tokeninfo" in url:
+            return _FakeResp({"aud": TEST_CLIENT_ID, "email_verified": True})
+        return _FakeResp({
+            "sub": "google_userinfo_sub_42",
+            "email": "gis_access_token_user@gmail.com",
+            "email_verified": True,
+            "name": "GIS Web Customer",
+            "picture": "https://lh3.googleusercontent.com/pic.jpg"
+        })
+
+    with patch("google.oauth2.id_token.verify_oauth2_token", side_effect=ValueError("Not a JWT")), \
+         patch("urllib.request.urlopen", side_effect=fake_urlopen):
+        res = test_client.post("/auth/google", json={
+            "credential": "ya29.fake_gis_access_token",
+            "persona_hint": "customer"
+        })
+        assert res.status_code == 200
+        data = res.json()
+        assert data["email"] == "gis_access_token_user@gmail.com"
+        assert data["user_type"] == "customer"
+        assert data["active_experience"] == "customer"
+

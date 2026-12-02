@@ -76,12 +76,58 @@ def schedule_rental_meetup(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Schedules a safe exchange meetup location and time slot for a book rental order."""
+    """Schedules and persists a safe exchange meetup location and time slot for a verified order."""
+    from app.models.order import Order, OrderItem
+    from app.models.book import Book
+    from app.api.notifications import send_notification
+
+    order = db.query(Order).filter(Order.id == order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    is_buyer = order.user_id == user.id
+    is_provider = False
+    if not is_buyer and not user.is_admin:
+        order_items = db.query(OrderItem).filter(OrderItem.order_id == order.id).all()
+        for item in order_items:
+            if item.provider_id == user.id:
+                is_provider = True
+                break
+            book = db.query(Book).filter(Book.id == item.book_id).first()
+            if book and book.owner_id == user.id:
+                is_provider = True
+                break
+
+    if not (is_buyer or is_provider or user.is_admin):
+        raise HTTPException(status_code=403, detail="Not authorized to schedule a meetup for this order")
+
+    meetup_point = db.query(MeetupPoint).filter(MeetupPoint.id == payload.meetup_point_id).first()
+    if not meetup_point:
+        raise HTTPException(status_code=404, detail="Selected meetup safe zone not found")
+
+    order.meetup_point_id = payload.meetup_point_id
+    order.delivery_method = "meetup"
+    summary = f"Meetup @ {meetup_point.name} | {payload.scheduled_time}"
+    if payload.notes:
+        summary += f" | Notes: {payload.notes.strip()}"
+    order.delivery_address = summary
+    db.commit()
+    db.refresh(order)
+
+    if order.user_id:
+        send_notification(
+            db,
+            order.user_id,
+            "Meetup Scheduled",
+            f"Order #{order.id} exchange scheduled at {meetup_point.name} ({payload.scheduled_time}).",
+        )
+
     return {
         "status": "success",
-        "order_id": order_id,
-        "meetup_point_id": payload.meetup_point_id,
+        "order_id": order.id,
+        "meetup_point_id": order.meetup_point_id,
+        "meetup_point_name": meetup_point.name,
         "scheduled_time": payload.scheduled_time,
-        "confirmation_code": f"MEET-{order_id}-884",
-        "message": f"Rental exchange booked successfully for {payload.scheduled_time}. Show confirmation code upon arrival."
+        "notes": payload.notes,
+        "message": f"Rental exchange saved for {payload.scheduled_time} at {meetup_point.name}."
     }

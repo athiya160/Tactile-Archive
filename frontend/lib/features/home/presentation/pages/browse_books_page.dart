@@ -11,12 +11,14 @@ import '../../../../core/widgets/tactile_footer.dart';
 class BrowseBooksPage extends StatefulWidget {
   final String? initialCategory;
   final String? initialSearchQuery;
+  final String? initialListingType;
   final String? from;
 
   const BrowseBooksPage({
     super.key,
     this.initialCategory,
     this.initialSearchQuery,
+    this.initialListingType,
     this.from,
   });
 
@@ -104,6 +106,9 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
 
     if (widget.initialCategory != null && widget.initialCategory!.isNotEmpty) {
       _selectedCategory = widget.initialCategory!;
+    }
+    if (widget.initialListingType != null && widget.initialListingType!.isNotEmpty) {
+      _selectedListingType = widget.initialListingType!;
     }
 
     _loadInitialData();

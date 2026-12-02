@@ -160,6 +160,17 @@ def update_student_profile(
     if not db_user:
         raise HTTPException(status_code=404, detail="User not found")
 
+    if not (
+        bool(getattr(db_user, "is_admin", False))
+        or getattr(db_user, "user_type", None) == "student"
+        or getattr(db_user, "active_experience", None) == "student"
+        or db_user.student_profile is not None
+    ):
+        raise HTTPException(
+            status_code=403,
+            detail="Access denied. Student account required for student onboarding.",
+        )
+
     db_user.user_type = "student"
     db_user.onboarding_completed = True
 

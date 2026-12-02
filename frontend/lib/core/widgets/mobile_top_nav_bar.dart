@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../services/api_service.dart';
+import '../services/google_auth_service.dart';
 import '../tokens/app_tokens.dart';
 import '../../features/cart/presentation/bloc/cart_bloc.dart';
 import '../../features/cart/presentation/bloc/cart_state.dart';
@@ -178,30 +179,27 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
 
                   const SizedBox(width: 4),
 
-                  // User Avatar
+                  // User Avatar / Sign In
                   ValueListenableBuilder<bool>(
                     valueListenable: ApiService.authState,
                     builder: (context, isLoggedIn, _) {
                       if (!isLoggedIn) {
                         return InkWell(
-                          onTap: () => context.go('/login'),
+                          onTap: () => context.push('/login'),
                           borderRadius: BorderRadius.circular(20),
                           child: Container(
-                            width: 30,
-                            height: 30,
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                             decoration: BoxDecoration(
-                              color: Colors.black.withValues(alpha: 0.05),
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: const Color(0xFFE5DDD0),
-                                width: 1.2,
-                              ),
+                              color: DSColors.deepForestGreen,
+                              borderRadius: BorderRadius.circular(20),
                             ),
-                            alignment: Alignment.center,
-                            child: const Icon(
-                              Icons.person_outline_rounded,
-                              size: 16,
-                              color: Color(0xFF1B1E1B),
+                            child: Text(
+                              'Sign In',
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         );
@@ -332,10 +330,10 @@ class TactileMobileDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
     final isAuth = ApiService.isLoggedIn;
-    final userName = ApiService.userName ?? 'Athiya Tabassum';
+    final userName = isAuth ? (ApiService.userName ?? 'Member') : 'Welcome Visitor';
     final activeExp = ApiService.activeExperience;
-    final isStudent = activeExp == UserType.student;
-    final hasProvider = ApiService.providerEnabled;
+    final isStudent = isAuth && activeExp == UserType.student;
+    final hasProvider = isAuth && ApiService.providerEnabled;
 
     return Drawer(
       backgroundColor: const Color(0xFFFDFBF7),
@@ -394,9 +392,11 @@ class TactileMobileDrawer extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(4),
                               ),
                               child: Text(
-                                isStudent
-                                    ? '🎓 Student Mode'
-                                    : (activeExp == UserType.reader ? '📖 Reader Mode' : '🛍️ Customer Mode'),
+                                !isAuth
+                                    ? 'Public Archive'
+                                    : (isStudent
+                                        ? '🎓 Student Mode'
+                                        : (activeExp == UserType.reader ? '📖 Reader Mode' : '🛍️ Customer Mode')),
                                 style: GoogleFonts.inter(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
@@ -481,10 +481,11 @@ class TactileMobileDrawer extends StatelessWidget {
                           value: UserType.customer,
                           child: Text('Customer Experience'),
                         ),
-                        const PopupMenuItem(
-                          value: UserType.student,
-                          child: Text('Student Experience'),
-                        ),
+                        if (ApiService.userType == UserType.student || ApiService.isAdmin)
+                          const PopupMenuItem(
+                            value: UserType.student,
+                            child: Text('Student Experience'),
+                          ),
                         const PopupMenuItem(
                           value: UserType.reader,
                           child: Text('Reader Experience'),
@@ -738,20 +739,39 @@ class TactileMobileDrawer extends StatelessWidget {
                     ),
                   ],
 
-                  const Divider(height: 20, indent: 16, endIndent: 16),
-                  const _DrawerSectionHeader(title: 'Lender & Provider Hub'),
-                  _DrawerItem(
-                    icon: Icons.storefront_outlined,
-                    label: hasProvider ? 'Lender Operating Hub' : 'Become a Lender / Provider',
-                    isActive: location == '/lender' || location == '/provider',
-                    iconColor: const Color(0xFF2E7D32),
-                    badge: hasProvider ? 'ACTIVE' : 'EARN',
-                    badgeColor: const Color(0xFF2E7D32),
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.push('/lender');
-                    },
-                  ),
+                  if (isAuth) ...[
+                    const Divider(height: 20, indent: 16, endIndent: 16),
+                    const _DrawerSectionHeader(title: 'Lender & Provider Hub'),
+                    _DrawerItem(
+                      icon: Icons.storefront_outlined,
+                      label: hasProvider ? 'Lender Operating Hub' : 'Become a Lender / Provider',
+                      isActive: location == '/lender' || location == '/provider',
+                      iconColor: const Color(0xFF2E7D32),
+                      badge: hasProvider ? 'ACTIVE' : 'EARN',
+                      badgeColor: const Color(0xFF2E7D32),
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/lender');
+                      },
+                    ),
+                  ],
+
+                  if (isAuth && ApiService.isAdmin) ...[
+                    const Divider(height: 20, indent: 16, endIndent: 16),
+                    const _DrawerSectionHeader(title: 'Administration'),
+                    _DrawerItem(
+                      icon: Icons.admin_panel_settings_outlined,
+                      label: 'Admin Operating Hub',
+                      isActive: location.startsWith('/admin'),
+                      iconColor: DSColors.deepForestGreen,
+                      badge: 'ADMIN',
+                      badgeColor: DSColors.deepForestGreen,
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/admin');
+                      },
+                    ),
+                  ],
 
                   const Divider(height: 20, indent: 16, endIndent: 16),
 
@@ -759,7 +779,9 @@ class TactileMobileDrawer extends StatelessWidget {
                   const _DrawerSectionHeader(title: 'Account & Settings'),
                   _DrawerItem(
                     icon: Icons.person_outline,
-                    label: isStudent ? 'Academic Profile' : 'Reader Profile',
+                    label: isStudent
+                        ? 'Academic Profile'
+                        : (activeExp == UserType.reader ? 'Reader Profile' : 'Customer Profile'),
                     isActive: location == '/profile',
                     onTap: () {
                       Navigator.pop(context);
@@ -830,29 +852,56 @@ class TactileMobileDrawer extends StatelessWidget {
                       ),
                       onTap: () async {
                         Navigator.pop(context);
-                        await ApiService.logout();
+                        await GoogleAuthService.signOut();
                         if (context.mounted) {
                           context.go('/');
                         }
                       },
                     )
-                  : ElevatedButton(
-                      onPressed: () {
-                        Navigator.pop(context);
-                        context.go('/login');
-                      },
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: DSColors.deepForestGreen,
-                        foregroundColor: Colors.white,
-                        minimumSize: const Size(double.infinity, 44),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(DSRadius.md),
+                  : Row(
+                      children: [
+                        Expanded(
+                          child: OutlinedButton(
+                            onPressed: () {
+                              Navigator.pop(context);
+                              context.push('/login');
+                            },
+                            style: OutlinedButton.styleFrom(
+                              foregroundColor: DSColors.deepForestGreen,
+                              side: const BorderSide(color: DSColors.deepForestGreen),
+                              minimumSize: const Size(0, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(DSRadius.md),
+                              ),
+                            ),
+                            child: Text(
+                              'Sign In',
+                              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                            ),
+                          ),
                         ),
-                      ),
-                      child: Text(
-                        'Sign In / Register',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.bold),
-                      ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: ElevatedButton(
+                            onPressed: () {
+                              Navigator.pop(context);
+                              context.push('/register');
+                            },
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: DSColors.deepForestGreen,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size(0, 44),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(DSRadius.md),
+                              ),
+                            ),
+                            child: Text(
+                              'Get Started',
+                              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
             ),
           ],

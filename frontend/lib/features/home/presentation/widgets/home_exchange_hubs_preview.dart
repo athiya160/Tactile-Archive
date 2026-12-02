@@ -61,13 +61,17 @@ class HomeExchangeHubsPreview extends StatelessWidget {
                       children: [
                         Row(
                           children: [
-                            Text(
-                              '📍 NEARBY EXCHANGE HUBS',
-                              style: GoogleFonts.inter(
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 1.4,
-                                color: DSColors.terracotta,
+                            Flexible(
+                              child: Text(
+                                '📍 NEARBY EXCHANGE HUBS',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.4,
+                                  color: DSColors.terracotta,
+                                ),
                               ),
                             ),
                           ],
@@ -224,9 +228,15 @@ class HomeExchangeHubsPreview extends StatelessWidget {
                     style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w700, color: const Color(0xFFB7791F)),
                   ),
                 ),
-                Text(
-                  hub['activeExchanges']!,
-                  style: GoogleFonts.inter(fontSize: 9.5, color: DSColors.textLight),
+                const SizedBox(width: 6),
+                Expanded(
+                  child: Text(
+                    hub['activeExchanges']!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.end,
+                    style: GoogleFonts.inter(fontSize: 9.5, color: DSColors.textLight),
+                  ),
                 ),
               ],
             ),
@@ -254,7 +264,7 @@ class HomeExchangeHubsPreview extends StatelessWidget {
             const FaIcon(FontAwesomeIcons.mapLocationDot, color: Color(0xFF0D3B2E), size: 24),
             const SizedBox(height: 8),
             Text(
-              'Explore 15+ Hubs',
+              'Explore All Hubs',
               style: GoogleFonts.inter(
                 fontSize: 11.5,
                 fontWeight: FontWeight.bold,
@@ -326,8 +336,11 @@ class HomeExchangeHubsPreview extends StatelessWidget {
               style: GoogleFonts.inter(fontSize: 12, color: DSColors.textDark),
             ),
             const SizedBox(height: 8),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 Text(
                   hub['distance']!,

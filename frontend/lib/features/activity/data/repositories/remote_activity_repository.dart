@@ -9,45 +9,6 @@ class RemoteActivityRepository implements ActivityRepository {
 
   RemoteActivityRepository(this.apiClient);
 
-  static final List<ActivityItem> _defaultMockActivities = [
-    const ActivityItem(
-      id: 'rent_request_01',
-      type: ActivityItemType.rentRequest,
-      title: 'Rental Approved',
-      description:
-          'Your borrow request for "The Shadow of the Wind" has been approved! Ready for pickup at Central Smart Locker.',
-      timestamp: '14m ago',
-      availableActions: [ActivityActionType.viewOrder],
-    ),
-    const ActivityItem(
-      id: 'return_overdue_01',
-      type: ActivityItemType.returnOverdue,
-      title: 'Active Rental Reminder',
-      description:
-          'Your rental of "Collected Fictions" by Jorge Luis Borges is active. Return on time to earn extra community reader credits.',
-      timestamp: '2h ago',
-      availableActions: [ActivityActionType.returnNow],
-    ),
-    const ActivityItem(
-      id: 'favorite_update_01',
-      type: ActivityItemType.favoriteUpdate,
-      title: 'Curated Collection Update',
-      description:
-          'A rare edition of "The Name of the Rose" has just been added to the archive catalog.',
-      timestamp: '5h ago',
-      availableActions: const [],
-    ),
-    const ActivityItem(
-      id: 'order_confirmation_01',
-      type: ActivityItemType.purchaseConfirmation,
-      title: 'Order Confirmed',
-      description:
-          'Your order for the Librarian\'s Choice: Essential Classics Bundle has been confirmed.',
-      timestamp: 'Yesterday',
-      availableActions: [ActivityActionType.viewOrder],
-    ),
-  ];
-
   @override
   Future<Result<List<ActivityItem>>> getActivityFeed() async {
     try {
@@ -69,10 +30,12 @@ class RemoteActivityRepository implements ActivityRepository {
         }).toList();
         return Result.success(feed);
       }
+      return Result.failure(const ServerFailure('Unexpected response loading activity feed.'));
+    } on Failure catch (error) {
+      return Result.failure(error);
     } catch (error) {
-      // Fallback to default mock feed if server is offline or unreachable
+      return Result.failure(ServerFailure('Unable to load activity feed: $error'));
     }
-    return Result.success(List<ActivityItem>.from(_defaultMockActivities));
   }
 
   @override

@@ -108,7 +108,12 @@ class AppRouter {
     required UserRole role,
     required bool onboardingCompleted,
     UserType? activeExperience,
+    bool? isAdmin,
+    bool? isProvider,
   }) {
+    final effectiveIsAdmin = isAdmin ?? false;
+    final effectiveIsProvider = isProvider ?? (role == UserRole.provider);
+
     // Auth pages
     final authPages = [
       '/welcome',
@@ -120,13 +125,9 @@ class AppRouter {
     ];
     final onAuthPage = authPages.any((p) => loc == p || loc.startsWith('$p/'));
 
-    // Public learning & AI tools that must ALWAYS be directly accessible without login
+    // Public catalog & discovery pages accessible without login
     final publicTools = [
       '/book',
-      '/semester-planner',
-      '/plans',
-      '/study-assistant',
-      '/student/study-assistant',
       '/reader/reading-companion',
       '/reading-plan',
       '/mood-match',
@@ -138,9 +139,27 @@ class AppRouter {
       return null;
     }
 
+    // Student-only academic pages & tools
+    final studentOnlyRoutes = [
+      '/student',
+      '/planner',
+      '/semester-planner',
+      '/plans',
+      '/study-assistant',
+      '/student/study-assistant',
+      '/onboarding/student-preferences',
+      '/student/onboarding',
+    ];
+    final isStudentOnlyRoute = studentOnlyRoutes.any((p) => loc == p || loc.startsWith('$p/'));
+
     // Protected routes requiring authentication
     final protectedRoutes = [
       '/student',
+      '/planner',
+      '/semester-planner',
+      '/plans',
+      '/study-assistant',
+      '/student/study-assistant',
       '/reader',
       '/customer',
       '/lender',
@@ -159,6 +178,15 @@ class AppRouter {
       '/add-book',
       '/review',
       '/profile',
+      '/account',
+      '/library',
+      '/favorites',
+      '/saved',
+      '/activity',
+      '/notifications',
+      '/delivery-address',
+      '/passport',
+      '/inspect-damage',
     ];
     final isProtected = protectedRoutes.any((p) => loc == p || loc.startsWith('$p/'));
 
@@ -167,31 +195,44 @@ class AppRouter {
       if (!isAuth) {
         return '/welcome';
       }
-      if (!ApiService.isAdmin) {
+      if (!effectiveIsAdmin) {
         return '/';
       }
+      return null;
     }
 
-    // 1. Unauthenticated non-guest attempting protected routes -> redirect to /welcome (Login/Signup)
-    if (!isAuth && !isGuest && isProtected) {
+    // 1. Unauthenticated visitors (including Guest state) attempting protected routes -> /welcome
+    if (!isAuth && isProtected) {
       return '/welcome';
     }
 
     final exp = activeExperience ?? userType;
+    final isStudentAccount = userType == UserType.student || exp == UserType.student;
 
-    // 2. Non-student users (Reader or Customer) must NEVER be forced through student onboarding
-    if (loc.startsWith('/onboarding/student-preferences') && exp != UserType.student) {
-      return exp == UserType.customer ? '/' : '/reader';
+    // 2. Enforce Student-only isolation: Customer, Reader, and non-student Providers cannot access Student tools or onboarding
+    if (isStudentOnlyRoute && !effectiveIsAdmin && !isStudentAccount) {
+      if (role == UserRole.provider || effectiveIsProvider) {
+        return '/provider';
+      }
+      return exp == UserType.reader ? '/reader' : '/';
     }
 
-    // 3. Student attempting /student dashboard when onboarding is incomplete -> redirect to student onboarding
-    if (isAuth && exp == UserType.student && !onboardingCompleted && loc == '/student') {
+    // 3. Student attempting academic tools/dashboard when onboarding is incomplete -> redirect to student onboarding
+    if (isAuth &&
+        isStudentAccount &&
+        !onboardingCompleted &&
+        isStudentOnlyRoute &&
+        !loc.startsWith('/onboarding/student-preferences') &&
+        !loc.startsWith('/student/onboarding')) {
       return '/onboarding/student-preferences';
     }
 
     // 4. Authenticated user landing on auth pages (e.g. /login, /register, /welcome)
     if (onAuthPage && isAuth) {
-      if (role == UserRole.provider || ApiService.isProvider) {
+      if (effectiveIsAdmin) {
+        return '/admin';
+      }
+      if (role == UserRole.provider || effectiveIsProvider) {
         return '/provider';
       }
       if (exp == UserType.student) {
@@ -211,21 +252,24 @@ class AppRouter {
     // 6. Root path ('/') persona-aware routing
     if (loc == '/') {
       if (isAuth) {
-        if (role == UserRole.provider || ApiService.isProvider) {
+        if (effectiveIsAdmin) {
+          return '/admin';
+        }
+        if (role == UserRole.provider || effectiveIsProvider) {
           return '/provider';
         }
         if (exp == UserType.student) {
           return onboardingCompleted ? '/student' : '/onboarding/student-preferences';
         }
         if (exp == UserType.customer) {
-          return null; // Public Home / Marketplace with Customer actions
+          return null; // Public Home / Customer Marketplace homepage
         }
         if (exp == UserType.reader) {
           return '/reader';
         }
         return null;
       }
-      // Unauthenticated visitor / Guest on '/' -> normal public Home/Browse experience on '/'
+      // Unauthenticated visitor / Guest on '/' -> normal public HomePage
       return null;
     }
 
@@ -253,6 +297,8 @@ class AppRouter {
       role: ApiService.role,
       onboardingCompleted: ApiService.onboardingCompleted,
       activeExperience: ApiService.activeExperience,
+      isAdmin: ApiService.isAdmin,
+      isProvider: ApiService.isProvider,
     ),
     routes: [
       // ── Auth Routes (full-screen, outside shell) ──────────────────────────
@@ -485,10 +531,12 @@ class AppRouter {
                     builder: (context, state) {
                       final category = state.uri.queryParameters['category'];
                       final search = state.uri.queryParameters['search'];
+                      final listingType = state.uri.queryParameters['listingType'];
                       final from = state.uri.queryParameters['from'];
                       return BrowseBooksPage(
                         initialCategory: category,
                         initialSearchQuery: search,
+                        initialListingType: listingType,
                         from: from,
                       );
                     },
@@ -498,10 +546,12 @@ class AppRouter {
                     builder: (context, state) {
                       final category = state.uri.queryParameters['category'];
                       final search = state.uri.queryParameters['search'];
+                      final listingType = state.uri.queryParameters['listingType'];
                       final from = state.uri.queryParameters['from'];
                       return BrowseBooksPage(
                         initialCategory: category,
                         initialSearchQuery: search,
+                        initialListingType: listingType,
                         from: from,
                       );
                     },
@@ -703,10 +753,32 @@ class AppRouter {
         parentNavigatorKey: _rootNavigatorKey,
             path: '/review',
             builder: (context, state) {
-              final args = state.extra as Map<String, dynamic>;
-              final book = args['book'] as Book;
-              final orderId = args['orderId'] as String;
-              return ReviewPage(book: book, orderId: orderId);
+              final extra = state.extra;
+              if (extra is Map<String, dynamic> && extra['book'] is Book && extra['orderId'] != null) {
+                return ReviewPage(
+                  book: extra['book'] as Book,
+                  orderId: extra['orderId'].toString(),
+                );
+              }
+              return Scaffold(
+                appBar: AppBar(title: const Text('Leave a Review')),
+                body: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(24),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text('Select a delivered order from Order History to write a verified review.'),
+                        const SizedBox(height: 16),
+                        ElevatedButton(
+                          onPressed: () => context.go('/order-history'),
+                          child: const Text('Go to Order History'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
             },
           ),
           GoRoute(

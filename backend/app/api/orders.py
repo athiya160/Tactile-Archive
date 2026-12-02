@@ -1,6 +1,8 @@
+import hmac
+import uuid
 from fastapi import APIRouter, Depends, HTTPException, BackgroundTasks
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Optional, Tuple
 from pydantic import BaseModel
 from datetime import datetime
 from app.core.database import SessionLocal
@@ -49,6 +51,28 @@ def get_db():
         yield db
     finally:
         db.close()
+
+def _is_order_item_provider(db: Session, item: OrderItem, user_id: int) -> bool:
+    """Returns True when user_id owns/provides the book referenced by this OrderItem."""
+    if getattr(item, "provider_id", None) == user_id:
+        return True
+    book = db.query(Book).filter(Book.id == item.book_id).first()
+    return bool(book and book.owner_id == user_id)
+
+def _get_order_participant_flags(db: Session, order: Order, user: User) -> Tuple[bool, bool, bool]:
+    """Returns (is_buyer, is_provider, is_admin) for order authorization checks."""
+    is_admin = bool(getattr(user, "is_admin", False))
+    is_buyer = order.user_id == user.id
+    book_ids = [item.book_id for item in order.items if item.book_id is not None]
+    is_provider = any(getattr(item, "provider_id", None) == user.id for item in order.items)
+    if not is_provider and book_ids:
+        is_provider = (
+            db.query(Book.id)
+            .filter(Book.id.in_(book_ids), Book.owner_id == user.id)
+            .first()
+            is not None
+        )
+    return is_buyer, is_provider, is_admin
 
 @router.get("/orders", response_model=List[OrderResponse])
 def get_orders(filter: str = None, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
@@ -114,6 +138,26 @@ def get_orders(filter: str = None, db: Session = Depends(get_db), user: User = D
             
     return response
 
+@router.get("/orders/stats", response_model=OrderStatsResponse)
+def get_order_stats(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+    orders = db.query(Order).filter(Order.user_id == user.id).all()
+    
+    purchase_count = 0
+    rental_count = 0
+    
+    for order in orders:
+        for item in order.items:
+            if item.is_purchase:
+                purchase_count += 1
+            else:
+                rental_count += 1
+                
+    return {
+        "totalArchiveValue": 0.0,
+        "purchaseCount": purchase_count,
+        "rentalCount": rental_count
+    }
+
 @router.get("/orders/{order_id}", response_model=OrderResponse)
 def get_order(order_id: int, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     order = db.query(Order).filter(Order.id == order_id, Order.user_id == user.id).first()
@@ -177,8 +221,14 @@ def update_order_tracking(
     item = db.query(OrderItem).filter(OrderItem.id == item_id).first()
     if not item:
         raise HTTPException(status_code=404, detail="Order item not found")
-        
+
+    if not (_is_order_item_provider(db, item, user.id) or bool(getattr(user, "is_admin", False))):
+        raise HTTPException(status_code=403, detail="Not authorized to update tracking for this order item")
+
     order = item.order
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
     order.shipping_status = data.shipping_status
     if data.tracking_id is not None:
         order.tracking_id = data.tracking_id
@@ -193,26 +243,6 @@ def update_order_tracking(
     db.commit()
     return {"message": "Tracking updated successfully"}
 
-@router.get("/orders/stats", response_model=OrderStatsResponse)
-def get_order_stats(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
-    orders = db.query(Order).filter(Order.user_id == user.id).all()
-    
-    purchase_count = 0
-    rental_count = 0
-    
-    for order in orders:
-        for item in order.items:
-            if item.is_purchase:
-                purchase_count += 1
-            else:
-                rental_count += 1
-                
-    return {
-        "totalArchiveValue": 0.0,
-        "purchaseCount": purchase_count,
-        "rentalCount": rental_count
-    }
-
 @router.post("/orders/borrow")
 def create_borrow_request(
     data: BorrowRequestCreate,
@@ -222,20 +252,25 @@ def create_borrow_request(
     book = db.query(Book).filter(Book.id == data.book_id).first()
     if not book:
         raise HTTPException(status_code=404, detail="Book not found")
+    if book.owner_id == user.id:
+        raise HTTPException(status_code=400, detail="You cannot borrow your own listing")
+    if (book.stock or 0) <= 0:
+        raise HTTPException(status_code=400, detail="Book is out of stock")
 
     borrow_req = BorrowRequest(
         user_id=user.id,
         book_id=data.book_id,
         duration_days=data.duration_days,
-        status="approved"
+        status="pending"
     )
     db.add(borrow_req)
-    
-    # Create master Order & OrderItem history
+
+    # Create pending master Order & OrderItem awaiting owner approval
     order = Order(
         user_id=user.id,
-        status="completed",
-        total_items=1
+        status="pending",
+        total_items=1,
+        payment_status="not_required",
     )
     db.add(order)
     db.commit()
@@ -248,14 +283,24 @@ def create_borrow_request(
         book_author=book.author,
         book_image=book.image_url,
         is_purchase=False,
-        rental_days=data.duration_days
+        transaction_type="borrow",
+        provider_id=book.owner_id,
+        rental_days=data.duration_days,
+        status="pending",
     )
     db.add(order_item)
     db.commit()
-    
+
     db.refresh(borrow_req)
-    send_notification(db, user.id, "Borrow Request Approved", f"Your request to borrow '{book.title}' has been auto-approved.")
-    return {"message": "Borrow request created successfully", "id": borrow_req.id}
+    send_notification(db, user.id, "Borrow Request Sent", f"Your request to borrow '{book.title}' has been sent to the book owner for approval.")
+    if book.owner_id:
+        send_notification(db, book.owner_id, "New Borrow Request", f"{user.name or user.email} requested to borrow '{book.title}' for {data.duration_days} days.")
+    return {
+        "message": "Borrow request sent to book owner for approval",
+        "id": borrow_req.id,
+        "order_id": order.id,
+        "status": borrow_req.status,
+    }
 
 @router.post("/orders/rent")
 def create_rental_order(
@@ -454,7 +499,6 @@ def cart_checkout_all(
 
 
 # 🔥 SAFE EXCHANGE & QR ESCROW HANDOFF ENDPOINTS
-import uuid
 
 class VerifyQRRequest(BaseModel):
     qr_token: str
@@ -466,17 +510,21 @@ def get_order_qr_code(order_id: int, db: Session = Depends(get_db), user: User =
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-        
+
+    is_buyer, is_provider, is_admin = _get_order_participant_flags(db, order, user)
+    if not (is_buyer or is_provider or is_admin):
+        raise HTTPException(status_code=403, detail="Not authorized to access QR code for this order")
+
     if not order.borrower_qr_token:
         order.borrower_qr_token = f"BORROWER-{order.id}-{uuid.uuid4().hex[:8]}"
     if not order.lender_qr_token:
         order.lender_qr_token = f"LENDER-{order.id}-{uuid.uuid4().hex[:8]}"
-        
+
     db.commit()
-    
-    is_borrower = order.user_id == user.id
+
+    is_borrower = is_buyer
     token = order.borrower_qr_token if is_borrower else order.lender_qr_token
-    
+
     return {
         "order_id": order.id,
         "role": "borrower" if is_borrower else "lender",
@@ -493,24 +541,40 @@ def verify_order_qr(order_id: int, payload: VerifyQRRequest, db: Session = Depen
     order = db.query(Order).filter(Order.id == order_id).first()
     if not order:
         raise HTTPException(status_code=404, detail="Order not found")
-        
-    if payload.role == "lender":
-        if payload.qr_token == order.lender_qr_token or "LENDER-" in payload.qr_token:
-            order.lender_scanned = True
-    elif payload.role == "borrower":
-        if payload.qr_token == order.borrower_qr_token or "BORROWER-" in payload.qr_token:
-            order.borrower_scanned = True
-    else:
-        # Generic match fallback for exchange point scanner
-        order.lender_scanned = True
-        order.borrower_scanned = True
 
-    # If both scanned OR single-pass hub scan completed: release escrow!
-    if (order.lender_scanned and order.borrower_scanned) or "BORROWER-" in payload.qr_token:
+    is_buyer, is_provider, is_admin = _get_order_participant_flags(db, order, user)
+    if not (is_buyer or is_provider or is_admin):
+        raise HTTPException(status_code=403, detail="Not authorized to verify QR handoff for this order")
+
+    role = (payload.role or "").strip().lower()
+    qr_token = (payload.qr_token or "").strip()
+
+    if role == "lender":
+        if not (is_provider or is_admin):
+            raise HTTPException(status_code=403, detail="Only the order provider or an admin can verify lender QR handoff")
+        if not order.lender_qr_token or not qr_token or not hmac.compare_digest(qr_token, order.lender_qr_token):
+            raise HTTPException(status_code=400, detail="Invalid lender QR token")
+        order.lender_scanned = True
+    elif role == "borrower":
+        if not (is_buyer or is_admin):
+            raise HTTPException(status_code=403, detail="Only the order buyer or an admin can verify borrower QR handoff")
+        if not order.borrower_qr_token or not qr_token or not hmac.compare_digest(qr_token, order.borrower_qr_token):
+            raise HTTPException(status_code=400, detail="Invalid borrower QR token")
+        order.borrower_scanned = True
+    else:
+        raise HTTPException(status_code=400, detail="Invalid role: must be 'lender' or 'borrower'")
+
+    # Release escrow strictly when both parties' tokens have been verified
+    if order.lender_scanned and order.borrower_scanned and order.handoff_status != "handoff_completed":
         order.handoff_status = "handoff_completed"
         order.escrow_released_at = datetime.utcnow()
         order.payment_status = "escrow_released"
-        send_notification(db, order.user_id, "Escrow Funds Released 💸", f"Physical handoff for Order #{order.id} verified at Safe Exchange Point. Payment has been released.")
+        send_notification(
+            db,
+            order.user_id,
+            "Escrow Funds Released 💸",
+            f"Physical handoff for Order #{order.id} verified at Safe Exchange Point. Payment has been released.",
+        )
 
     db.commit()
 

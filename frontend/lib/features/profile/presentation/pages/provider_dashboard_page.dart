@@ -1397,15 +1397,34 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                                 children: [
                                   OutlinedButton(
                                     onPressed: () async {
-                                      setState(() {
-                                        _requestStatuses[req['id']] = 'rejected';
-                                      });
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Request declined.')),
-                                      );
+                                      final messenger = ScaffoldMessenger.of(context);
+                                      final reqType = req['request_category']?.toString() ?? '';
                                       try {
-                                        await ApiService.post('/provider/requests/${req['id']}/reject');
-                                      } catch (_) {}
+                                        final res = await ApiService.post(
+                                          '/provider/requests/${req['id']}/reject?request_type=$reqType',
+                                          data: {},
+                                        );
+                                        if (!mounted) return;
+                                        if (res.statusCode == 200) {
+                                          setState(() {
+                                            _requestStatuses[req['id']] = 'rejected';
+                                          });
+                                          messenger.showSnackBar(
+                                            const SnackBar(content: Text('Request declined.')),
+                                          );
+                                          _fetchProviderData();
+                                        } else {
+                                          final msg = res.data is Map ? res.data['detail']?.toString() : null;
+                                          messenger.showSnackBar(
+                                            SnackBar(content: Text(msg ?? 'Failed to decline request.')),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (!mounted) return;
+                                        messenger.showSnackBar(
+                                          SnackBar(content: Text('Error declining request: $e')),
+                                        );
+                                      }
                                     },
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: DSColors.error,
@@ -1417,15 +1436,34 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                                   const SizedBox(width: 12),
                                   ElevatedButton(
                                     onPressed: () async {
-                                      setState(() {
-                                        _requestStatuses[req['id']] = 'approved';
-                                      });
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        const SnackBar(content: Text('Request Approved! Ready for QR Hand-off.')),
-                                      );
+                                      final messenger = ScaffoldMessenger.of(context);
+                                      final reqType = req['request_category']?.toString() ?? '';
                                       try {
-                                        await ApiService.post('/provider/requests/${req['id']}/approve');
-                                      } catch (_) {}
+                                        final res = await ApiService.post(
+                                          '/provider/requests/${req['id']}/approve?request_type=$reqType',
+                                          data: {},
+                                        );
+                                        if (!mounted) return;
+                                        if (res.statusCode == 200) {
+                                          setState(() {
+                                            _requestStatuses[req['id']] = 'approved';
+                                          });
+                                          messenger.showSnackBar(
+                                            const SnackBar(content: Text('Request Approved! Ready for QR Hand-off.')),
+                                          );
+                                          _fetchProviderData();
+                                        } else {
+                                          final msg = res.data is Map ? res.data['detail']?.toString() : null;
+                                          messenger.showSnackBar(
+                                            SnackBar(content: Text(msg ?? 'Failed to approve request.')),
+                                          );
+                                        }
+                                      } catch (e) {
+                                        if (!mounted) return;
+                                        messenger.showSnackBar(
+                                          SnackBar(content: Text('Error approving request: $e')),
+                                        );
+                                      }
                                     },
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: DSColors.deepForestGreen,
@@ -1462,7 +1500,7 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
     final lifetime = _earnings['total_earned'] != null
         ? '₹${(_earnings['total_earned'] as num).toInt()}'
         : '₹0';
-    final payoutDest = _earnings['payout_method'] as String? ?? 'UPI: athiya@okaxis (Verified)';
+    final payoutDest = _earnings['payout_method'] as String? ?? 'Bank / UPI (Verification Required)';
     final transactions = _earnings['transactions'] as List? ?? [];
 
     return SingleChildScrollView(
@@ -1513,11 +1551,28 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                               actions: [
                                 TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
                                 ElevatedButton(
-                                  onPressed: () {
+                                  onPressed: () async {
                                     Navigator.pop(ctx);
-                                    ScaffoldMessenger.of(context).showSnackBar(
-                                      SnackBar(content: Text('Payout request of $available submitted successfully! Funds arrive within 24 hours.')),
-                                    );
+                                    try {
+                                      final res = await ApiService.post('/provider/payout-request', data: {});
+                                      if (!mounted) return;
+                                      if (res.statusCode == 200) {
+                                        final msg = res.data is Map ? res.data['message']?.toString() : null;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text(msg ?? 'Payout request submitted!')),
+                                        );
+                                      } else {
+                                        final detail = res.data is Map ? res.data['detail']?.toString() : null;
+                                        ScaffoldMessenger.of(context).showSnackBar(
+                                          SnackBar(content: Text(detail ?? 'Unable to submit payout request.')),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (!mounted) return;
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(content: Text('Payout request failed: $e')),
+                                      );
+                                    }
                                   },
                                   style: ElevatedButton.styleFrom(backgroundColor: DSColors.deepForestGreen, foregroundColor: Colors.white),
                                   child: const Text('Confirm Transfer'),

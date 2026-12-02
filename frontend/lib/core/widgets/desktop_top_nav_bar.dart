@@ -6,6 +6,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/cart/presentation/bloc/cart_bloc.dart';
 import '../../features/cart/presentation/bloc/cart_state.dart';
 import '../services/api_service.dart';
+import '../services/google_auth_service.dart';
 import '../tokens/app_tokens.dart';
 import 'package:libri_flow/core/design_system/tokens/ds_colors.dart';
 import 'package:libri_flow/core/design_system/tokens/ds_radius.dart';
@@ -235,6 +236,18 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                   ),
                                   const SizedBox(width: 20),
                                   _NavLink(
+                                    label: 'Categories',
+                                    isActive: location == '/categories',
+                                    onTap: () => context.go('/categories'),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _NavLink(
+                                    label: 'Marketplace',
+                                    isActive: location == '/customer',
+                                    onTap: () => context.go('/customer'),
+                                  ),
+                                  const SizedBox(width: 20),
+                                  _NavLink(
                                     label: 'Semester Planner',
                                     isActive: location == '/semester-planner',
                                     onTap: () => context.go('/semester-planner'),
@@ -263,6 +276,14 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                       }
                                     },
                                   ),
+                                  if (ApiService.isAdmin) ...[
+                                    const SizedBox(width: 20),
+                                    _NavLink(
+                                      label: 'Admin Hub',
+                                      isActive: location.startsWith('/admin'),
+                                      onTap: () => context.go('/admin'),
+                                    ),
+                                  ],
                                 ] else if (isAuth && activeExp == UserType.customer) ...[
                                   _NavLink(
                                     label: 'Home',
@@ -305,6 +326,14 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                       }
                                     },
                                   ),
+                                  if (ApiService.isAdmin) ...[
+                                    const SizedBox(width: 20),
+                                    _NavLink(
+                                      label: 'Admin Hub',
+                                      isActive: location.startsWith('/admin'),
+                                      onTap: () => context.go('/admin'),
+                                    ),
+                                  ],
                                 ] else if (isAuth) ...[
                                   _NavLink(
                                     label: 'Reading Home',
@@ -347,6 +376,14 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                       }
                                     },
                                   ),
+                                  if (ApiService.isAdmin) ...[
+                                    const SizedBox(width: 20),
+                                    _NavLink(
+                                      label: 'Admin Hub',
+                                      isActive: location.startsWith('/admin'),
+                                      onTap: () => context.go('/admin'),
+                                    ),
+                                  ],
                                 ] else ...[
                                   _NavLink(
                                     label: 'Home',
@@ -592,11 +629,14 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                     case 'books':
                                       context.go('/library');
                                       break;
+                                    case 'admin':
+                                      context.go('/admin');
+                                      break;
                                     case 'settings':
                                       context.go('/account-settings');
                                       break;
                                     case 'logout':
-                                      await ApiService.logout();
+                                      await GoogleAuthService.signOut();
                                       if (context.mounted) context.go('/');
                                       break;
                                   }
@@ -619,7 +659,8 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                         FontAwesomeIcons.bagShopping,
                                         'Customer Experience',
                                       ),
-                                    if (currentExp != UserType.student)
+                                    if (currentExp != UserType.student &&
+                                        (ApiService.userType == UserType.student || ApiService.isAdmin))
                                       _buildPopupItem(
                                         'switch_to_student',
                                         FontAwesomeIcons.graduationCap,
@@ -636,6 +677,12 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                       FontAwesomeIcons.store,
                                       isProv ? 'Provider Studio' : 'Become a Provider',
                                     ),
+                                    if (ApiService.isAdmin)
+                                      _buildPopupItem(
+                                        'admin',
+                                        FontAwesomeIcons.shieldHalved,
+                                        'Admin Hub',
+                                      ),
                                     const PopupMenuDivider(),
                                     _buildPopupItem('wishlist', FontAwesomeIcons.heart, 'Wishlist'),
                                     _buildPopupItem('orders', FontAwesomeIcons.receipt, 'My Orders'),
@@ -664,7 +711,7 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                     ),
                                   ),
                                   child: Text(
-                                    'Log In',
+                                    'Sign In',
                                     style: GoogleFonts.inter(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,
@@ -688,7 +735,7 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                     ),
                                   ),
                                   child: Text(
-                                    'Sign Up',
+                                    'Get Started',
                                     style: GoogleFonts.inter(
                                       fontSize: 14,
                                       fontWeight: FontWeight.w600,

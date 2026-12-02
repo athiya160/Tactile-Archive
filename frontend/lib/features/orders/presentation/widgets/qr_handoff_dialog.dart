@@ -21,9 +21,10 @@ class QRHandoffDialog extends StatefulWidget {
 
 class _QRHandoffDialogState extends State<QRHandoffDialog> {
   bool _isLoading = true;
-  String _qrToken = "BORROWER-101-9A8B7C6D";
-  String _role = "borrower";
+  String _qrToken = "";
+  String _role = "buyer";
   bool _escrowReleased = false;
+  String? _errorMessage;
 
   @override
   void initState() {
@@ -32,20 +33,33 @@ class _QRHandoffDialogState extends State<QRHandoffDialog> {
   }
 
   Future<void> _loadQRCode() async {
+    setState(() {
+      _isLoading = true;
+      _errorMessage = null;
+    });
     try {
       final res = await ApiService.get('/orders/${widget.orderId}/qr-code');
-      if (res.statusCode == 200 && res.data != null) {
+      if (!mounted) return;
+      if (res.statusCode == 200 && res.data != null && res.data['qr_token'] != null) {
         setState(() {
-          _qrToken = res.data['qr_token'] ?? _qrToken;
-          _role = res.data['role'] ?? _role;
+          _qrToken = res.data['qr_token'].toString();
+          _role = res.data['role']?.toString() ?? _role;
           _escrowReleased = res.data['escrow_released'] ?? false;
           _isLoading = false;
         });
       } else {
-        setState(() => _isLoading = false);
+        final detail = res.data is Map ? res.data['detail']?.toString() : null;
+        setState(() {
+          _errorMessage = detail ?? 'Unable to load QR pass for order #${widget.orderId}.';
+          _isLoading = false;
+        });
       }
     } catch (e) {
-      setState(() => _isLoading = false);
+      if (!mounted) return;
+      setState(() {
+        _errorMessage = 'Failed to fetch QR pass: $e';
+        _isLoading = false;
+      });
     }
   }
 
@@ -57,6 +71,7 @@ class _QRHandoffDialogState extends State<QRHandoffDialog> {
         "role": _role,
       });
 
+      if (!mounted) return;
       if (res.statusCode == 200) {
         setState(() {
           _escrowReleased = true;
@@ -69,10 +84,21 @@ class _QRHandoffDialogState extends State<QRHandoffDialog> {
           ),
         );
       } else {
+        final detail = res.data is Map ? res.data['detail']?.toString() : null;
         setState(() => _isLoading = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(detail ?? 'QR verification failed.'),
+            backgroundColor: const Color(0xFF991B1B),
+          ),
+        );
       }
     } catch (e) {
+      if (!mounted) return;
       setState(() => _isLoading = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Verification error: $e')),
+      );
     }
   }
 
@@ -105,6 +131,27 @@ class _QRHandoffDialogState extends State<QRHandoffDialog> {
               const Padding(
                 padding: EdgeInsets.all(32.0),
                 child: CircularProgressIndicator(color: Color(0xFFC85A32)),
+              )
+            else if (_errorMessage != null)
+              Padding(
+                padding: const EdgeInsets.all(16.0),
+                child: Column(
+                  children: [
+                    const Icon(Icons.lock_outline_rounded, size: 42, color: Color(0xFF991B1B)),
+                    const SizedBox(height: 12),
+                    Text(
+                      _errorMessage!,
+                      textAlign: TextAlign.center,
+                      style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF991B1B)),
+                    ),
+                    const SizedBox(height: 16),
+                    OutlinedButton.icon(
+                      onPressed: _loadQRCode,
+                      icon: const Icon(Icons.refresh, size: 16),
+                      label: const Text('Retry'),
+                    ),
+                  ],
+                ),
               )
             else ...[
               Container(

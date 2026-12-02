@@ -409,14 +409,8 @@ def _build_book_query(
                     Book.price == 0.0,
                     Book.price == None,
                     func.lower(func.coalesce(Book.description, '')).contains('borrow'),
-                    func.lower(func.coalesce(Book.description, '')).contains('lend')
-                )
-            )
-            query = query.filter(
-                or_(
-                    Book.price == 0.0,
-                    func.lower(func.coalesce(Book.description, '')).contains('donate'),
-                    func.lower(func.coalesce(Book.description, '')).contains('borrow')
+                    func.lower(func.coalesce(Book.description, '')).contains('lend'),
+                    func.lower(func.coalesce(Book.description, '')).contains('donate')
                 )
             )
 
@@ -594,28 +588,6 @@ def get_book_details(book_id: int, db: Session = Depends(get_db), user: Optional
 
     user_id = user.id if (user and hasattr(user, "id")) else None
     return serialize_book(book, user_id, db)
-
-# 🔒 Toggle Favorite (Protected - Frontend uses this)
-@router.post("/books/{book_id}/favorite")
-def toggle_favorite(
-    book_id: int,
-    db: Session = Depends(get_db),
-    user: User = Depends(get_current_user)
-):
-    book = db.query(Book).filter(Book.id == book_id).first()
-    if not book:
-        raise HTTPException(status_code=404, detail="Book not found")
-        
-    favorite = db.query(Favorite).filter(Favorite.user_id == user.id, Favorite.book_id == book_id).first()
-    if favorite:
-        db.delete(favorite)
-        db.commit()
-        return {"message": "Favorite removed", "isFavorite": False}
-    else:
-        new_fav = Favorite(user_id=user.id, book_id=book_id)
-        db.add(new_fav)
-        db.commit()
-        return {"message": "Added to favorites", "isFavorite": True}
 
 # 🔒 Favorites Logic (Legacy/Alternative backend routes)
 @router.post("/favorites/{book_id}")

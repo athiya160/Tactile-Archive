@@ -8,7 +8,6 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import '../../../../core/design_system/tokens/ds_colors.dart';
-import '../../../orders/presentation/widgets/qr_handoff_dialog.dart';
 import 'package:libri_flow/core/design_system/tokens/ds_radius.dart';
 
 class ExchangeMapPage extends StatefulWidget {
@@ -1073,8 +1072,15 @@ class _ExchangeMapPageState extends State<ExchangeMapPage> with SingleTickerProv
           const SizedBox(width: 8),
           IconButton(
             icon: const FaIcon(FontAwesomeIcons.qrcode, size: 18),
-            tooltip: 'Active QR Pass',
-            onPressed: () => QRHandoffDialog.show(context, orderId: 101),
+            tooltip: 'Active Order QR Passes',
+            onPressed: () {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Select an active order in Order History to view its verified QR Handoff Pass.'),
+                ),
+              );
+              context.push('/order-history');
+            },
           ),
           const SizedBox(width: 8),
         ],

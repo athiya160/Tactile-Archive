@@ -77,6 +77,12 @@ def seed_test_users(db_session):
         db_session.add(cust)
         db_session.commit()
         db_session.refresh(cust)
+    else:
+        cust.role = "customer"
+        cust.user_type = "reader"
+        cust.active_experience = "reader"
+        db_session.commit()
+        db_session.refresh(cust)
 
     return {
         "p1": p1,
@@ -91,27 +97,30 @@ def test_experience_update_flexible_payload(test_client, seed_test_users):
     cust_token = seed_test_users["cust_token"]
     headers = {"Authorization": f"Bearer {cust_token}"}
 
-    # 1. Switch using 'experience'
-    r1 = test_client.put("/users/me/experience", json={"experience": "student"}, headers=headers)
-    assert r1.status_code == 200, r1.text
-    data1 = r1.json()
-    assert data1["active_experience"] == "student"
+    # 1. Non-student Customer cannot self-switch into student mode
+    r_blocked = test_client.put("/users/me/experience", json={"experience": "student"}, headers=headers)
+    assert r_blocked.status_code == 403
 
-    # 2. Switch using 'persona'
+    # 2. Switch using 'experience' -> 'customer'
+    r1 = test_client.put("/users/me/experience", json={"experience": "customer"}, headers=headers)
+    assert r1.status_code == 200, r1.text
+    assert r1.json()["active_experience"] == "customer"
+
+    # 3. Switch using 'persona' -> 'reader'
     r2 = test_client.put("/users/me/experience", json={"persona": "reader"}, headers=headers)
     assert r2.status_code == 200, r2.text
     assert r2.json()["active_experience"] == "reader"
 
-    # 3. Switch using 'active_experience'
-    r3 = test_client.put("/users/me/experience", json={"active_experience": "student"}, headers=headers)
+    # 4. Switch using 'active_experience' -> 'customer'
+    r3 = test_client.put("/users/me/experience", json={"active_experience": "customer"}, headers=headers)
     assert r3.status_code == 200, r3.text
-    assert r3.json()["active_experience"] == "student"
+    assert r3.json()["active_experience"] == "customer"
 
-    # 4. Invalid experience returns 400
+    # 5. Invalid experience returns 400
     r4 = test_client.put("/users/me/experience", json={"active_experience": "hacker"}, headers=headers)
     assert r4.status_code == 400
 
-    # 5. Missing payload returns 400
+    # 6. Missing payload returns 400
     r5 = test_client.put("/users/me/experience", json={}, headers=headers)
     assert r5.status_code == 400
 

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../core/design_system/tokens/ds_colors.dart';
+import '../../../../core/services/api_service.dart';
 
 class ShelfScannerPage extends StatefulWidget {
   const ShelfScannerPage({super.key});
@@ -20,67 +21,22 @@ class _ShelfScannerPageState extends State<ShelfScannerPage> with SingleTickerPr
   String _scanStatusText = 'Ready to scan';
   XFile? _selectedImage;
   Uint8List? _imageBytes;
-  final Set<int> _selectedBookIds = {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14};
+  final Set<int> _selectedBookIds = {};
 
-  final List<Map<String, dynamic>> _detectedBooks = [
-    {'id': 1, 'title': 'Atomic Habits', 'author': 'James Clear', 'isbn': '978-0735211292', 'genre': 'Self Development', 'condition': 'Good', 'status': 'Read', 'price': 450, 'rental_price': 60, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81wgcld4wxL.jpg'},
-    {'id': 2, 'title': 'Clean Code', 'author': 'Robert C. Martin', 'isbn': '978-0132350884', 'genre': 'Technology', 'condition': 'Good', 'status': 'Read', 'price': 650, 'rental_price': 90, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81af+MCATTL.jpg'},
-    {'id': 3, 'title': 'Deep Work', 'author': 'Cal Newport', 'isbn': '978-1455586691', 'genre': 'Self Development', 'condition': 'Good', 'status': 'Read', 'price': 390, 'rental_price': 55, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/71QKq9mwV7L.jpg'},
-    {'id': 4, 'title': 'The Alchemist', 'author': 'Paulo Coelho', 'isbn': '978-0062315007', 'genre': 'Fiction', 'condition': 'Good', 'status': 'Read', 'price': 299, 'rental_price': 40, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81wgcld4wxL.jpg'},
-    {'id': 5, 'title': 'Python Crash Course', 'author': 'Eric Matthes', 'isbn': '978-1593279288', 'genre': 'Technology', 'condition': 'Good', 'status': 'Reading', 'price': 580, 'rental_price': 80, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81af+MCATTL.jpg'},
-    {'id': 6, 'title': 'The Psychology of Money', 'author': 'Morgan Housel', 'isbn': '978-0857197689', 'genre': 'Self Development', 'condition': 'Good', 'status': 'Unread', 'price': 380, 'rental_price': 55, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/71QKq9mwV7L.jpg'},
-    {'id': 7, 'title': 'Designing Data-Intensive Applications', 'author': 'Martin Kleppmann', 'isbn': '978-1449373320', 'genre': 'Technology', 'condition': 'Fair', 'status': 'Reading', 'price': 890, 'rental_price': 120, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81af+MCATTL.jpg'},
-    {'id': 8, 'title': 'To Kill a Mockingbird', 'author': 'Harper Lee', 'isbn': '978-0060935467', 'genre': 'Fiction', 'condition': 'Good', 'status': 'Read', 'price': 350, 'rental_price': 50, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81wgcld4wxL.jpg'},
-    {'id': 9, 'title': '1984', 'author': 'George Orwell', 'isbn': '978-0451524935', 'genre': 'Fiction', 'condition': 'Good', 'status': 'Read', 'price': 250, 'rental_price': 35, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/71QKq9mwV7L.jpg'},
-    {'id': 10, 'title': 'Sapiens: A Brief History of Humankind', 'author': 'Yuval Noah Harari', 'isbn': '978-0062316097', 'genre': 'Other', 'condition': 'Good', 'status': 'Unread', 'price': 499, 'rental_price': 70, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81af+MCATTL.jpg'},
-    {'id': 11, 'title': 'Refactoring', 'author': 'Martin Fowler', 'isbn': '978-0134757599', 'genre': 'Technology', 'condition': 'Good', 'status': 'Reading', 'price': 720, 'rental_price': 95, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/71QKq9mwV7L.jpg'},
-    {'id': 12, 'title': 'Thinking, Fast and Slow', 'author': 'Daniel Kahneman', 'isbn': '978-0374533557', 'genre': 'Self Development', 'condition': 'Good', 'status': 'Unread', 'price': 420, 'rental_price': 60, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81af+MCATTL.jpg'},
-    {'id': 13, 'title': 'Brave New World', 'author': 'Aldous Huxley', 'isbn': '978-0060850524', 'genre': 'Fiction', 'condition': 'Good', 'status': 'Reading', 'price': 310, 'rental_price': 45, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/81wgcld4wxL.jpg'},
-    {'id': 14, 'title': 'Pride and Prejudice', 'author': 'Jane Austen', 'isbn': '978-0141439518', 'genre': 'Fiction', 'condition': 'Fair', 'status': 'Unread', 'price': 240, 'rental_price': 30, 'cover': 'https://images-na.ssl-images-amazon.com/images/I/71QKq9mwV7L.jpg'},
-  ];
+  final List<Map<String, dynamic>> _detectedBooks = [];
 
   final Map<String, dynamic> _shelfInsights = {
-    'genres': [
-      {'name': 'Technology', 'percentage': 43, 'color': Color(0xFF0D3B2E)},
-      {'name': 'Self Development', 'percentage': 29, 'color': Color(0xFFC85A32)},
-      {'name': 'Fiction', 'percentage': 21, 'color': Color(0xFFD69E2E)},
-      {'name': 'Other', 'percentage': 7, 'color': Color(0xFF718096)},
-    ],
-    'reading_status': {'read': 5, 'reading': 4, 'unread': 5, 'total': 14},
-    'shelf_health': {'good': 12, 'fair': 2, 'damaged': 0, 'prime_pct': 94},
+    'genres': <Map<String, dynamic>>[],
+    'reading_status': {'read': 0, 'reading': 0, 'unread': 0, 'total': 0},
+    'shelf_health': {'good': 0, 'fair': 0, 'damaged': 0, 'prime_pct': 0},
     'valuation': {
-      'estimated_resale': 4850,
-      'estimated_rental_monthly': 1250,
+      'estimated_resale': 0,
+      'estimated_rental_monthly': 0,
     },
-    'inspection_breakdown': [
-      {'factor': 'Cover & Spine Integrity', 'result': '14/14 Intact (0 Tears)', 'status': 'Excellent'},
-      {'factor': 'Page Aging & Yellowing', 'result': '2/14 Mild Tanning', 'status': 'Fair'},
-      {'factor': 'Water & Moisture Damage', 'result': '0/14 Detected', 'status': 'Pass'},
-      {'factor': 'Writing & Highlighting', 'result': '2/14 Light Pencil Markings', 'status': 'Good'},
-      {'factor': 'Binding Strength', 'result': '12/14 Strong Glue / Thread', 'status': 'Excellent'},
-    ],
-    'ai_quote': 'You prefer practical learning and self-improvement books with occasional fiction.',
-    'ai_insight': 'You have several high-impact technology & systems engineering books. Based on your reading DNA, you enjoy structured analytical thinking with practical self-improvement and occasional literary depth.',
-    'recommended_from_shelf': [
-      {
-        'id': 101,
-        'title': 'Kubernetes in Action',
-        'author': 'Marko Lukša',
-        'match_score': '95% match',
-        'reason': 'Complements your 43% Technology collection & Clean Code architecture books.',
-        'price': 780,
-        'rental_price': 110,
-      },
-      {
-        'id': 102,
-        'title': 'Show Your Work!',
-        'author': 'Austin Kleon',
-        'match_score': '91% match',
-        'reason': 'Direct match for your Self Development DNA alongside Atomic Habits and Deep Work.',
-        'price': 320,
-        'rental_price': 45,
-      }
-    ]
+    'inspection_breakdown': <Map<String, dynamic>>[],
+    'ai_quote': 'Upload a bookshelf photo to scan and match volumes against the archive.',
+    'ai_insight': 'No shelf image scanned yet.',
+    'recommended_from_shelf': <Map<String, dynamic>>[],
   };
 
   @override
@@ -105,39 +61,86 @@ class _ShelfScannerPageState extends State<ShelfScannerPage> with SingleTickerPr
       _selectedImage = image;
       _imageBytes = bytes;
       _isScanning = true;
-      _scanProgress = 20;
-      _scanStatusText = 'Detecting books in camera image...';
+      _scanProgress = 30;
+      _scanStatusText = 'Uploading image & running shelf OCR...';
     });
 
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _scanProgress = 50;
-      _scanStatusText = 'Spine segmentation & OCR text extraction...';
-    });
+    try {
+      final result = await ApiService.uploadShelfScan(bytes, image.name);
+      if (!mounted) return;
+      final rawDetected = (result['detected_books'] as List? ?? []);
+      final normalized = rawDetected.whereType<Map>().map((b) {
+        final rawId = b['id'] is int ? b['id'] as int : int.tryParse(b['id']?.toString() ?? '') ?? 0;
+        final rawPrice = b['price'] is num ? (b['price'] as num).toInt() : 0;
+        final rawRental = b['rental_price'] is num ? (b['rental_price'] as num).toInt() : 0;
+        return {
+          'id': rawId,
+          'title': b['title']?.toString() ?? 'Unknown Title',
+          'author': b['author']?.toString() ?? 'Unknown Author',
+          'isbn': b['isbn']?.toString() ?? 'N/A',
+          'genre': (b['category'] ?? b['genre'] ?? 'General').toString(),
+          'condition': b['condition']?.toString() ?? 'Good',
+          'status': b['status']?.toString() ?? 'Unread',
+          'price': rawPrice,
+          'rental_price': rawRental,
+          'cover': (b['cover'] ?? b['image'] ?? '').toString(),
+        };
+      }).toList();
 
-    await Future.delayed(const Duration(milliseconds: 600));
-    if (!mounted) return;
-    setState(() {
-      _scanProgress = 80;
-      _scanStatusText = 'ISBN lookup & duplicate filtering...';
-    });
+      final insights = result['shelf_insights'] is Map
+          ? Map<String, dynamic>.from(result['shelf_insights'] as Map)
+          : <String, dynamic>{};
 
-    await Future.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    setState(() {
-      _scanProgress = 100;
-      _isScanning = false;
-      _scanStatusText = '14 Books Found! Ready for user confirmation.';
-    });
+      setState(() {
+        _detectedBooks
+          ..clear()
+          ..addAll(normalized);
+        _selectedBookIds
+          ..clear()
+          ..addAll(normalized.map((b) => b['id'] as int));
+        if (insights['ai_insight'] != null) {
+          _shelfInsights['ai_insight'] = insights['ai_insight'];
+        }
+        if (insights['genres'] is List) {
+          _shelfInsights['genres'] = (insights['genres'] as List).whereType<Map>().map((g) => {
+            'name': g['name']?.toString() ?? 'Other',
+            'percentage': g['percentage'] ?? 0,
+            'color': const Color(0xFF0D3B2E),
+          }).toList();
+        }
+        _scanProgress = 100;
+        _isScanning = false;
+        _scanStatusText = normalized.isEmpty
+            ? 'No matching books detected in image.'
+            : '${normalized.length} Book(s) Found!';
+      });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text('${_detectedBooks.length} books detected & cataloged! Review selections below.'),
-        backgroundColor: DSColors.forestGreen,
-        behavior: SnackBarBehavior.floating,
-      ),
-    );
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            normalized.isEmpty
+                ? 'No catalog titles matched in this image.'
+                : '${normalized.length} book(s) matched from your bookshelf photo!',
+          ),
+          backgroundColor: DSColors.forestGreen,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _scanProgress = 0;
+        _isScanning = false;
+        _scanStatusText = 'Scan failed';
+      });
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Shelf scan failed: $e'),
+          backgroundColor: const Color(0xFF991B1B),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
   }
 
   void _addAllToDigitalShelf() {

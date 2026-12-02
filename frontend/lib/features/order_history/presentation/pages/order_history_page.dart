@@ -60,6 +60,37 @@ class OrderHistoryPage extends StatelessWidget {
                   child: CircularProgressIndicator(color: DSColors.primary),
                 ),
               )
+            else if (state.error != null)
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: const EdgeInsets.all(DSSpacing.xl),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(Icons.error_outline_rounded, size: 48, color: Color(0xFF991B1B)),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Could not load order history',
+                          style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          state.error!,
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodySmall?.copyWith(color: DSColors.textLight),
+                        ),
+                        const SizedBox(height: 16),
+                        ElevatedButton.icon(
+                          onPressed: () => context.read<OrdersBloc>().add(OrdersStarted()),
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Retry'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
             else
               Expanded(
                 child: Padding(

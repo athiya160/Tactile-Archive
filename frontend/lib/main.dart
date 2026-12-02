@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -44,6 +45,9 @@ void main() async {
 
   try {
     await ApiService.loadToken();
+    if (ApiService.isLoggedIn) {
+      unawaited(ApiService.syncSessionWithBackend());
+    }
   } catch (e) {
     debugPrint('[Startup Warning] loadToken error: $e');
   }

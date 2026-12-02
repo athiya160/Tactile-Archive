@@ -290,7 +290,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         ),
       );
 
-      final books = (result.isSuccess && result.data != null) ? result.data! : _defaultMockBooks;
+      final books = (result.isSuccess && result.data != null) ? result.data! : <Book>[];
 
       emit(
         currentState.copyWith(
@@ -317,10 +317,9 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         ),
       );
 
-      final isSearchActive = event.query.trim().isNotEmpty;
       final books = (result.isSuccess && result.data != null)
           ? result.data!
-          : (isSearchActive ? <Book>[] : _defaultMockBooks);
+          : <Book>[];
 
       emit(
         currentState.copyWith(
@@ -347,7 +346,7 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         ),
       );
 
-      final books = (result.isSuccess && result.data != null) ? result.data! : _defaultMockBooks;
+      final books = (result.isSuccess && result.data != null) ? result.data! : <Book>[];
 
       emit(
         currentState.copyWith(

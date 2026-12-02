@@ -271,19 +271,27 @@ def test_token_version_invalidation(db_session, test_user):
     assert u2.id == test_user.id
 
 
-def test_legacy_token_sunset_enforcement(db_session, test_user):
-    """Legacy tokens without version claim are accepted before sunset, but rejected after sunset."""
+def test_legacy_token_sunset_enforcement(db_session, test_user, monkeypatch):
+    """Legacy tokens without version claim are accepted before sunset, and rejected post-sunset (2026-11-28)."""
     legacy_payload = {
         "sub": test_user.email,
         "role": test_user.role,
         "type": "access",
         "jti": uuid.uuid4().hex,
-        "exp": datetime.datetime.utcnow() + datetime.timedelta(minutes=30)
+        "exp": datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(minutes=30),
     }
     legacy_token = jwt.encode(legacy_payload, get_jwt_secret(), algorithm=ALGORITHM)
     creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=legacy_token)
 
-    # Current time is before sunset (2026-11-28), so it succeeds
+    # 1. Real wall-clock time is past 2026-11-28 sunset -> requires re-authentication
+    with pytest.raises(HTTPException) as exc:
+        get_current_user(credentials=creds, db=db_session)
+    assert exc.value.status_code == 401
+    assert "sunset" in exc.value.detail.lower()
+
+    # 2. Before sunset window -> accepted
+    future_sunset = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(days=1)
+    monkeypatch.setattr("app.api.auth.LEGACY_TOKEN_SUNSET_UTC", future_sunset)
     u = get_current_user(credentials=creds, db=db_session)
     assert u.id == test_user.id
 

@@ -6,8 +6,6 @@ import '../../../home/domain/entities/book.dart';
 import '../../domain/repositories/book_repository.dart';
 import '../../../../core/data/favorites_data_source.dart';
 
-import '../../../../core/data/mock_catalog_datasource.dart';
-
 class RemoteBookRepository implements BookRepository {
   final ApiClient apiClient;
   final FavoritesDataSource favoritesDataSource;
@@ -23,11 +21,9 @@ class RemoteBookRepository implements BookRepository {
         return Result.success(book);
       }
       return Result.failure(const ServerFailure('Book listing not found or unavailable.'));
+    } on Failure catch (error) {
+      return Result.failure(error);
     } catch (e) {
-      final matching = MockCatalogDataSource.books.where((b) => b.id == id);
-      if (matching.isNotEmpty) {
-        return Result.success(matching.first);
-      }
       return Result.failure(ServerFailure('Unable to load listing: $e'));
     }
   }
@@ -46,19 +42,12 @@ class RemoteBookRepository implements BookRepository {
         }
         return Result.success(isFavorite);
       }
-    } catch (_) {
-      // Fallback offline toggle
-      final currentIds = favoritesDataSource.currentFavorites;
-      final isFav = currentIds.contains(id);
-      if (isFav) {
-        favoritesDataSource.removeFavorite(id);
-        return Result.success(false);
-      } else {
-        favoritesDataSource.setFavorites({...currentIds, id});
-        return Result.success(true);
-      }
+      return Result.failure(const ServerFailure('Unexpected response updating favorites.'));
+    } on Failure catch (error) {
+      return Result.failure(error);
+    } catch (e) {
+      return Result.failure(ServerFailure('Unable to update favorite: $e'));
     }
-    return Result.success(false);
   }
 
   @override

@@ -31,8 +31,10 @@ class _LoginPageState extends State<LoginPage> {
 
   void _routeAfterLogin() {
     if (!mounted) return;
-    if (ApiService.role == UserRole.provider || ApiService.isProvider) {
-      context.go('/lender');
+    if (ApiService.isAdmin) {
+      context.go('/admin');
+    } else if (ApiService.role == UserRole.provider || ApiService.isProvider) {
+      context.go('/provider');
     } else if (ApiService.activeExperience == UserType.student) {
       if (!ApiService.onboardingCompleted) {
         context.go('/onboarding/student-preferences');

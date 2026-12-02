@@ -9,9 +9,10 @@ class ShelfScannerService:
         """Runs OCR text line extraction on shelf photo and matches against books catalog."""
         # 1. Extract text lines from image bytes
         extracted_text_lines = cls._extract_text_lines_from_image(image_bytes)
+        ocr_used = getattr(cls, "_last_ocr_used", False)
 
-        # 2. Query database books catalog
-        all_books = db.query(Book).all()
+        # 2. Query approved database books catalog
+        all_books = db.query(Book).filter(Book.approval_status == "approved").all()
 
         # 3. Match extracted text against database titles and authors
         detected_books = []
@@ -35,46 +36,33 @@ class ShelfScannerService:
 
                 if title_match or author_match:
                     matched_book_ids.add(book.id)
+                    cover = book.image_url or book.cover_url or ""
                     detected_books.append({
                         "id": book.id,
                         "title": book.title,
                         "author": book.author,
-                        "category": book.category,
+                        "category": book.category or "General",
                         "price": book.price,
                         "rental_price": book.rental_price,
-                        "image": book.image,
+                        "cover": cover,
+                        "image": cover,
                         "rating": book.rating,
-                        "available": book.available,
+                        "available": (book.stock or 0) > 0,
                         "detected_text_match": line.strip(),
                         "confidence": 0.92 if title_match else 0.85,
                     })
-
-        # If no direct text match found in raw OCR, return top catalog candidates matching keywords
-        if not detected_books and all_books:
-            for book in all_books[:4]:
-                detected_books.append({
-                    "id": book.id,
-                    "title": book.title,
-                    "author": book.author,
-                    "category": book.category,
-                    "price": book.price,
-                    "rental_price": book.rental_price,
-                    "image": book.image,
-                    "rating": book.rating,
-                    "available": book.available,
-                    "detected_text_match": book.title,
-                    "confidence": 0.78,
-                })
 
         return {
             "extracted_lines_count": len(extracted_text_lines),
             "matched_books_count": len(detected_books),
             "detected_books": detected_books,
+            "ocr_available": ocr_used,
         }
 
     @classmethod
     def _extract_text_lines_from_image(cls, image_bytes: bytes) -> List[str]:
-        """Extracts text lines from image bytes using OCR or string extraction."""
+        """Extracts text lines from image bytes using OCR or embedded text heuristic."""
+        cls._last_ocr_used = False
         try:
             # Try PIL / Tesseract if available
             from PIL import Image
@@ -84,6 +72,7 @@ class ShelfScannerService:
             try:
                 import pytesseract
                 text = pytesseract.image_to_string(img)
+                cls._last_ocr_used = True
                 lines = [line.strip() for line in text.split('\n') if line.strip()]
                 if lines:
                     return lines
@@ -92,11 +81,11 @@ class ShelfScannerService:
         except Exception:
             pass
 
-        # Fallback string extraction heuristic for image byte strings
+        # Fallback printable string heuristic for uploaded bytes (returns empty when no readable text)
         try:
             raw_str = image_bytes.decode('latin-1', errors='ignore')
-            words = re.findall(r'[A-Za-z0-9\s]{4,30}', raw_str)
+            words = re.findall(r'[A-Za-z0-9\s]{4,40}', raw_str)
             filtered = [w.strip() for w in words if len(w.strip()) > 3]
-            return filtered[:10]
+            return filtered[:15]
         except Exception:
-            return ["Python Programming", "Database Systems", "Machine Learning", "Atomic Habits"]
+            return []

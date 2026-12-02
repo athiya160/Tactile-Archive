@@ -7,11 +7,9 @@ import '../../domain/entities/order_history_stats.dart';
 import '../../domain/repositories/orders_repository.dart';
 
 import '../../domain/entities/order_item.dart';
-import 'mock_orders_repository.dart';
 
 class RemoteOrdersRepository implements OrdersRepository {
   final ApiClient apiClient;
-  final MockOrdersRepository _fallback = MockOrdersRepository();
 
   RemoteOrdersRepository(this.apiClient);
 
@@ -51,14 +49,14 @@ class RemoteOrdersRepository implements OrdersRepository {
             shippingStatus: data['shipping_status']?.toString() ?? 'pending',
           );
         }).toList();
-        if (orders.isNotEmpty) {
-          return Result.success(orders);
-        }
+        return Result.success(orders);
       }
-    } catch (_) {
-      // Fallback to mock orders when server is offline
+      return Result.failure(const ServerFailure('Unexpected orders response format'));
+    } on Failure catch (e) {
+      return Result.failure(e);
+    } catch (e) {
+      return Result.failure(ServerFailure('Failed to load orders: $e'));
     }
-    return _fallback.getOrders(filter: filter);
   }
 
   @override
@@ -79,10 +77,12 @@ class RemoteOrdersRepository implements OrdersRepository {
           ),
         );
       }
-    } catch (_) {
-      // Fallback to mock stats when server is offline
+      return Result.failure(const ServerFailure('Unexpected stats response format'));
+    } on Failure catch (e) {
+      return Result.failure(e);
+    } catch (e) {
+      return Result.failure(ServerFailure('Failed to load order stats: $e'));
     }
-    return _fallback.getStats();
   }
 
   Book _parseBook(dynamic raw) {

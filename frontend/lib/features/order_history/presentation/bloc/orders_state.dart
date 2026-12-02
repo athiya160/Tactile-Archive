@@ -22,13 +22,14 @@ class OrdersState extends Equatable {
     OrderHistoryStats? stats,
     bool? isLoading,
     String? error,
+    bool clearError = false,
     String? selectedFilter,
   }) {
     return OrdersState(
       orders: orders ?? this.orders,
       stats: stats ?? this.stats,
       isLoading: isLoading ?? this.isLoading,
-      error: error ?? this.error,
+      error: clearError ? null : (error ?? this.error),
       selectedFilter: selectedFilter ?? this.selectedFilter,
     );
   }

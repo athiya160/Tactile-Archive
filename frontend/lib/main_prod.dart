@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -39,6 +40,9 @@ void main() async {
   await initServiceLocator(prodEnv);
 
   await ApiService.loadToken();
+  if (ApiService.isLoggedIn) {
+    unawaited(ApiService.syncSessionWithBackend());
+  }
 
   runApp(const TactileArchiveApp());
 }

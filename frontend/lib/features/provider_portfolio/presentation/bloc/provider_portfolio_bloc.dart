@@ -1,6 +1,7 @@
 import 'package:flutter_bloc/flutter_bloc.dart';
-import '../../../../core/data/mock_catalog_datasource.dart';
 import '../../../../core/services/api_service.dart';
+import '../../../home/data/models/book_model.dart';
+import '../../../home/domain/entities/book.dart';
 import 'provider_portfolio_event.dart';
 import 'provider_portfolio_state.dart';
 
@@ -16,28 +17,33 @@ class ProviderPortfolioBloc
   ) async {
     emit(ProviderPortfolioLoading());
     try {
-      // Simulate network delay
-      await Future.delayed(const Duration(milliseconds: 600));
+      final res = await ApiService.get('/provider/inventory');
+      if (res.statusCode == 200 && res.data is List) {
+        final providerBooks = (res.data as List)
+            .whereType<Map>()
+            .map((item) => BookModel.fromJson(Map<String, dynamic>.from(item)))
+            .cast<Book>()
+            .toList();
 
-      final allBooks = MockCatalogDataSource.books;
-      // For demonstration, pick a few books to act as the provider's uploaded books
-      final providerBooks = allBooks.take(6).toList();
+        final rawName = ApiService.userName?.trim() ?? '';
+        final providerName = rawName.isNotEmpty ? rawName : 'Provider Portfolio';
 
-      final providerName = ApiService.userName ?? "Virginia Burton";
-
-      if (providerBooks.isEmpty) {
-        emit(const ProviderPortfolioError("No books found."));
+        if (providerBooks.isEmpty) {
+          emit(const ProviderPortfolioError('No published books in your portfolio yet.'));
+        } else {
+          emit(
+            ProviderPortfolioLoaded(
+              providerName: providerName,
+              featuredBook: providerBooks.first,
+              books: providerBooks,
+            ),
+          );
+        }
       } else {
-        emit(
-          ProviderPortfolioLoaded(
-            providerName: providerName,
-            featuredBook: providerBooks.first,
-            books: providerBooks,
-          ),
-        );
+        emit(const ProviderPortfolioError('Unable to load provider portfolio.'));
       }
     } catch (e) {
-      emit(ProviderPortfolioError(e.toString()));
+      emit(ProviderPortfolioError('Unable to load provider portfolio: $e'));
     }
   }
 }

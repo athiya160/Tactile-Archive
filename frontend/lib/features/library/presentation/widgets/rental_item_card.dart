@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/theme/theme.dart';
+import '../../../../core/services/api_service.dart';
 import '../../../../core/widgets/book_cover_image.dart';
 import '../../domain/entities/rental_item.dart';
+import '../bloc/library_bloc.dart';
+import '../bloc/library_event.dart';
 import 'package:libri_flow/core/design_system/design_system.dart';
 
 class RentalItemCard extends StatelessWidget {
@@ -119,6 +123,51 @@ class RentalItemCard extends StatelessWidget {
                               borderRadius: BorderRadius.circular(100.0),
                             ),
                           ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: DSSpacing.sm),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: OutlinedButton.icon(
+                        onPressed: () async {
+                          final parsedId = int.tryParse(rental.id);
+                          if (parsedId == null) return;
+                          try {
+                            final res = await ApiService.post('/library/rentals/$parsedId/return', data: {});
+                            if (!context.mounted) return;
+                            if (res.statusCode == 200) {
+                              final refund = res.data is Map ? res.data['refundable_deposit'] : null;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text(
+                                    refund != null
+                                        ? 'Book returned! Refundable deposit: ₹$refund'
+                                        : 'Book returned successfully!',
+                                  ),
+                                  backgroundColor: const Color(0xFF166534),
+                                ),
+                              );
+                              context.read<LibraryBloc>().add(LibraryStarted());
+                            } else {
+                              final detail = res.data is Map ? res.data['detail']?.toString() : null;
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(detail ?? 'Unable to return book right now.')),
+                              );
+                            }
+                          } catch (e) {
+                            if (!context.mounted) return;
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('Return failed: $e')),
+                            );
+                          }
+                        },
+                        icon: const Icon(Icons.assignment_return_outlined, size: 14),
+                        label: const Text('Return Book', style: TextStyle(fontSize: 12)),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: DSColors.primary,
+                          side: const BorderSide(color: DSColors.primary),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                         ),
                       ),
                     ),

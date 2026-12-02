@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'core/config/app_config.dart';
 import 'core/di/service_locator.dart';
@@ -19,6 +20,9 @@ void main() async {
   await initServiceLocator(devEnv);
 
   await ApiService.loadToken();
+  if (ApiService.isLoggedIn) {
+    unawaited(ApiService.syncSessionWithBackend());
+  }
 
   runApp(const TactileArchiveApp());
 }

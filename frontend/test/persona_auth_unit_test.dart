@@ -387,7 +387,7 @@ void main() {
       );
       expect(studentToStudent, isNull);
 
-      // Direct navigation to /student for authenticated reader (can explore without redirect loop)
+      // Direct navigation to /student for authenticated reader must redirect back to /reader (Student-only isolation)
       final readerToStudent = AppRouter.handleRedirect(
         loc: '/student',
         isAuth: true,
@@ -396,7 +396,7 @@ void main() {
         role: UserRole.customer,
         onboardingCompleted: true,
       );
-      expect(readerToStudent, isNull);
+      expect(readerToStudent, equals('/reader'));
 
       // Direct navigation to /profile for any authenticated user
       final toProfile = AppRouter.handleRedirect(

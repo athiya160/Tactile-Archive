@@ -2,23 +2,40 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/design_system/design_system.dart';
+import '../../../../core/services/api_service.dart';
 
 class HomeSellCtaSection extends StatelessWidget {
   const HomeSellCtaSection({super.key});
 
+  void _handleProviderAction(BuildContext context) {
+    if (!ApiService.isLoggedIn) {
+      context.push('/register', extra: UserRole.provider);
+    } else if (ApiService.isProvider) {
+      context.push('/sell');
+    } else {
+      context.go('/provider');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final isNarrow = MediaQuery.of(context).size.width < 640;
+
     return Container(
       width: double.infinity,
-      color: const Color(0xFFFDFBF7),
-      padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 24),
+      color: DSColors.warmIvory,
+      padding: EdgeInsets.symmetric(
+        vertical: 24,
+        horizontal: isNarrow ? 16 : 24,
+      ),
       alignment: Alignment.center,
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 1400),
+        constraints: const BoxConstraints(maxWidth: 1200),
         child: Container(
-          padding: const EdgeInsets.all(24),
+          padding: EdgeInsets.all(isNarrow ? 20 : 28),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF8E7), // Warm soft cream card
+            color: const Color(0xFFFFF8E7),
             borderRadius: BorderRadius.circular(20),
             border: Border.all(color: const Color(0xFFFFE0B2)),
           ),
@@ -29,26 +46,27 @@ class HomeSellCtaSection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Sell Your Books',
+                      'Share or Sell Books With the Archive',
                       style: GoogleFonts.playfairDisplay(
-                        fontSize: 22,
+                        fontSize: isNarrow ? 20 : 24,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0D3B2E),
+                        color: DSColors.deepForestGreen,
                       ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Earn from the books you no longer need.',
+                      'List physical books you no longer need through the Provider Hub and manage handoffs securely.',
                       style: GoogleFonts.inter(
-                        fontSize: 13,
-                        color: const Color(0xFF718096),
+                        fontSize: 13.5,
+                        color: DSColors.textLight,
+                        height: 1.45,
                       ),
                     ),
                     const SizedBox(height: 16),
                     ElevatedButton.icon(
-                      onPressed: () => context.push('/sell'),
+                      onPressed: () => _handleProviderAction(context),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF0D3B2E),
+                        backgroundColor: DSColors.deepForestGreen,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
                         shape: RoundedRectangleBorder(
@@ -56,9 +74,11 @@ class HomeSellCtaSection extends StatelessWidget {
                         ),
                         elevation: 0,
                       ),
-                      icon: const FaIcon(FontAwesomeIcons.tag, size: 12),
+                      icon: const FaIcon(FontAwesomeIcons.store, size: 12),
                       label: Text(
-                        'Start Selling →',
+                        ApiService.isLoggedIn && ApiService.isProvider
+                            ? 'List a Book →'
+                            : 'Open Provider Hub →',
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
@@ -68,12 +88,22 @@ class HomeSellCtaSection extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: 24),
-              const Icon(
-                Icons.menu_book_rounded,
-                size: 64,
-                color: Color(0xFFC85A32),
-              ),
+              if (!isNarrow) ...[
+                const SizedBox(width: 24),
+                Container(
+                  width: 80,
+                  height: 80,
+                  decoration: BoxDecoration(
+                    color: DSColors.mutedTerracotta.withValues(alpha: 0.12),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.menu_book_rounded,
+                    size: 42,
+                    color: DSColors.mutedTerracotta,
+                  ),
+                ),
+              ],
             ],
           ),
         ),

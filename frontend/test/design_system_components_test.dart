@@ -5,18 +5,18 @@ import 'package:libri_flow/core/design_system/design_system.dart';
 void main() {
   group('Checkpoint A — Design Tokens Verification', () {
     test('DSColors matches luxury editorial palette exactly', () {
-      expect(DSColors.deepForestGreen, const Color(0xFF183D32));
+      expect(DSColors.deepForestGreen, const Color(0xFF1E3A2F));
       expect(DSColors.secondaryGreen, const Color(0xFF285C49));
-      expect(DSColors.warmIvory, const Color(0xFFF8F5EE));
-      expect(DSColors.paperWhite, const Color(0xFFFFFDF8));
+      expect(DSColors.warmIvory, const Color(0xFFFBF8F2));
+      expect(DSColors.paperWhite, const Color(0xFFFFFFFF));
       expect(DSColors.mutedTerracotta, const Color(0xFFC47C62));
       expect(DSColors.charcoal, const Color(0xFF252923));
       expect(DSColors.softBorder, const Color(0xFFE7E1D6));
 
       // Backward-compatible aliases
-      expect(DSColors.primary, const Color(0xFF183D32));
-      expect(DSColors.background, const Color(0xFFF8F5EE));
-      expect(DSColors.surface, const Color(0xFFFFFDF8));
+      expect(DSColors.primary, const Color(0xFF1E3A2F));
+      expect(DSColors.background, const Color(0xFFFBF8F2));
+      expect(DSColors.surface, const Color(0xFFFFFFFF));
       expect(DSColors.accent, const Color(0xFFC47C62));
       expect(DSColors.textDark, const Color(0xFF252923));
       expect(DSColors.border, const Color(0xFFE7E1D6));

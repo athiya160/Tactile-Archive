@@ -1418,6 +1418,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   Widget _buildExperienceSwitcherCard() {
     final active = ApiService.activeExperience;
     final isStudent = active == UserType.student;
+    final isCustomer = active == UserType.customer;
+    final canUseStudentMode = ApiService.userType == UserType.student || ApiService.isAdmin;
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -1461,7 +1463,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   border: Border.all(color: const Color(0xFFC6F6D5)),
                 ),
                 child: Text(
-                  isStudent ? '🎓 Student Mode' : '📖 Reader Mode',
+                  isStudent ? '🎓 Student Mode' : (isCustomer ? '🛍️ Customer Mode' : '📖 Reader Mode'),
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -1473,92 +1475,164 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           ),
           const SizedBox(height: 8),
           Text(
-            'Switching experiences instantly adapts your dashboards, navigation, and tools while keeping all your orders, cart, and library intact.',
+            'Switching experiences adapts your marketplace view while keeping all your orders, cart, and library intact.',
             style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF718096), height: 1.4),
           ),
           const SizedBox(height: 16),
           Row(
             children: [
-              // Student Card Option
+              // Customer / Student Primary Left Option
               Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: isStudent
-                      ? null
-                      : () async {
-                          final success = await ApiService.switchExperience(UserType.student);
-                          if (success && mounted) {
-                            setState(() {});
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text('Switched to Student Experience! Academic tools activated.'),
-                                backgroundColor: const Color(0xFF0D3B2E),
-                                action: SnackBarAction(
-                                  label: 'Go to Dashboard',
-                                  textColor: const Color(0xFFD69E2E),
-                                  onPressed: () => context.go('/student'),
+                child: canUseStudentMode
+                    ? InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: isStudent
+                            ? null
+                            : () async {
+                                final success = await ApiService.switchExperience(UserType.student);
+                                if (success && mounted) {
+                                  setState(() {});
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: const Text('Switched to Student Experience! Academic tools activated.'),
+                                      backgroundColor: const Color(0xFF0D3B2E),
+                                      action: SnackBarAction(
+                                        label: 'Go to Dashboard',
+                                        textColor: const Color(0xFFD69E2E),
+                                        onPressed: () => context.go('/student'),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: isStudent ? const Color(0xFFF0F7F4) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isStudent ? const Color(0xFF0D3B2E) : DSColors.softBorder,
+                              width: isStudent ? 2 : 1,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('🎓', style: TextStyle(fontSize: 22)),
+                                  if (isStudent)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0D3B2E),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'ACTIVE',
+                                        style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Student Mode',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: isStudent ? const Color(0xFF0D3B2E) : const Color(0xFF2D3748),
                                 ),
                               ),
-                            );
-                          }
-                        },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: isStudent ? const Color(0xFFF0F7F4) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: isStudent ? const Color(0xFF0D3B2E) : DSColors.softBorder,
-                        width: isStudent ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('🎓', style: TextStyle(fontSize: 22)),
-                            if (isStudent)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0D3B2E),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'ACTIVE',
-                                  style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Semester planner, syllabus, textbooks & study AI',
+                                style: GoogleFonts.inter(fontSize: 10.5, color: const Color(0xFF718096)),
                               ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Student Mode',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: isStudent ? const Color(0xFF0D3B2E) : const Color(0xFF2D3748),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Semester planner, syllabus, textbooks & study AI',
-                          style: GoogleFonts.inter(fontSize: 10.5, color: const Color(0xFF718096)),
+                      )
+                    : InkWell(
+                        borderRadius: BorderRadius.circular(12),
+                        onTap: isCustomer
+                            ? null
+                            : () async {
+                                final success = await ApiService.switchExperience(UserType.customer);
+                                if (success && mounted) {
+                                  setState(() {});
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: const Text('Switched to Customer Marketplace mode.'),
+                                      backgroundColor: const Color(0xFF0D3B2E),
+                                      action: SnackBarAction(
+                                        label: 'Marketplace',
+                                        textColor: const Color(0xFFD69E2E),
+                                        onPressed: () => context.go('/'),
+                                      ),
+                                    ),
+                                  );
+                                }
+                              },
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          padding: const EdgeInsets.all(14),
+                          decoration: BoxDecoration(
+                            color: isCustomer ? const Color(0xFFF0F7F4) : const Color(0xFFF8FAFC),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isCustomer ? const Color(0xFF0D3B2E) : DSColors.softBorder,
+                              width: isCustomer ? 2 : 1,
+                            ),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('🛍️', style: TextStyle(fontSize: 22)),
+                                  if (isCustomer)
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF0D3B2E),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'ACTIVE',
+                                        style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 8),
+                              Text(
+                                'Customer Mode',
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: isCustomer ? const Color(0xFF0D3B2E) : const Color(0xFF2D3748),
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                'Standard marketplace for buying, renting & borrowing books',
+                                style: GoogleFonts.inter(fontSize: 10.5, color: const Color(0xFF718096)),
+                              ),
+                            ],
+                          ),
                         ),
-                      ],
-                    ),
-                  ),
-                ),
+                      ),
               ),
               const SizedBox(width: 12),
               // Reader Card Option
               Expanded(
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
-                  onTap: !isStudent
+                  onTap: active == UserType.reader
                       ? null
                       : () async {
                           final success = await ApiService.switchExperience(UserType.reader);
@@ -1581,11 +1655,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                     duration: const Duration(milliseconds: 200),
                     padding: const EdgeInsets.all(14),
                     decoration: BoxDecoration(
-                      color: !isStudent ? const Color(0xFFF0F7F4) : const Color(0xFFF8FAFC),
+                      color: active == UserType.reader ? const Color(0xFFF0F7F4) : const Color(0xFFF8FAFC),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
-                        color: !isStudent ? const Color(0xFF0D3B2E) : DSColors.softBorder,
-                        width: !isStudent ? 2 : 1,
+                        color: active == UserType.reader ? const Color(0xFF0D3B2E) : DSColors.softBorder,
+                        width: active == UserType.reader ? 2 : 1,
                       ),
                     ),
                     child: Column(
@@ -1595,7 +1669,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             const Text('📖', style: TextStyle(fontSize: 22)),
-                            if (!isStudent)
+                            if (active == UserType.reader)
                               Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                 decoration: BoxDecoration(
@@ -1615,7 +1689,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: !isStudent ? const Color(0xFF0D3B2E) : const Color(0xFF2D3748),
+                            color: active == UserType.reader ? const Color(0xFF0D3B2E) : const Color(0xFF2D3748),
                           ),
                         ),
                         const SizedBox(height: 4),

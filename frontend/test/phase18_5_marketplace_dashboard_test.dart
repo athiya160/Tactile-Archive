@@ -21,6 +21,22 @@ void main() {
       await tester.binding.setSurfaceSize(const Size(1200, 900));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
+      final prevToken = ApiService.token;
+      final prevRole = ApiService.role;
+      final prevProviderEnabled = ApiService.providerEnabled;
+      final prevProviderStatus = ApiService.providerStatus;
+
+      ApiService.token = 'test-provider-jwt';
+      ApiService.role = UserRole.provider;
+      ApiService.providerEnabled = true;
+      ApiService.providerStatus = 'active';
+      addTearDown(() {
+        ApiService.token = prevToken;
+        ApiService.role = prevRole;
+        ApiService.providerEnabled = prevProviderEnabled;
+        ApiService.providerStatus = prevProviderStatus;
+      });
+
       await tester.pumpWidget(
         MaterialApp(
           theme: ThemeData(useMaterial3: true),
@@ -143,9 +159,9 @@ void main() {
     });
 
     test('Design tokens conform to LibriFlow specifications', () {
-      expect(DSColors.deepForestGreen, const Color(0xFF183D32));
+      expect(DSColors.deepForestGreen, const Color(0xFF1E3A2F));
       expect(DSColors.secondaryGreen, const Color(0xFF285C49));
-      expect(DSColors.warmIvory, const Color(0xFFF8F5EE));
+      expect(DSColors.warmIvory, const Color(0xFFFBF8F2));
       expect(DSColors.charcoal, const Color(0xFF252923));
       expect(DSRadius.sm, 8.0);
       expect(DSRadius.card, 20.0);

@@ -250,6 +250,7 @@ class _BookDetailsContentState extends State<BookDetailsContent> {
                                     }
                                   },
                                   child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       Container(
                                         padding: const EdgeInsets.all(6),

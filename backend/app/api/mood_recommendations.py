@@ -5,7 +5,7 @@ from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
 from app.models.book import Book
 from app.models.user import User
-from app.api.auth import get_current_user
+from app.api.books import get_optional_user
 
 router = APIRouter()
 
@@ -28,10 +28,10 @@ class MoodRecommendationQuery(BaseModel):
 def get_mood_recommendations(
     query: MoodRecommendationQuery,
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_current_user)
+    user: Optional[User] = Depends(get_optional_user)
 ):
     """Returns curated books matching student/reader mood, goal, timing & length preferences."""
-    books_query = db.query(Book)
+    books_query = db.query(Book).filter(Book.approval_status == "approved")
     
     # Filter length if specified
     if query.length:
@@ -46,12 +46,13 @@ def get_mood_recommendations(
 
     matches = books_query.limit(10).all()
     
-    # Fallback to general books if matches are empty
+    # Fallback to general approved books if specific filters returned nothing
     if not matches:
-        matches = db.query(Book).limit(6).all()
+        matches = db.query(Book).filter(Book.approval_status == "approved").limit(6).all()
         
     result_books = []
     for b in matches:
+        cover = b.image_url or b.cover_url or ""
         result_books.append({
             "id": b.id,
             "title": b.title,
@@ -59,7 +60,9 @@ def get_mood_recommendations(
             "category": b.category,
             "price": b.price,
             "rental_price": b.rental_price,
-            "cover_image": b.cover_image,
+            "cover_image": cover,
+            "cover_url": cover,
+            "image_url": cover,
             "rating": b.rating,
             "match_score": "98%",
             "match_reason": f"Matches your '{query.mood}' mood during your '{query.timing}' routine."

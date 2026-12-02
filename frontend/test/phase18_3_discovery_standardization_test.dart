@@ -9,10 +9,10 @@ import 'package:libri_flow/features/home/domain/entities/book.dart';
 void main() {
   group('Phase 18.3 — Discovery & Navigation Design System Tokens Verification', () {
     test('DSColors canonical tokens match Phase 18 design specification', () {
-      expect(DSColors.deepForestGreen, const Color(0xFF183D32));
+      expect(DSColors.deepForestGreen, const Color(0xFF1E3A2F));
       expect(DSColors.secondaryGreen, const Color(0xFF285C49));
-      expect(DSColors.warmIvory, const Color(0xFFF8F5EE));
-      expect(DSColors.paperWhite, const Color(0xFFFFFDF8));
+      expect(DSColors.warmIvory, const Color(0xFFFBF8F2));
+      expect(DSColors.paperWhite, const Color(0xFFFFFFFF));
       expect(DSColors.charcoal, const Color(0xFF252923));
       expect(DSColors.softBorder, const Color(0xFFE7E1D6));
       expect(DSColors.accentTerracotta, const Color(0xFFC47C62));

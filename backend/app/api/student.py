@@ -30,6 +30,18 @@ from app.schemas.student import (
 
 router = APIRouter(prefix="/student", tags=["Student"])
 
+
+def require_student(current_user: User = Depends(get_current_user)) -> User:
+    """Restricts student endpoints strictly to Student accounts (and admins)."""
+    if bool(getattr(current_user, "is_admin", False)):
+        return current_user
+    if (
+        getattr(current_user, "user_type", None) == "student"
+        or getattr(current_user, "active_experience", None) == "student"
+    ):
+        return current_user
+    raise HTTPException(status_code=403, detail="Access denied. Student account required.")
+
 def _format_subject(subj: StudentSubject) -> StudentSubjectResponse:
     textbook_ids = []
     if subj.textbook_ids:
@@ -62,7 +74,7 @@ def _format_subject(subj: StudentSubject) -> StudentSubjectResponse:
 
 @router.get("/dashboard", response_model=StudentDashboardSummary)
 def get_student_dashboard(
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     profile = user.student_profile
@@ -96,7 +108,7 @@ def get_student_dashboard(
 
 @router.get("/subjects", response_model=List[StudentSubjectResponse])
 def get_student_subjects(
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     subjects = db.query(StudentSubject).filter(StudentSubject.user_id == user.id).all()
@@ -105,7 +117,7 @@ def get_student_subjects(
 @router.post("/subjects", response_model=StudentSubjectResponse, status_code=status.HTTP_201_CREATED)
 def create_student_subject(
     payload: StudentSubjectCreate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     textbook_json = json.dumps(payload.textbook_ids or [])
@@ -131,7 +143,7 @@ def create_student_subject(
 @router.get("/subjects/{subject_id}", response_model=StudentSubjectResponse)
 def get_student_subject_by_id(
     subject_id: int,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     subject = db.query(StudentSubject).filter(StudentSubject.id == subject_id).first()
@@ -145,7 +157,7 @@ def get_student_subject_by_id(
 def update_student_subject(
     subject_id: int,
     payload: StudentSubjectUpdate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     subject = db.query(StudentSubject).filter(StudentSubject.id == subject_id).first()
@@ -184,7 +196,7 @@ def update_student_subject(
 @router.delete("/subjects/{subject_id}", status_code=status.HTTP_200_OK)
 def delete_student_subject(
     subject_id: int,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     subject = db.query(StudentSubject).filter(StudentSubject.id == subject_id).first()
@@ -202,7 +214,7 @@ def delete_student_subject(
 @router.get("/schedule", response_model=List[StudentScheduleItemResponse])
 def get_student_schedule(
     date: Optional[str] = Query(None, description="Filter by date YYYY-MM-DD"),
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     query = db.query(StudentScheduleItem).filter(StudentScheduleItem.user_id == user.id)
@@ -214,7 +226,7 @@ def get_student_schedule(
 @router.post("/schedule", response_model=StudentScheduleItemResponse, status_code=status.HTTP_201_CREATED)
 def create_student_schedule_item(
     payload: StudentScheduleItemCreate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     item = StudentScheduleItem(
@@ -237,7 +249,7 @@ def create_student_schedule_item(
 
 @router.post("/schedule/rebalance")
 def rebalance_student_schedule(
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     subjects = db.query(StudentSubject).filter(StudentSubject.user_id == user.id).all()
@@ -272,7 +284,7 @@ def rebalance_student_schedule(
 def update_student_schedule_item(
     item_id: int,
     payload: StudentScheduleItemUpdate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     item = db.query(StudentScheduleItem).filter(StudentScheduleItem.id == item_id).first()
@@ -292,7 +304,7 @@ def update_student_schedule_item(
 @router.delete("/schedule/{item_id}", status_code=status.HTTP_200_OK)
 def delete_student_schedule_item(
     item_id: int,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     item = db.query(StudentScheduleItem).filter(StudentScheduleItem.id == item_id).first()
@@ -309,7 +321,7 @@ def delete_student_schedule_item(
 
 @router.get("/assignments", response_model=List[StudentAssignmentResponse])
 def get_student_assignments(
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     return db.query(StudentAssignment).filter(StudentAssignment.user_id == user.id).all()
@@ -317,7 +329,7 @@ def get_student_assignments(
 @router.post("/assignments", response_model=StudentAssignmentResponse, status_code=status.HTTP_201_CREATED)
 def create_student_assignment(
     payload: StudentAssignmentCreate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     assignment = StudentAssignment(
@@ -338,7 +350,7 @@ def create_student_assignment(
 def update_student_assignment(
     assignment_id: int,
     payload: StudentAssignmentUpdate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     assignment = db.query(StudentAssignment).filter(StudentAssignment.id == assignment_id).first()
@@ -358,7 +370,7 @@ def update_student_assignment(
 @router.delete("/assignments/{assignment_id}", status_code=status.HTTP_200_OK)
 def delete_student_assignment(
     assignment_id: int,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     assignment = db.query(StudentAssignment).filter(StudentAssignment.id == assignment_id).first()
@@ -375,7 +387,7 @@ def delete_student_assignment(
 
 @router.get("/goals", response_model=List[StudentGoalResponse])
 def get_student_goals(
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     return db.query(StudentGoal).filter(StudentGoal.user_id == user.id).all()
@@ -383,7 +395,7 @@ def get_student_goals(
 @router.post("/goals", response_model=StudentGoalResponse, status_code=status.HTTP_201_CREATED)
 def create_student_goal(
     payload: StudentGoalCreate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     goal = StudentGoal(
@@ -403,7 +415,7 @@ def create_student_goal(
 def update_student_goal(
     goal_id: int,
     payload: StudentGoalUpdate,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     goal = db.query(StudentGoal).filter(StudentGoal.id == goal_id).first()
@@ -423,7 +435,7 @@ def update_student_goal(
 @router.delete("/goals/{goal_id}", status_code=status.HTTP_200_OK)
 def delete_student_goal(
     goal_id: int,
-    user: User = Depends(get_current_user),
+    user: User = Depends(require_student),
     db: Session = Depends(get_db)
 ):
     goal = db.query(StudentGoal).filter(StudentGoal.id == goal_id).first()

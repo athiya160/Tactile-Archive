@@ -1,5 +1,6 @@
 import '../../../../core/design_system/tokens/ds_colors.dart';
 import '../../../../core/design_system/tokens/ds_radius.dart';
+import '../../../../core/services/api_service.dart';
 import 'dart:async';
 import 'package:audioplayers/audioplayers.dart';
 import 'package:flutter/material.dart';
@@ -114,6 +115,9 @@ class _MoodRecommendationPageState extends State<MoodRecommendationPage> {
   String? _selectedTiming;
   String? _selectedFormat;
   String? _selectedLength;
+
+  // Dynamic recommendations loaded from /recommendations/mood
+  List<Map<String, dynamic>> _remoteRecommendations = [];
 
   // View state machine
   bool _hasDiscovered = false;      // True after clicking "Discover My Match"
@@ -379,8 +383,11 @@ class _MoodRecommendationPageState extends State<MoodRecommendationPage> {
     });
   }
 
-  // Dynamic multi-book recommendation engine (at least 3-4 suggestions per vibe)
+  // Dynamic multi-book recommendation engine (live backend matches take priority when fetched)
   List<Map<String, dynamic>> get _currentRecommendations {
+    if (_remoteRecommendations.isNotEmpty) {
+      return _remoteRecommendations;
+    }
     if (_selectedAtmosphere == 'Dark academia') {
       return [
         {
@@ -1339,7 +1346,39 @@ class _MoodRecommendationPageState extends State<MoodRecommendationPage> {
           width: double.infinity,
           height: 48,
           child: ElevatedButton.icon(
-            onPressed: () {
+            onPressed: () async {
+              try {
+                final res = await ApiService.post('/recommendations/mood', data: {
+                  'mood': _selectedMood ?? _selectedAtmosphere ?? 'Focused',
+                  'goal': _primaryGoal ?? 'Comfort me',
+                  'timing': _selectedTiming ?? 'Evening Wind-down',
+                  'format': _selectedFormat ?? 'Physical Book',
+                  'length': _selectedLength ?? 'Medium (200-350 pgs)',
+                });
+                if (res.statusCode == 200 && res.data is Map && res.data['matches'] is List) {
+                  final matches = (res.data['matches'] as List).whereType<Map>().map((m) {
+                    final cover = (m['cover_url'] ?? m['image_url'] ?? m['cover_image'] ?? '').toString();
+                    final resolved = ApiService.resolveImageUrl(cover);
+                    return {
+                      'id': m['id'],
+                      'title': m['title']?.toString() ?? 'Recommended Volume',
+                      'author': m['author']?.toString() ?? 'Archive Curator',
+                      'cover': resolved,
+                      'matchScore': m['match_score']?.toString() ?? '95% Match',
+                      'rationale': m['match_reason']?.toString() ?? 'Matched to your reading mood.',
+                      'plan': [
+                        {'day': 'Day 1', 'title': 'Read Chapter 1 and annotate key themes.'},
+                        {'day': 'Day 2', 'title': 'Continue Section 1 (20-30 pages).'},
+                        {'day': 'Day 3', 'title': 'Midweek synthesis & reflection notes.'},
+                      ],
+                    };
+                  }).toList();
+                  if (mounted && matches.isNotEmpty) {
+                    setState(() => _remoteRecommendations = matches);
+                  }
+                }
+              } catch (_) {}
+              if (!mounted) return;
               setState(() {
                 _hasDiscovered = true;
                 _hasGeneratedPlan = false; // Step 2 first (Image + Acquisition options)

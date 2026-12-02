@@ -92,22 +92,42 @@ def test_adaptive_experience_lifecycle():
         assert reader_comp["active_experience"] == "reader"
         assert reader_comp["student_profile"] is None
 
-        # ─── 4. EXPERIENCE SWITCHING (Reader -> Student -> Reader) ───
-        # Reader switches to student experience
-        switch_to_student = update_user_experience(
-            payload=ExperienceUpdatePayload(active_experience="student"),
+        # ─── 4. EXPERIENCE SWITCHING & ISOLATION ───
+        # Non-student (Reader) CANNOT self-switch into Student mode
+        with pytest.raises(HTTPException) as switch_exc:
+            update_user_experience(
+                payload=ExperienceUpdatePayload(active_experience="student"),
+                user=reader_user
+            )
+        assert switch_exc.value.status_code == 403
+
+        # Reader CAN switch to Customer marketplace and back to Reader
+        switch_to_cust = update_user_experience(
+            payload=ExperienceUpdatePayload(active_experience="customer"),
             user=reader_user
         )
-        assert switch_to_student["active_experience"] == "student"
-        assert reader_user.active_experience == "student"
+        assert switch_to_cust["active_experience"] == "customer"
 
-        # Switch back to reader
         switch_to_reader = update_user_experience(
             payload=ExperienceUpdatePayload(active_experience="reader"),
             user=reader_user
         )
         assert switch_to_reader["active_experience"] == "reader"
         assert reader_user.active_experience == "reader"
+
+        # Student CAN view Customer marketplace and return to Student mode
+        stud_to_cust = update_user_experience(
+            payload=ExperienceUpdatePayload(active_experience="customer"),
+            user=student_user
+        )
+        assert stud_to_cust["active_experience"] == "customer"
+        assert stud_to_cust["user_type"] == "student"
+
+        stud_back = update_user_experience(
+            payload=ExperienceUpdatePayload(active_experience="student"),
+            user=student_user
+        )
+        assert stud_back["active_experience"] == "student"
 
         # Invalid experience fails with 400
         with pytest.raises(HTTPException) as exc_info:

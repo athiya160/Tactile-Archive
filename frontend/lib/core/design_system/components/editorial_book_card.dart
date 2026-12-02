@@ -117,32 +117,37 @@ class EditorialBookCard extends StatelessWidget {
             Row(
               children: [
                 if (availability != null && availability!.isNotEmpty) ...[
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: DSColors.warmIvory,
-                      borderRadius: BorderRadius.circular(DSRadius.sm),
-                      border: Border.all(color: DSColors.softBorder),
-                    ),
-                    child: Text(
-                      availability!.toUpperCase(),
-                      style: GoogleFonts.inter(
-                        fontSize: 9,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.5,
-                        color: DSColors.secondaryGreen,
+                  Flexible(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: DSColors.warmIvory,
+                        borderRadius: BorderRadius.circular(DSRadius.sm),
+                        border: Border.all(color: DSColors.softBorder),
+                      ),
+                      child: Text(
+                        availability!.toUpperCase(),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: DSColors.secondaryGreen,
+                        ),
                       ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 6),
                 ],
                 if (rating != null && rating! > 0) ...[
+                  const Spacer(),
                   const Icon(
                     Icons.star_rounded,
                     size: 14,
                     color: DSColors.warmGold,
                   ),
-                  const SizedBox(width: 3),
+                  const SizedBox(width: 2),
                   Text(
                     rating!.toStringAsFixed(1),
                     style: GoogleFonts.inter(
@@ -152,11 +157,16 @@ class EditorialBookCard extends StatelessWidget {
                     ),
                   ),
                   if (reviewCount != null && reviewCount! > 0)
-                    Text(
-                      ' ($reviewCount)',
-                      style: GoogleFonts.inter(
-                        fontSize: 10,
-                        color: DSColors.textMuted,
+                    Flexible(
+                      flex: 0,
+                      child: Text(
+                        ' ($reviewCount)',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          color: DSColors.textMuted,
+                        ),
                       ),
                     ),
                 ],
@@ -222,15 +232,20 @@ class EditorialBookCard extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Text(
-                  price <= 0 ? 'Free / Borrow' : '₹${price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2)}',
-                  style: GoogleFonts.inter(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w800,
-                    color: DSColors.deepForestGreen,
+                Expanded(
+                  child: Text(
+                    price <= 0 ? 'Free / Borrow' : '₹${price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: DSColors.deepForestGreen,
+                    ),
                   ),
                 ),
-                if (onAddToCart != null)
+                if (onAddToCart != null) ...[
+                  const SizedBox(width: 6),
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -251,6 +266,7 @@ class EditorialBookCard extends StatelessWidget {
                       ),
                     ),
                   ),
+                ],
               ],
             ),
           ],

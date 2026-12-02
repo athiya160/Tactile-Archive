@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import '../../../../core/data/favorites_data_source.dart';
-import '../../../../core/data/mock_catalog_datasource.dart';
 import '../../../../core/error/failures.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/result.dart';
@@ -28,15 +27,12 @@ class RemoteFavoritesRepository implements FavoritesRepository {
         );
         return Result.success(books);
       }
+      return Result.failure(const ServerFailure('Unexpected favorites response format'));
+    } on Failure catch (error) {
+      return Result.failure(error);
     } catch (error) {
-      // Fallback to local favoritesDataSource and catalog when server is offline
+      return Result.failure(ServerFailure('Failed to load favorites: $error'));
     }
-    final favoriteIds = favoritesDataSource.currentFavorites;
-    final fallbackBooks = MockCatalogDataSource.books
-        .where((book) => favoriteIds.contains(book.id))
-        .map((book) => book.copyWith(isFavorite: true))
-        .toList();
-    return Result.success(fallbackBooks);
   }
 
   @override

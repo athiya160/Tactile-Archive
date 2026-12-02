@@ -70,7 +70,7 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
       _selectedExperience = widget.persona!;
       _currentStep = 2; // Jump directly to registration form if persona was preselected
     } else {
-      _selectedExperience = UserType.customer; // Default Customer Marketplace experience
+      _selectedExperience = UserType.customer;
     }
 
     _fadeCtrl = AnimationController(
@@ -213,10 +213,16 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
               onPressed: () {
                 Navigator.of(context).pop();
                 if (isLoggedIn) {
-                  if (isProvider) {
+                  if (ApiService.isAdmin) {
+                    context.go('/admin');
+                  } else if (isProvider) {
                     context.go('/provider');
                   } else if (_selectedExperience == UserType.student) {
-                    context.go('/student');
+                    if (!ApiService.onboardingCompleted) {
+                      context.go('/onboarding/student-preferences');
+                    } else {
+                      context.go('/student');
+                    }
                   } else if (_selectedExperience == UserType.customer) {
                     context.go('/');
                   } else {

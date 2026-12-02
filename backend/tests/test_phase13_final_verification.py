@@ -226,10 +226,13 @@ def test_user_isolation():
 # =======================================================
 # STEP 8: PAYMENT WEBHOOK & SECURITY VERIFICATION
 # =======================================================
-def test_payment_security_and_idempotency():
+def test_payment_security_and_idempotency(monkeypatch):
+    import hmac
+    import json
+    test_secret = "test_p13_webhook_secret"
+    monkeypatch.setenv("RAZORPAY_WEBHOOK_SECRET", test_secret)
+
     user = create_isolated_user("payment_security_user@example.com", "Payment Tester")
-    token = get_auth_token(user.email)
-    headers = {"Authorization": f"Bearer {token}"}
 
     db = SessionLocal()
     try:
@@ -258,8 +261,12 @@ def test_payment_security_and_idempotency():
         db.add(payment)
         db.commit()
 
-        # 1. Test duplicate webhook idempotent execution
-        webhook_payload = {
+        # 0. Unsigned webhook must be rejected
+        unsigned_res = client.post("/payments/webhook", json={"event": "payment.captured"})
+        assert unsigned_res.status_code == 400
+
+        # 1. Signed webhook idempotent execution
+        webhook_payload = json.dumps({
             "event": "payment.captured",
             "payload": {
                 "payment": {
@@ -271,10 +278,12 @@ def test_payment_security_and_idempotency():
                     }
                 }
             }
-        }
+        })
+        webhook_sig = hmac.new(test_secret.encode("utf-8"), webhook_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        signed_headers = {"X-Razorpay-Signature": webhook_sig, "Content-Type": "application/json"}
 
         # First delivery
-        res1 = client.post("/payments/webhook", json=webhook_payload)
+        res1 = client.post("/payments/webhook", content=webhook_payload, headers=signed_headers)
         assert res1.status_code == 200
         db.refresh(payment)
         db.refresh(order)
@@ -282,13 +291,13 @@ def test_payment_security_and_idempotency():
         assert order.status == "processing"
 
         # Duplicate delivery (idempotency guard)
-        res2 = client.post("/payments/webhook", json=webhook_payload)
+        res2 = client.post("/payments/webhook", content=webhook_payload, headers=signed_headers)
         assert res2.status_code == 200
         db.refresh(payment)
         assert payment.status == "paid" # Remains paid without error or double transaction
 
-        # 2. Test refund webhook event
-        refund_payload = {
+        # 2. Signed refund webhook event
+        refund_payload = json.dumps({
             "event": "refund.processed",
             "payload": {
                 "refund": {
@@ -299,16 +308,26 @@ def test_payment_security_and_idempotency():
                     }
                 }
             }
-        }
-        ref_res = client.post("/payments/webhook", json=refund_payload)
+        })
+        refund_sig = hmac.new(test_secret.encode("utf-8"), refund_payload.encode("utf-8"), hashlib.sha256).hexdigest()
+        ref_res = client.post(
+            "/payments/webhook",
+            content=refund_payload,
+            headers={"X-Razorpay-Signature": refund_sig, "Content-Type": "application/json"},
+        )
         assert ref_res.status_code == 200
         db.refresh(payment)
         db.refresh(order)
         assert payment.status == "refunded"
         assert order.status == "refunded"
 
-        # 3. Test malformed payload handling
-        mal_res = client.post("/payments/webhook", content="invalid json", headers={"Content-Type": "application/json"})
+        # 3. Signed malformed JSON payload returns 400
+        bad_sig = hmac.new(test_secret.encode("utf-8"), b"invalid json", hashlib.sha256).hexdigest()
+        mal_res = client.post(
+            "/payments/webhook",
+            content="invalid json",
+            headers={"X-Razorpay-Signature": bad_sig, "Content-Type": "application/json"},
+        )
         assert mal_res.status_code == 400
     finally:
         db.close()

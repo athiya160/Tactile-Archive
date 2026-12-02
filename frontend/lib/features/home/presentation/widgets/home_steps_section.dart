@@ -52,37 +52,44 @@ class HomeStepsSection extends StatelessWidget {
               Row(
                 mainAxisAlignment: isDesktop ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: isDesktop ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.flash_on_rounded, color: Color(0xFFC85A32), size: 16),
-                          const SizedBox(width: 4),
-                          Text(
-                            'SIMPLE 4-STEP PROCESS',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                              color: const Color(0xFFC85A32),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: isDesktop ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.flash_on_rounded, color: Color(0xFFC85A32), size: 16),
+                            const SizedBox(width: 4),
+                            Flexible(
+                              child: Text(
+                                'SIMPLE 4-STEP PROCESS',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.2,
+                                  color: const Color(0xFFC85A32),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'How It Works',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: isDesktop ? 26 : 20,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0D3B2E),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          'How It Works',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: isDesktop ? 26 : 20,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF0D3B2E),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
-                  if (!isDesktop)
+                  if (!isDesktop) ...[
+                    const SizedBox(width: 8),
                     Text(
                       'Swipe 👉',
                       style: GoogleFonts.inter(
@@ -91,6 +98,7 @@ class HomeStepsSection extends StatelessWidget {
                         color: const Color(0xFF718096),
                       ),
                     ),
+                  ],
                 ],
               ),
               const SizedBox(height: 4),

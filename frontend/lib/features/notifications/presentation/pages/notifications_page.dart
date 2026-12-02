@@ -14,96 +14,7 @@ class NotificationsPage extends StatefulWidget {
 class _NotificationsPageState extends State<NotificationsPage> with SingleTickerProviderStateMixin {
   late TabController _tabController;
   String _activeFilter = 'all'; // all, unread, action
-
-  // Mock initial state combined with live notifications
-  final List<Map<String, dynamic>> _sampleNotifications = [
-    {
-      'id': 101,
-      'channel': 'customer',
-      'category': 'exchange',
-      'icon': '🔄',
-      'title': 'Exchange Scheduled Tomorrow at 5:00 PM',
-      'message': 'Your verified physical exchange for "Atomic Habits" is confirmed at Tactile Hub Indiranagar (0.8 km).',
-      'time': '10m ago',
-      'is_read': false,
-      'action_label': 'View Exchange QR',
-      'action_route': '/exchange-map',
-    },
-    {
-      'id': 102,
-      'channel': 'customer',
-      'category': 'pickup',
-      'icon': '📦',
-      'title': 'Book Ready for Pickup',
-      'message': '"Designing Data-Intensive Applications" is packed and ready at Koramangala Hub safe shelf #12.',
-      'time': '1h ago',
-      'is_read': false,
-      'action_label': 'View Pickup Code',
-      'action_route': '/order-history',
-    },
-    {
-      'id': 103,
-      'channel': 'customer',
-      'category': 'study',
-      'icon': '🎓',
-      'title': 'AI Study Plan Rebalanced',
-      'message': 'AI detected a 2-day study lag on CS503 Operating Systems. 1-tap rebalance adjusted your daily pace to 2.5 hrs/day.',
-      'time': '3h ago',
-      'is_read': false,
-      'action_label': 'View Study Plan',
-      'action_route': '/student-dashboard',
-    },
-    {
-      'id': 104,
-      'channel': 'provider',
-      'category': 'request',
-      'icon': '📥',
-      'title': 'New Rental Request Received',
-      'message': 'Rahul M. requested to rent "Clean Architecture" for 14 days (₹120 earnings after escrow).',
-      'time': '4h ago',
-      'is_read': false,
-      'action_label': 'Review in Provider Hub',
-      'action_route': '/profile',
-    },
-    {
-      'id': 105,
-      'channel': 'customer',
-      'category': 'gamification',
-      'icon': '🏆',
-      'title': '⭐ Trusted Reader Badge Unlocked!',
-      'message': 'Congratulations! You completed 8 verified community exchanges and earned the Trusted Reader passport seal.',
-      'time': '1d ago',
-      'is_read': true,
-      'action_label': 'View Passport',
-      'action_route': '/profile',
-    },
-    {
-      'id': 106,
-      'channel': 'customer',
-      'category': 'order',
-      'icon': '🚚',
-      'title': 'Order Dispatched #LF-8921',
-      'message': 'Your package containing 2 curated books is out for standard carbon-neutral delivery.',
-      'time': '2d ago',
-      'is_read': true,
-      'action_label': 'Track Order',
-      'action_route': '/order-history',
-    },
-    {
-      'id': 107,
-      'channel': 'provider',
-      'category': 'inventory',
-      'icon': '📈',
-      'title': 'Weekly Provider Payout Settled',
-      'message': '₹1,450 has been settled to your linked UPI account for 5 completed rentals this week.',
-      'time': '3d ago',
-      'is_read': true,
-      'action_label': 'View Payouts',
-      'action_route': '/profile',
-    },
-  ];
-
-  late List<Map<String, dynamic>> _notifications;
+  final List<Map<String, dynamic>> _notifications = [];
 
   @override
   void initState() {
@@ -112,7 +23,6 @@ class _NotificationsPageState extends State<NotificationsPage> with SingleTicker
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) setState(() {});
     });
-    _notifications = List.from(_sampleNotifications);
     _fetchLiveNotifications();
   }
 
@@ -133,39 +43,54 @@ class _NotificationsPageState extends State<NotificationsPage> with SingleTicker
           'icon': '🔔',
           'title': e['title'] ?? 'Notification',
           'message': e['message'] ?? '',
-          'time': 'Just now',
+          'time': e['created_at']?.toString().split('T').first ?? 'Recent',
           'is_read': e['is_read'] == true,
           'action_label': null,
           'action_route': null,
         }).toList();
 
-        if (mounted && liveItems.isNotEmpty) {
+        if (mounted) {
           setState(() {
-            _notifications.insertAll(0, liveItems);
+            _notifications
+              ..clear()
+              ..addAll(liveItems);
           });
         }
       }
     } catch (_) {}
   }
 
-  void _markAllAsRead() {
+  Future<void> _markAllAsRead() async {
+    final unreadIds = _notifications
+        .where((n) => n['is_read'] != true && n['id'] is int)
+        .map((n) => n['id'] as int)
+        .toList();
     setState(() {
       for (var n in _notifications) {
         n['is_read'] = true;
       }
     });
+    for (final id in unreadIds) {
+      try {
+        await ApiService.put('/notifications/$id/read', data: {});
+      } catch (_) {}
+    }
+    if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('All notifications marked as read.')),
     );
   }
 
-  void _markSingleAsRead(int id) {
+  Future<void> _markSingleAsRead(int id) async {
     setState(() {
       final idx = _notifications.indexWhere((n) => n['id'] == id);
       if (idx != -1) {
         _notifications[idx]['is_read'] = true;
       }
     });
+    try {
+      await ApiService.put('/notifications/$id/read', data: {});
+    } catch (_) {}
   }
 
   List<Map<String, dynamic>> _getFilteredList(String channel) {

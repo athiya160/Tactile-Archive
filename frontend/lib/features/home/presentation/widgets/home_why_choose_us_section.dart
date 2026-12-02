@@ -48,35 +48,41 @@ class HomeWhyChooseUsSection extends StatelessWidget {
               Row(
                 mainAxisAlignment: isDesktop ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
                 children: [
-                  Column(
-                    crossAxisAlignment: isDesktop ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(Icons.verified_user_rounded, color: Color(0xFF2E7D32), size: 18),
-                          const SizedBox(width: 6),
-                          Text(
-                            'TACTILE ASSURED',
-                            style: GoogleFonts.inter(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.2,
-                              color: const Color(0xFF2E7D32),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: isDesktop ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.verified_user_rounded, color: Color(0xFF2E7D32), size: 18),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                'TACTILE ASSURED',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 1.2,
+                                  color: const Color(0xFF2E7D32),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        'Why Choose The Tactile Archive?',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: isDesktop ? 26 : 20,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0D3B2E),
+                          ],
                         ),
-                      ),
-                    ],
+                        const SizedBox(height: 4),
+                        Text(
+                          'Why Choose The Tactile Archive?',
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: isDesktop ? 26 : 20,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF0D3B2E),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),

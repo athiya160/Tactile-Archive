@@ -1,3 +1,4 @@
+import '../../../../core/error/failures.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/utils/result.dart';
 import '../../../../core/services/api_service.dart';
@@ -5,11 +6,9 @@ import '../../domain/entities/rental_item.dart';
 import '../../domain/entities/upload_item.dart';
 import '../../domain/repositories/rentals_repository.dart';
 import '../../domain/repositories/uploads_repository.dart';
-import 'mock_library_repository.dart';
 
 class RemoteLibraryRepository implements RentalsRepository, UploadsRepository {
   final ApiClient apiClient;
-  final MockLibraryRepository _fallback = MockLibraryRepository();
 
   RemoteLibraryRepository(this.apiClient);
 
@@ -35,14 +34,14 @@ class RemoteLibraryRepository implements RentalsRepository, UploadsRepository {
                     : 'Due soon'),
           );
         }).toList();
-        if (items.isNotEmpty) {
-          return Result.success(items);
-        }
+        return Result.success(items);
       }
-    } catch (_) {
-      // Fallback gracefully to mock rentals if server is offline or unreachable
+      return Result.failure(const ServerFailure('Unexpected rentals response format'));
+    } on Failure catch (e) {
+      return Result.failure(e);
+    } catch (e) {
+      return Result.failure(ServerFailure('Failed to load rentals: $e'));
     }
-    return _fallback.getActiveRentals();
   }
 
   @override
@@ -60,14 +59,14 @@ class RemoteLibraryRepository implements RentalsRepository, UploadsRepository {
             status: _parseUploadStatus(data['status']),
           );
         }).toList();
-        if (uploads.isNotEmpty) {
-          return Result.success(uploads);
-        }
+        return Result.success(uploads);
       }
-    } catch (_) {
-      // Fallback gracefully to mock uploads if server is offline or unreachable
+      return Result.failure(const ServerFailure('Unexpected uploads response format'));
+    } on Failure catch (e) {
+      return Result.failure(e);
+    } catch (e) {
+      return Result.failure(ServerFailure('Failed to load uploads: $e'));
     }
-    return _fallback.getMyUploads();
   }
 
   @override
@@ -75,8 +74,10 @@ class RemoteLibraryRepository implements RentalsRepository, UploadsRepository {
     try {
       await apiClient.deleteJson('/library/uploads/$id');
       return Result.success(null);
-    } catch (_) {
-      return _fallback.deleteUpload(id);
+    } on Failure catch (e) {
+      return Result.failure(e);
+    } catch (e) {
+      return Result.failure(ServerFailure('Failed to delete upload: $e'));
     }
   }
 

@@ -276,9 +276,31 @@ def verify_payment(req: VerifyPaymentRequest, background_tasks: BackgroundTasks,
     payment = db.query(Payment).filter(Payment.razorpay_order_id == req.razorpay_order_id).first()
     if not payment:
         raise HTTPException(status_code=404, detail="Payment record not found")
-        
+
+    if payment.user_id != user.id and not getattr(user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Not authorized to verify this payment")
+
+    order = db.query(Order).filter(Order.id == payment.order_id).first()
+    if not order:
+        raise HTTPException(status_code=404, detail="Order not found")
+
+    if order.user_id != user.id and not getattr(user, "is_admin", False):
+        raise HTTPException(status_code=403, detail="Not authorized to verify this order")
+
+    if payment.status == "refunded" or order.payment_status == "refunded":
+        raise HTTPException(status_code=400, detail="Refunded payments cannot be verified")
+
     if payment.status == "paid":
-        return {"message": "Payment already verified successfully."}
+        return {"message": "Payment already verified successfully.", "order_id": order.id}
+
+    expected_paise = (
+        order.total_amount_paise
+        if getattr(order, "total_amount_paise", None) is not None
+        else int(round((order.total_amount or 0.0) * 100))
+    )
+    payment_paise = int(round((payment.amount or 0.0) * 100))
+    if expected_paise <= 0 or payment_paise != expected_paise:
+        raise HTTPException(status_code=400, detail="Payment amount mismatch")
 
     # Verify Signature
     try:
@@ -290,19 +312,17 @@ def verify_payment(req: VerifyPaymentRequest, background_tasks: BackgroundTasks,
     except razorpay.errors.SignatureVerificationError:
         logger.error(f"Signature verification failed for order {req.razorpay_order_id}")
         payment.status = "failed"
-        order = db.query(Order).filter(Order.id == payment.order_id).first()
-        if order:
-            order.payment_status = "failed"
-            order.status = "failed"
+        order.payment_status = "failed"
+        order.status = "failed"
         db.commit()
         raise HTTPException(status_code=400, detail="Invalid payment signature")
 
     payment.razorpay_payment_id = req.razorpay_payment_id
     payment.razorpay_signature = req.razorpay_signature
     payment.status = "paid"
-    
-    order = db.query(Order).filter(Order.id == payment.order_id).first()
-    if order:
+
+    already_fulfilled = order.payment_status == "paid"
+    if not already_fulfilled:
         # Atomic inventory claim check
         claim_result = claim_order_inventory(db, order)
         if not claim_result.success:
@@ -357,30 +377,37 @@ def verify_payment(req: VerifyPaymentRequest, background_tasks: BackgroundTasks,
         background_tasks.add_task(send_order_confirmation_email, user.email, order.total_items, order.total_amount)
 
     db.commit()
-    return {"message": "Payment verified successfully", "order_id": order.id if order else None}
+    return {"message": "Payment verified successfully", "order_id": order.id}
 
 @router.post("/webhook")
 async def razorpay_webhook(request: Request, db: Session = Depends(get_db)):
     """
     Webhook endpoint for Razorpay payment events with idempotency protection,
-    signature verification, refund handling, and automatic provider escrow credit.
+    mandatory fail-closed signature verification, and refund handling.
     """
-    webhook_secret = os.getenv("RAZORPAY_WEBHOOK_SECRET")
+    webhook_secret = (os.getenv("RAZORPAY_WEBHOOK_SECRET") or "").strip()
     if not webhook_secret:
-        logger.warning("[WEBHOOK] RAZORPAY_WEBHOOK_SECRET not configured, skipping signature check in dev.")
-        
-    webhook_signature = request.headers.get("X-Razorpay-Signature")
-    body = await request.body()
-    body_str = body.decode("utf-8")
+        logger.error("[WEBHOOK] RAZORPAY_WEBHOOK_SECRET is not configured; rejecting webhook.")
+        raise HTTPException(status_code=500, detail="Webhook secret is not configured")
 
-    if webhook_secret and webhook_signature and client:
-        try:
-            client.utility.verify_webhook_signature(body_str, webhook_signature, webhook_secret)
-        except Exception as e:
-            logger.error(f"[WEBHOOK] Invalid webhook signature: {e}")
-            raise HTTPException(status_code=400, detail="Invalid signature")
+    webhook_signature = (request.headers.get("X-Razorpay-Signature") or "").strip()
+    if not webhook_signature:
+        logger.warning("[WEBHOOK] Missing X-Razorpay-Signature header.")
+        raise HTTPException(status_code=400, detail="Missing webhook signature")
+
+    body = await request.body()
+    expected_signature = hmac.new(
+        webhook_secret.encode("utf-8"),
+        body,
+        hashlib.sha256,
+    ).hexdigest()
+
+    if not hmac.compare_digest(expected_signature, webhook_signature):
+        logger.error("[WEBHOOK] Invalid webhook signature.")
+        raise HTTPException(status_code=400, detail="Invalid signature")
 
     try:
+        body_str = body.decode("utf-8")
         data = json.loads(body_str)
     except Exception:
         raise HTTPException(status_code=400, detail="Invalid JSON payload")

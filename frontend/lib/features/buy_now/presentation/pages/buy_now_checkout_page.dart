@@ -68,14 +68,19 @@ class _BuyNowCheckoutPageState extends State<BuyNowCheckoutPage> {
   late int _selectedDays;
   late TextEditingController _borrowMessageController;
 
-  String _recipientName = 'Arjun Sharma';
-  String _recipientPhone = '+91 98765 43210';
-  String _streetAddress = 'Flat 402, Green Valley Apartments, 12th Main Road';
-  String _cityStateZip = 'Indiranagar, Bangalore, Karnataka - 560038';
+  String _recipientName = ApiService.userName ?? '';
+  String _recipientPhone = '';
+  String _streetAddress = '';
+  String _cityStateZip = '';
   String _addressLabel = 'HOME';
   String _deliverySpeed = 'standard'; // standard, express
-  String _meetupLocation = 'Koramangala 4th Block, Bangalore, Karnataka';
-  String _meetupDateTime = 'Tomorrow, 25 May 2024 • 4:00 PM - 6:00 PM';
+  String _meetupLocation = '';
+  String _meetupDateTime = '';
+
+  String get _bookOwnerName {
+    final owner = widget.book?.providerName?.trim() ?? '';
+    return owner.isNotEmpty ? owner : 'the book owner';
+  }
 
   bool get _isBorrow => widget.mode.toLowerCase() == 'borrow';
   bool get _isRental => widget.mode.toLowerCase() == 'rental' || widget.mode.toLowerCase() == 'rent';
@@ -123,7 +128,7 @@ class _BuyNowCheckoutPageState extends State<BuyNowCheckoutPage> {
     _startQrCountdown();
     _selectedDays = widget.rentalDays ?? 14;
     _borrowMessageController = TextEditingController(
-      text: "Hi Rahul! I'm preparing for my exams and would love to borrow your copy of \"${widget.book?.title ?? 'this book'}\" for $_selectedDays days. I promise to take great care of it and return it on time!",
+      text: "Hi $_bookOwnerName! I'm preparing for my exams and would love to borrow your copy of \"${widget.book?.title ?? 'this book'}\" for $_selectedDays days. I promise to take great care of it and return it on time!",
     );
     if (ApiService.userName != null && ApiService.userName!.isNotEmpty) {
       _recipientName = ApiService.userName!;
@@ -743,19 +748,53 @@ class _BuyNowCheckoutPageState extends State<BuyNowCheckoutPage> {
           height: 50,
           child: ElevatedButton.icon(
             onPressed: () async {
-              await BorrowService.saveRequest(
-                bookId: book.id,
-                bookTitle: book.title,
-                bookAuthor: book.author,
-                bookCoverUrl: book.coverUrl,
-                ownerName: 'Rahul Sharma',
-                durationDays: _selectedDays,
-                message: _borrowMessageController.text.trim(),
-                stage: BorrowStage.pending,
-              );
-              setState(() {
-                _borrowStage = BorrowStage.pending;
-              });
+              if (!ApiService.isLoggedIn) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Please sign in to send a borrow request.')),
+                );
+                context.push('/login');
+                return;
+              }
+              final parsedBookId = int.tryParse(book.id);
+              if (parsedBookId == null) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('This listing cannot be borrowed right now.')),
+                );
+                return;
+              }
+              try {
+                final res = await ApiService.post('/orders/borrow', data: {
+                  'book_id': parsedBookId,
+                  'duration_days': _selectedDays,
+                  'message': _borrowMessageController.text.trim(),
+                });
+                if (!mounted) return;
+                if (res.statusCode == 200 || res.statusCode == 201) {
+                  await BorrowService.saveRequest(
+                    bookId: book.id,
+                    bookTitle: book.title,
+                    bookAuthor: book.author,
+                    bookCoverUrl: book.coverUrl,
+                    ownerName: _bookOwnerName,
+                    durationDays: _selectedDays,
+                    message: _borrowMessageController.text.trim(),
+                    stage: BorrowStage.pending,
+                  );
+                  if (!mounted) return;
+                  setState(() {
+                    _borrowStage = BorrowStage.pending;
+                  });
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Could not send borrow request. Please try again.')),
+                  );
+                }
+              } catch (e) {
+                if (!mounted) return;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Borrow request failed: $e')),
+                );
+              }
             },
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF0D3B2E),
@@ -765,7 +804,7 @@ class _BuyNowCheckoutPageState extends State<BuyNowCheckoutPage> {
             ),
             icon: const Icon(Icons.send_rounded, size: 16),
             label: Text(
-              'Send Borrow Request to Rahul Sharma',
+              'Send Borrow Request to $_bookOwnerName',
               style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
             ),
           ),
@@ -971,24 +1010,7 @@ class _BuyNowCheckoutPageState extends State<BuyNowCheckoutPage> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: ElevatedButton.icon(
-                            onPressed: () async {
-                              final messenger = ScaffoldMessenger.of(context);
-                              await BorrowService.updateStage(
-                                book.id,
-                                book.title,
-                                BorrowStage.accepted,
-                              );
-                              if (!mounted) return;
-                              setState(() {
-                                _borrowStage = BorrowStage.accepted;
-                              });
-                              messenger.showSnackBar(
-                                const SnackBar(
-                                  content: Text('Borrow request accepted! Delivery address unlocked.'),
-                                  backgroundColor: Color(0xFF166534),
-                                ),
-                              );
-                            },
+                            onPressed: () => context.go('/order-history'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: const Color(0xFF166534),
                               foregroundColor: Colors.white,
@@ -996,8 +1018,8 @@ class _BuyNowCheckoutPageState extends State<BuyNowCheckoutPage> {
                               elevation: 0,
                               padding: const EdgeInsets.symmetric(vertical: 10),
                             ),
-                            icon: const Icon(Icons.check_circle_outline, size: 14),
-                            label: Text('Proceed to Address', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12)),
+                            icon: const Icon(Icons.receipt_long_outlined, size: 14),
+                            label: Text('View Order Status', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 12)),
                           ),
                         ),
                       ],

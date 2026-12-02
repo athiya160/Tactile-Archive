@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func
 from typing import Optional, List
@@ -95,9 +95,20 @@ def get_provider_dashboard(
     ).all() if my_book_ids else []
     rental_earnings = sum(r.rental_fee or 0.0 for r in rental_orders)
 
+    now = datetime.utcnow()
+    month_sales = sum(
+        (p.price or 0.0) for p in sold_orders
+        if getattr(p, "created_at", None) and p.created_at.year == now.year and p.created_at.month == now.month
+    )
+    month_rentals = sum(
+        (r.rental_fee or 0.0) for r in rental_orders
+        if getattr(r, "created_at", None) and r.created_at.year == now.year and r.created_at.month == now.month
+    )
     total_earnings = sales_earnings + rental_earnings
-    month_earnings = total_earnings * 0.4 if total_earnings > 0 else 0.0
-    pending_earnings = total_earnings * 0.1 if total_earnings > 0 else 0.0
+    month_earnings = round(month_sales + month_rentals, 2)
+    pending_earnings = round(sum(
+        (r.rental_fee or 0.0) for r in rental_orders if (r.status or "").lower() == "active"
+    ), 2)
 
     pending_rental_requests = db.query(BorrowRequest).filter(
         BorrowRequest.book_id.in_(my_book_ids),
@@ -272,13 +283,53 @@ def get_provider_earnings(
             "status": "Escrow Holding" if r.status == "active" else "Settled"
         })
 
+    now = datetime.utcnow()
+    month_sales = sum(
+        (p.price or 0.0) for p in sold_orders
+        if getattr(p, "created_at", None) and p.created_at.year == now.year and p.created_at.month == now.month
+    )
+    month_rentals = sum(
+        (r.rental_fee or 0.0) for r in rental_orders
+        if getattr(r, "created_at", None) and r.created_at.year == now.year and r.created_at.month == now.month
+    )
+    pending_escrow = round(sum(
+        (r.rental_fee or 0.0) for r in rental_orders if (r.status or "").lower() == "active"
+    ), 2)
+    available_for_payout = round(max(0.0, total_earned - pending_escrow), 2)
+
     return {
-        "total_earned": total_earned,
-        "this_month": total_earned * 0.4 if total_earned > 0 else 0.0,
-        "pending_escrow": total_earned * 0.1 if total_earned > 0 else 0.0,
-        "available_for_payout": total_earned * 0.9 if total_earned > 0 else 0.0,
-        "payout_method": "Bank / UPI (Verification Required)",
+        "total_earned": round(total_earned, 2),
+        "this_month": round(month_sales + month_rentals, 2),
+        "pending_escrow": pending_escrow,
+        "available_for_payout": available_for_payout,
+        "payout_method": "Bank / UPI (Manual Settlement Request)",
         "transactions": transactions
+    }
+
+
+@router.post("/payout-request")
+def request_provider_payout(
+    db: Session = Depends(get_db),
+    user: User = Depends(require_provider)
+):
+    """Submits a payout settlement request for settled earnings not held in active escrow."""
+    earnings = get_provider_earnings(db=db, user=user)
+    available = float(earnings.get("available_for_payout", 0.0) or 0.0)
+    if available <= 0:
+        raise HTTPException(status_code=400, detail="No settled balance available for payout.")
+
+    from app.models.notification import Notification
+    db.add(Notification(
+        user_id=user.id,
+        title="Payout Request Recorded",
+        message=f"Payout request for ₹{available:.2f} queued for settlement verification.",
+        is_read=False
+    ))
+    db.commit()
+    return {
+        "status": "pending_manual_settlement",
+        "requested_amount": available,
+        "message": f"Payout request for ₹{available:.2f} recorded and queued for verification."
     }
 
 @router.put("/inventory/{book_id}")
@@ -376,124 +427,158 @@ def update_provider_order_status(
 @router.post("/requests/{request_id}/approve")
 def approve_request(
     request_id: int,
+    request_type: Optional[str] = None,
     db: Session = Depends(get_db),
     user: User = Depends(require_provider)
 ):
+    req_cat = request_type.lower().strip() if isinstance(request_type, str) and request_type.strip() else None
+
     # 1. Borrow Requests
-    borrow_req = db.query(BorrowRequest).filter(BorrowRequest.id == request_id).first()
-    if borrow_req:
-        book = db.query(Book).filter(Book.id == borrow_req.book_id).first()
-        if not book or (book.owner_id != user.id and not user.is_admin):
-            raise HTTPException(status_code=403, detail="You do not have permission to approve this request")
-        borrow_req.status = "approved"
-        if borrow_req.user_id:
-            from app.models.notification import Notification
-            db.add(Notification(
-                user_id=borrow_req.user_id,
-                title="Borrow Request Approved",
-                message=f"Your borrow request for '{book.title if book else 'book'}' has been approved!",
-                is_read=False
-            ))
-        db.commit()
-        return {"status": "success", "message": "Borrow request approved successfully", "request_id": request_id}
+    if req_cat in (None, "borrow"):
+        borrow_req = db.query(BorrowRequest).filter(BorrowRequest.id == request_id).first()
+        if borrow_req:
+            book = db.query(Book).filter(Book.id == borrow_req.book_id).first()
+            if not book or (book.owner_id != user.id and not user.is_admin):
+                raise HTTPException(status_code=403, detail="You do not have permission to approve this request")
+            if (borrow_req.status or "").lower() != "approved":
+                if (book.stock or 0) <= 0:
+                    raise HTTPException(status_code=400, detail="Insufficient book stock to approve borrow request")
+                book.stock = (book.stock or 1) - 1
+            borrow_req.status = "approved"
+            matching_items = db.query(OrderItem).filter(
+                OrderItem.book_id == borrow_req.book_id,
+                OrderItem.transaction_type == "borrow",
+                OrderItem.status == "pending",
+            ).all()
+            for item in matching_items:
+                if item.order and item.order.user_id == borrow_req.user_id:
+                    item.status = "approved"
+                    item.order.status = "confirmed"
+            if borrow_req.user_id:
+                from app.models.notification import Notification
+                db.add(Notification(
+                    user_id=borrow_req.user_id,
+                    title="Borrow Request Approved",
+                    message=f"Your borrow request for '{book.title if book else 'book'}' has been approved!",
+                    is_read=False
+                ))
+            db.commit()
+            return {"status": "success", "message": "Borrow request approved successfully", "request_id": request_id, "request_type": "borrow"}
 
     # 2. Rental Orders
-    rental_ord = db.query(RentalOrder).filter(RentalOrder.id == request_id).first()
-    if rental_ord:
-        book = db.query(Book).filter(Book.id == rental_ord.book_id).first()
-        if not book or (book.owner_id != user.id and not user.is_admin):
-            raise HTTPException(status_code=403, detail="You do not have permission to approve this request")
-        rental_ord.status = "active"
-        if rental_ord.user_id:
-            from app.models.notification import Notification
-            db.add(Notification(
-                user_id=rental_ord.user_id,
-                title="Rental Order Approved",
-                message=f"Your rental request for '{book.title if book else 'book'}' is approved and active!",
-                is_read=False
-            ))
-        db.commit()
-        return {"status": "success", "message": "Rental order approved and active", "request_id": request_id}
+    if req_cat in (None, "rental"):
+        rental_ord = db.query(RentalOrder).filter(RentalOrder.id == request_id).first()
+        if rental_ord:
+            book = db.query(Book).filter(Book.id == rental_ord.book_id).first()
+            if not book or (book.owner_id != user.id and not user.is_admin):
+                raise HTTPException(status_code=403, detail="You do not have permission to approve this request")
+            rental_ord.status = "active"
+            if rental_ord.user_id:
+                from app.models.notification import Notification
+                db.add(Notification(
+                    user_id=rental_ord.user_id,
+                    title="Rental Order Approved",
+                    message=f"Your rental request for '{book.title if book else 'book'}' is approved and active!",
+                    is_read=False
+                ))
+            db.commit()
+            return {"status": "success", "message": "Rental order approved and active", "request_id": request_id, "request_type": "rental"}
 
     # 3. Purchase Orders
-    purch_ord = db.query(PurchaseOrder).filter(PurchaseOrder.id == request_id).first()
-    if purch_ord:
-        book = db.query(Book).filter(Book.id == purch_ord.book_id).first()
-        if not book or (book.owner_id != user.id and not user.is_admin):
-            raise HTTPException(status_code=403, detail="You do not have permission to approve this request")
-        purch_ord.status = "completed"
-        if purch_ord.user_id:
-            from app.models.notification import Notification
-            db.add(Notification(
-                user_id=purch_ord.user_id,
-                title="Purchase Order Approved",
-                message=f"Your order for '{book.title if book else 'book'}' has been confirmed by the seller!",
-                is_read=False
-            ))
-        db.commit()
-        return {"status": "success", "message": "Purchase order approved successfully", "request_id": request_id}
+    if req_cat in (None, "buy", "purchase"):
+        purch_ord = db.query(PurchaseOrder).filter(PurchaseOrder.id == request_id).first()
+        if purch_ord:
+            book = db.query(Book).filter(Book.id == purch_ord.book_id).first()
+            if not book or (book.owner_id != user.id and not user.is_admin):
+                raise HTTPException(status_code=403, detail="You do not have permission to approve this request")
+            purch_ord.status = "completed"
+            if purch_ord.user_id:
+                from app.models.notification import Notification
+                db.add(Notification(
+                    user_id=purch_ord.user_id,
+                    title="Purchase Order Approved",
+                    message=f"Your order for '{book.title if book else 'book'}' has been confirmed by the seller!",
+                    is_read=False
+                ))
+            db.commit()
+            return {"status": "success", "message": "Purchase order approved successfully", "request_id": request_id, "request_type": "buy"}
 
     raise HTTPException(status_code=404, detail="Request not found")
 
 @router.post("/requests/{request_id}/reject")
 def reject_request(
     request_id: int,
+    request_type: Optional[str] = None,
     db: Session = Depends(get_db),
     user: User = Depends(require_provider)
 ):
+    req_cat = request_type.lower().strip() if isinstance(request_type, str) and request_type.strip() else None
+
     # 1. Borrow Requests
-    borrow_req = db.query(BorrowRequest).filter(BorrowRequest.id == request_id).first()
-    if borrow_req:
-        book = db.query(Book).filter(Book.id == borrow_req.book_id).first()
-        if not book or (book.owner_id != user.id and not user.is_admin):
-            raise HTTPException(status_code=403, detail="You do not have permission to reject this request")
-        borrow_req.status = "rejected"
-        if borrow_req.user_id:
-            from app.models.notification import Notification
-            db.add(Notification(
-                user_id=borrow_req.user_id,
-                title="Borrow Request Declined",
-                message=f"Your borrow request for '{book.title if book else 'book'}' was declined.",
-                is_read=False
-            ))
-        db.commit()
-        return {"status": "success", "message": "Borrow request declined", "request_id": request_id}
+    if req_cat in (None, "borrow"):
+        borrow_req = db.query(BorrowRequest).filter(BorrowRequest.id == request_id).first()
+        if borrow_req:
+            book = db.query(Book).filter(Book.id == borrow_req.book_id).first()
+            if not book or (book.owner_id != user.id and not user.is_admin):
+                raise HTTPException(status_code=403, detail="You do not have permission to reject this request")
+            borrow_req.status = "rejected"
+            matching_items = db.query(OrderItem).filter(
+                OrderItem.book_id == borrow_req.book_id,
+                OrderItem.transaction_type == "borrow",
+                OrderItem.status == "pending",
+            ).all()
+            for item in matching_items:
+                if item.order and item.order.user_id == borrow_req.user_id:
+                    item.status = "rejected"
+                    item.order.status = "cancelled"
+            if borrow_req.user_id:
+                from app.models.notification import Notification
+                db.add(Notification(
+                    user_id=borrow_req.user_id,
+                    title="Borrow Request Declined",
+                    message=f"Your borrow request for '{book.title if book else 'book'}' was declined.",
+                    is_read=False
+                ))
+            db.commit()
+            return {"status": "success", "message": "Borrow request declined", "request_id": request_id, "request_type": "borrow"}
 
     # 2. Rental Orders
-    rental_ord = db.query(RentalOrder).filter(RentalOrder.id == request_id).first()
-    if rental_ord:
-        book = db.query(Book).filter(Book.id == rental_ord.book_id).first()
-        if not book or (book.owner_id != user.id and not user.is_admin):
-            raise HTTPException(status_code=403, detail="You do not have permission to reject this request")
-        rental_ord.status = "cancelled"
-        if rental_ord.user_id:
-            from app.models.notification import Notification
-            db.add(Notification(
-                user_id=rental_ord.user_id,
-                title="Rental Order Declined",
-                message=f"Your rental request for '{book.title if book else 'book'}' was declined.",
-                is_read=False
-            ))
-        db.commit()
-        return {"status": "success", "message": "Rental order declined", "request_id": request_id}
+    if req_cat in (None, "rental"):
+        rental_ord = db.query(RentalOrder).filter(RentalOrder.id == request_id).first()
+        if rental_ord:
+            book = db.query(Book).filter(Book.id == rental_ord.book_id).first()
+            if not book or (book.owner_id != user.id and not user.is_admin):
+                raise HTTPException(status_code=403, detail="You do not have permission to reject this request")
+            rental_ord.status = "cancelled"
+            if rental_ord.user_id:
+                from app.models.notification import Notification
+                db.add(Notification(
+                    user_id=rental_ord.user_id,
+                    title="Rental Order Declined",
+                    message=f"Your rental request for '{book.title if book else 'book'}' was declined.",
+                    is_read=False
+                ))
+            db.commit()
+            return {"status": "success", "message": "Rental order declined", "request_id": request_id, "request_type": "rental"}
 
     # 3. Purchase Orders
-    purch_ord = db.query(PurchaseOrder).filter(PurchaseOrder.id == request_id).first()
-    if purch_ord:
-        book = db.query(Book).filter(Book.id == purch_ord.book_id).first()
-        if not book or (book.owner_id != user.id and not user.is_admin):
-            raise HTTPException(status_code=403, detail="You do not have permission to reject this request")
-        purch_ord.status = "cancelled"
-        if purch_ord.user_id:
-            from app.models.notification import Notification
-            db.add(Notification(
-                user_id=purch_ord.user_id,
-                title="Purchase Order Declined",
-                message=f"Your order for '{book.title if book else 'book'}' was declined.",
-                is_read=False
-            ))
-        db.commit()
-        return {"status": "success", "message": "Purchase order declined", "request_id": request_id}
+    if req_cat in (None, "buy", "purchase"):
+        purch_ord = db.query(PurchaseOrder).filter(PurchaseOrder.id == request_id).first()
+        if purch_ord:
+            book = db.query(Book).filter(Book.id == purch_ord.book_id).first()
+            if not book or (book.owner_id != user.id and not user.is_admin):
+                raise HTTPException(status_code=403, detail="You do not have permission to reject this request")
+            purch_ord.status = "cancelled"
+            if purch_ord.user_id:
+                from app.models.notification import Notification
+                db.add(Notification(
+                    user_id=purch_ord.user_id,
+                    title="Purchase Order Declined",
+                    message=f"Your order for '{book.title if book else 'book'}' was declined.",
+                    is_read=False
+                ))
+            db.commit()
+            return {"status": "success", "message": "Purchase order declined", "request_id": request_id, "request_type": "buy"}
 
     raise HTTPException(status_code=404, detail="Request not found")
 

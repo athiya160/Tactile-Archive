@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from typing import Optional, List
 from app.models.user import User
 from app.api.auth import get_current_user
+from app.api.student import require_student
 from app.services.ai.study_assistant import StudyAssistantService
 from app.services.ai.reading_companion import ReadingCompanionService
 from app.services.ai.recommendation_explainer import RecommendationExplainerService
@@ -29,7 +30,7 @@ class PlanPayload(BaseModel):
     total_pages: Optional[int] = 300
 
 @router.post("/ai/study-assistant")
-def study_assistant_chat(payload: AIQueryPayload, user: User = Depends(get_current_user)):
+def study_assistant_chat(payload: AIQueryPayload, user: User = Depends(require_student)):
     """Executes AI Study Assistant query for Student persona."""
     return StudyAssistantService.generate_study_advice(user, payload.query)
 
@@ -46,7 +47,7 @@ def explain_recommendation(payload: RecommendationExplanationPayload, user: User
 @router.post("/ai/plans/generate")
 def generate_persona_plan(payload: PlanPayload, user: User = Depends(get_current_user)):
     """Generates personalized study or reading plan based on active persona."""
-    if user.user_type == "student":
+    if getattr(user, "user_type", None) == "student" or getattr(user, "active_experience", None) == "student":
         return PlanGeneratorService.generate_student_study_plan(
             user,
             target_goal=payload.target_goal or "Semester Exams",

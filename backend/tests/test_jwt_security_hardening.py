@@ -330,16 +330,31 @@ def test_revoked_token_rejected_in_auth_and_refresh(db_session):
 
 
 def test_backward_compatible_token_without_type_accepted(db_session):
-    """Existing tokens in circulation that omit 'type' claim continue to be accepted."""
-    legacy_payload = {
+    """Versioned tokens omitting 'type' continue to work, while post-sunset unversioned tokens require re-auth."""
+    versioned_payload = {
         "sub": "auth_user@example.com",
         "role": "reader",
+        "ver": 1,
         "exp": datetime.utcnow() + timedelta(minutes=30),
-        "jti": uuid.uuid4().hex
+        "jti": uuid.uuid4().hex,
     }
-    legacy_tok = jwt.encode(legacy_payload, get_jwt_secret(), algorithm=ALGORITHM)
-    creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=legacy_tok)
+    tok = jwt.encode(versioned_payload, get_jwt_secret(), algorithm=ALGORITHM)
+    creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=tok)
 
     user = get_current_user(credentials=creds, db=db_session)
     assert user is not None
     assert user.email == "auth_user@example.com"
+
+    # Unversioned legacy tokens must fail closed post-sunset (2026-11-28)
+    unversioned_payload = {
+        "sub": "auth_user@example.com",
+        "role": "reader",
+        "exp": datetime.utcnow() + timedelta(minutes=30),
+        "jti": uuid.uuid4().hex,
+    }
+    legacy_tok = jwt.encode(unversioned_payload, get_jwt_secret(), algorithm=ALGORITHM)
+    legacy_creds = HTTPAuthorizationCredentials(scheme="Bearer", credentials=legacy_tok)
+    with pytest.raises(HTTPException) as exc:
+        get_current_user(credentials=legacy_creds, db=db_session)
+    assert exc.value.status_code == 401
+    assert "re-authenticate" in exc.value.detail.lower()

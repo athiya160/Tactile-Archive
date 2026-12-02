@@ -347,6 +347,9 @@ class AccountSettingsView extends StatelessWidget {
       valueListenable: ApiService.experienceState,
       builder: (context, activeExp, _) {
         final isStudent = activeExp == UserType.student;
+        final isCustomer = activeExp == UserType.customer;
+        final isReader = activeExp == UserType.reader;
+        final canUseStudentMode = ApiService.userType == UserType.student || ApiService.isAdmin;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -371,17 +374,17 @@ class AccountSettingsView extends StatelessWidget {
               ),
               child: Column(
                 children: [
-                  // Student Experience Row
+                  // Customer Experience Row
                   InkWell(
                     borderRadius: const BorderRadius.vertical(top: Radius.circular(DSRadius.lg)),
-                    onTap: isStudent
+                    onTap: isCustomer
                         ? null
                         : () async {
-                            final success = await ApiService.switchExperience(UserType.student);
+                            final success = await ApiService.switchExperience(UserType.customer);
                             if (success && context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Switched to Student Experience! Academic tools activated.'),
+                                  content: Text('Switched to Customer Marketplace experience.'),
                                   backgroundColor: DSColors.primary,
                                 ),
                               );
@@ -395,12 +398,12 @@ class AccountSettingsView extends StatelessWidget {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              color: isStudent ? DSColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
+                              color: isCustomer ? DSColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
-                              Icons.school_outlined,
-                              color: isStudent ? DSColors.primary : DSColors.textLight,
+                              Icons.shopping_bag_outlined,
+                              color: isCustomer ? DSColors.primary : DSColors.textLight,
                               size: 24,
                             ),
                           ),
@@ -412,13 +415,13 @@ class AccountSettingsView extends StatelessWidget {
                                 Row(
                                   children: [
                                     Text(
-                                      'Student Experience',
+                                      'Customer Experience',
                                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                                             fontWeight: FontWeight.bold,
                                             color: DSColors.textDark,
                                           ),
                                     ),
-                                    if (isStudent) ...[
+                                    if (isCustomer) ...[
                                       const SizedBox(width: 8),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
@@ -440,7 +443,7 @@ class AccountSettingsView extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  'Optimized for coursework, semester planning, syllabus tools, textbook discovery & AI study.',
+                                  'Browse, buy, rent, borrow, and exchange physical books across the full marketplace.',
                                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                                         color: DSColors.textLight,
                                       ),
@@ -450,7 +453,7 @@ class AccountSettingsView extends StatelessWidget {
                           ),
                           const SizedBox(width: DSSpacing.sm),
                           Radio<UserType>(
-                            value: UserType.student,
+                            value: UserType.customer,
                             groupValue: activeExp,
                             activeColor: DSColors.primary,
                             onChanged: (val) async {
@@ -463,11 +466,105 @@ class AccountSettingsView extends StatelessWidget {
                       ),
                     ),
                   ),
+                  if (canUseStudentMode) ...[
+                    _buildDivider(),
+                    // Student Experience Row (Student accounts only)
+                    InkWell(
+                      onTap: isStudent
+                          ? null
+                          : () async {
+                              final success = await ApiService.switchExperience(UserType.student);
+                              if (success && context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                    content: Text('Switched to Student Experience! Academic tools activated.'),
+                                    backgroundColor: DSColors.primary,
+                                  ),
+                                );
+                              }
+                            },
+                      child: Padding(
+                        padding: const EdgeInsets.all(DSSpacing.lg),
+                        child: Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: isStudent ? DSColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: Icon(
+                                Icons.school_outlined,
+                                color: isStudent ? DSColors.primary : DSColors.textLight,
+                                size: 24,
+                              ),
+                            ),
+                            const SizedBox(width: DSSpacing.md),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Text(
+                                        'Student Experience',
+                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                                              fontWeight: FontWeight.bold,
+                                              color: DSColors.textDark,
+                                            ),
+                                      ),
+                                      if (isStudent) ...[
+                                        const SizedBox(width: 8),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: DSColors.primary,
+                                            borderRadius: BorderRadius.circular(10),
+                                          ),
+                                          child: Text(
+                                            'ACTIVE',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.bold,
+                                              color: Colors.white,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ],
+                                  ),
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Optimized for coursework, semester planning, syllabus tools, textbook discovery & AI study.',
+                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                                          color: DSColors.textLight,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: DSSpacing.sm),
+                            Radio<UserType>(
+                              value: UserType.student,
+                              groupValue: activeExp,
+                              activeColor: DSColors.primary,
+                              onChanged: (val) async {
+                                if (val != null && val != activeExp) {
+                                  await ApiService.switchExperience(val);
+                                }
+                              },
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
                   _buildDivider(),
                   // Reader Experience Row
                   InkWell(
                     borderRadius: const BorderRadius.vertical(bottom: Radius.circular(DSRadius.lg)),
-                    onTap: !isStudent
+                    onTap: isReader
                         ? null
                         : () async {
                             final success = await ApiService.switchExperience(UserType.reader);
@@ -488,12 +585,12 @@ class AccountSettingsView extends StatelessWidget {
                             width: 44,
                             height: 44,
                             decoration: BoxDecoration(
-                              color: !isStudent ? DSColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
+                              color: isReader ? DSColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
                               borderRadius: BorderRadius.circular(12),
                             ),
                             child: Icon(
                               Icons.auto_stories_outlined,
-                              color: !isStudent ? DSColors.primary : DSColors.textLight,
+                              color: isReader ? DSColors.primary : DSColors.textLight,
                               size: 24,
                             ),
                           ),
@@ -511,7 +608,7 @@ class AccountSettingsView extends StatelessWidget {
                                             color: DSColors.textDark,
                                           ),
                                     ),
-                                    if (!isStudent) ...[
+                                    if (isReader) ...[
                                       const SizedBox(width: 8),
                                       Container(
                                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
