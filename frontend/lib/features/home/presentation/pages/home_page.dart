@@ -4,16 +4,19 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import 'package:libri_flow/features/home/presentation/bloc/home_bloc.dart';
+import 'package:libri_flow/features/home/domain/entities/book.dart';
 import 'package:libri_flow/core/services/api_service.dart';
 import 'package:libri_flow/core/design_system/design_system.dart';
 import 'package:libri_flow/core/widgets/login_required_dialog.dart';
 
 import 'package:libri_flow/features/home/presentation/widgets/home_hero_section.dart';
 import 'package:libri_flow/features/home/presentation/widgets/home_benefits_bar.dart';
+import 'package:libri_flow/features/home/presentation/widgets/home_persona_section.dart';
 import 'package:libri_flow/features/home/presentation/widgets/home_roles_entry_section.dart';
-import 'package:libri_flow/features/home/presentation/widgets/home_features_section.dart';
 import 'package:libri_flow/features/home/presentation/widgets/home_animated_category_section.dart';
 import 'package:libri_flow/features/home/presentation/widgets/home_book_carousel.dart';
+import 'package:libri_flow/features/home/presentation/widgets/home_transaction_modes_section.dart';
+import 'package:libri_flow/features/home/presentation/widgets/home_features_section.dart';
 import 'package:libri_flow/features/home/presentation/widgets/home_exchange_hubs_preview.dart';
 import 'package:libri_flow/features/home/presentation/widgets/home_steps_section.dart';
 import 'package:libri_flow/features/home/presentation/widgets/home_why_choose_us_section.dart';
@@ -29,21 +32,54 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final ScrollController _scrollController = ScrollController();
+  final GlobalKey _catalogSectionKey = GlobalKey();
+  String? _lastLoadedPersona;
+  late bool _lastLoggedIn;
 
   @override
   void initState() {
     super.initState();
-    context.read<HomeBloc>().add(HomeStarted());
+    _lastLoggedIn = ApiService.isLoggedIn;
+    _lastLoadedPersona = ApiService.effectiveDiscoveryPersona;
+    ApiService.authState.addListener(_onSessionOrPersonaChanged);
+    ApiService.experienceState.addListener(_onSessionOrPersonaChanged);
+    context.read<HomeBloc>().add(HomeStarted(persona: _lastLoadedPersona));
+  }
+
+  void _onSessionOrPersonaChanged() {
+    if (!mounted) return;
+    final nextLoggedIn = ApiService.isLoggedIn;
+    final nextPersona = ApiService.effectiveDiscoveryPersona;
+    if (nextLoggedIn != _lastLoggedIn || nextPersona != _lastLoadedPersona) {
+      _lastLoggedIn = nextLoggedIn;
+      _lastLoadedPersona = nextPersona;
+      context.read<HomeBloc>().add(HomeStarted(persona: nextPersona));
+    }
   }
 
   @override
   void dispose() {
+    ApiService.authState.removeListener(_onSessionOrPersonaChanged);
+    ApiService.experienceState.removeListener(_onSessionOrPersonaChanged);
     _scrollController.dispose();
     super.dispose();
   }
 
   void _navigateToBrowse() {
-    context.go('/browse');
+    context.go('/browse?scope=all');
+  }
+
+  void _scrollToCatalog() {
+    final targetContext = _catalogSectionKey.currentContext;
+    if (targetContext != null) {
+      Scrollable.ensureVisible(
+        targetContext,
+        duration: const Duration(milliseconds: 450),
+        curve: Curves.easeOutCubic,
+      );
+    } else {
+      _navigateToBrowse();
+    }
   }
 
   @override
@@ -59,7 +95,8 @@ class _HomePageState extends State<HomePage> {
   }
 
   Widget _buildBody(BuildContext context, HomeState state) {
-    if (state is HomeInitial || (state is HomeLoading && state is! HomeLoaded)) {
+    if (state is HomeInitial ||
+        (state is HomeLoading && state is! HomeLoaded)) {
       return const DSLoadingWidget();
     }
 
@@ -67,24 +104,58 @@ class _HomePageState extends State<HomePage> {
       return Center(
         child: Padding(
           padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                state.message,
-                textAlign: TextAlign.center,
-                style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: DSColors.error),
-              ),
-              const SizedBox(height: 16),
-              ElevatedButton(
-                onPressed: () => context.read<HomeBloc>().add(HomeStarted()),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: DSColors.deepForestGreen,
-                  foregroundColor: Colors.white,
+          child: Container(
+            constraints: const BoxConstraints(maxWidth: 460),
+            padding: const EdgeInsets.all(28),
+            decoration: BoxDecoration(
+              color: DSColors.paperWhite,
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: DSColors.softBorder),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.menu_book_outlined,
+                  size: 42,
+                  color: DSColors.mutedTerracotta,
                 ),
-                child: const Text('Retry'),
-              ),
-            ],
+                const SizedBox(height: 12),
+                Text(
+                  'Unable to Load Marketplace',
+                  textAlign: TextAlign.center,
+                  style: GoogleFonts.playfairDisplay(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: DSColors.deepForestGreen,
+                  ),
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  state.message,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: DSColors.error),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: () => context.read<HomeBloc>().add(
+                    HomeStarted(persona: ApiService.effectiveDiscoveryPersona),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: DSColors.deepForestGreen,
+                    foregroundColor: Colors.white,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 20,
+                      vertical: 12,
+                    ),
+                  ),
+                  icon: const Icon(Icons.refresh_rounded, size: 18),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
           ),
         ),
       );
@@ -94,7 +165,9 @@ class _HomePageState extends State<HomePage> {
       return RefreshIndicator(
         color: DSColors.primary,
         onRefresh: () async {
-          context.read<HomeBloc>().add(HomeStarted());
+          context.read<HomeBloc>().add(
+            HomeStarted(persona: ApiService.effectiveDiscoveryPersona),
+          );
         },
         child: _buildHomeContent(context, state),
       );
@@ -103,15 +176,46 @@ class _HomePageState extends State<HomePage> {
     return const SizedBox.shrink();
   }
 
+  List<Book> _combineUniqueBooks(List<Book> primary, List<Book> secondary) {
+    final seen = <String>{};
+    final result = <Book>[];
+    for (final book in [...primary, ...secondary]) {
+      if (seen.add(book.id)) {
+        result.add(book);
+      }
+    }
+    return result;
+  }
+
   Widget _buildHomeContent(BuildContext context, HomeLoaded state) {
-    final catalog = state.catalogBooks;
-    final academicBooks = catalog
-        .where((b) => b.categories.any((c) =>
-            c.toLowerCase().contains('textbook') ||
-            c.toLowerCase().contains('academic') ||
-            c.toLowerCase().contains('tech') ||
-            c.toLowerCase().contains('study')))
-        .toList();
+    final featuredBooks = state.featuredBooks;
+    final catalogBooks = state.catalogBooks;
+    final combinedBooks = _combineUniqueBooks(featuredBooks, catalogBooks);
+
+    // Real popularity filter: only include books backed by actual ratings or reviews
+    final popularBooks =
+        combinedBooks
+            .where(
+              (b) => (b.totalReviews > 0 && b.rating > 0) || b.rating >= 4.7,
+            )
+            .toList()
+          ..sort((a, b) {
+            final scoreB = (b.totalReviews * 20) + (b.rating * 10);
+            final scoreA = (a.totalReviews * 20) + (a.rating * 10);
+            return scoreB.compareTo(scoreA);
+          });
+
+    final newArrivals = state.newArrivals.isNotEmpty
+        ? state.newArrivals
+        : (List<Book>.from(catalogBooks)..sort((a, b) {
+            if (a.createdAt != null && b.createdAt != null) {
+              return b.createdAt!.compareTo(a.createdAt!);
+            }
+            return 0;
+          }));
+
+    final isCatalogEmpty =
+        featuredBooks.isEmpty && catalogBooks.isEmpty && newArrivals.isEmpty;
 
     return SingleChildScrollView(
       controller: _scrollController,
@@ -119,15 +223,19 @@ class _HomePageState extends State<HomePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // 1. EDITORIAL HERO SECTION (Sign In / Get Started + Search + Catalog CTA)
+          // 1. EDITORIAL HERO SECTION (Warm Ivory + Search + Book Showcase + Actions)
           HomeHeroSection(
+            showcaseBooks: featuredBooks.isNotEmpty
+                ? featuredBooks
+                : catalogBooks,
             onExplorePressed: _navigateToBrowse,
+            onExploreCatalogPressed: _scrollToCatalog,
             onSellPressed: () {
               if (ApiService.isLoggedIn) {
                 if (ApiService.isProvider) {
                   context.go('/sell');
                 } else {
-                  context.go('/provider');
+                  context.go('/profile');
                 }
               } else {
                 LoginRequiredDialog.show(context);
@@ -135,59 +243,172 @@ class _HomePageState extends State<HomePage> {
             },
           ),
 
-          // 2. PLATFORM BENEFITS BAR
+          // 2. TRUST BENEFITS STRIP
           const HomeBenefitsBar(),
 
-          // 3. USER ROLES & AUTHENTICATION ENTRY POINTS
-          const HomeRolesEntrySection(),
+          // 3. PERSONA-AWARE INTRODUCTION / RECOMMENDATIONS / PROVIDER STOREFRONT
+          HomePersonaSection(
+            catalogBooks: catalogBooks,
+            featuredBooks: featuredBooks,
+          ),
 
-          // 4. BROWSE BY CATEGORY
+          // Visitor role pathways (shown when signed out for clear onboarding)
+          ValueListenableBuilder<bool>(
+            valueListenable: ApiService.authState,
+            builder: (context, isLoggedIn, _) {
+              if (isLoggedIn) return const SizedBox.shrink();
+              return const HomeRolesEntrySection();
+            },
+          ),
+
+          // 4. CATEGORY DISCOVERY (6 real mapped categories)
           HomeAnimatedCategorySection(
+            availableCategories: state.categories,
+            catalogBooks: combinedBooks,
             onCategorySelected: (category) {
               context.read<HomeBloc>().add(HomeCategorySelected(category));
               context.go('/browse?category=${Uri.encodeComponent(category)}');
             },
           ),
 
-          // 5. MARKETPLACE PREVIEW: COMMUNITY CATALOG CAROUSEL
-          HomeBookCarousel(
-            title: 'Community Catalog',
-            subtitle: 'Curated titles from The Tactile Archive marketplace.',
-            books: catalog,
-          ),
+          if (isCatalogEmpty)
+            _buildEmptyCatalogCard(context)
+          else ...[
+            // 5. FEATURED BOOKS (Renders already-fetched featuredBooks)
+            if (featuredBooks.isNotEmpty)
+              Container(
+                key: _catalogSectionKey,
+                child: HomeBookCarousel(
+                  eyebrow: 'FEATURED COLLECTION',
+                  title: 'Featured Books',
+                  subtitle:
+                      'Standout print editions curated from The Tactile Archive marketplace.',
+                  books: featuredBooks,
+                  viewAllRoute: '/browse?scope=all',
+                ),
+              ),
 
-          // 6. ACADEMIC & DEGREE TEXTBOOKS PREVIEW (if available)
-          if (academicBooks.isNotEmpty)
-            HomeBookCarousel(
-              title: 'Academic & University Textbooks',
-              subtitle: 'Peer-circulated textbooks and study references for every semester.',
-              books: academicBooks,
-            ),
+            // 6. POPULAR BOOKS (Rendered ONLY when real rating/review popularity data exists)
+            if (popularBooks.isNotEmpty)
+              HomeBookCarousel(
+                eyebrow: 'COMMUNITY FAVORITES',
+                title: 'Popular Books',
+                subtitle:
+                    'Highly rated titles backed by verified reader ratings and reviews.',
+                books: popularBooks.take(10).toList(),
+                viewAllRoute: '/browse?scope=all',
+              ),
 
-          // 7. DEDICATED FEATURES SECTION (Book Renting + AI Discovery + Study & Verification Tools)
+            // 7. NEW ARRIVALS
+            if (newArrivals.isNotEmpty)
+              Container(
+                key: featuredBooks.isEmpty ? _catalogSectionKey : null,
+                child: HomeBookCarousel(
+                  eyebrow: 'FRESHLY LISTED',
+                  title: 'New Arrivals',
+                  subtitle:
+                      'Newly added physical copies available across our community shelves.',
+                  books: newArrivals.take(10).toList(),
+                  viewAllRoute: '/browse?scope=all',
+                ),
+              ),
+
+            // 8. INTERACTIVE BUY, RENT & BORROW DISCOVERY
+            HomeTransactionModesSection(books: combinedBooks),
+          ],
+
+          // 9. DEDICATED PLATFORM FEATURES (Renting, AI Discovery, Condition Inspection)
           const HomeFeaturesSection(),
 
-          // 8. HOW IT WORKS (4-STEP WORKFLOW)
-          const HomeStepsSection(),
-
-          // 9. TRUST & COMMUNITY: EXCHANGE HUBS PREVIEW
+          // 10. VERIFIED EXCHANGE HUBS
           const HomeExchangeHubsPreview(),
 
-          // 10. TRUST & COMMUNITY: WHY CHOOSE THE TACTILE ARCHIVE
-          const HomeWhyChooseUsSection(),
+          // 11. HOW IT WORKS
+          const HomeStepsSection(),
 
-          // 11. CIRCULAR SUSTAINABILITY & COMMUNITY IMPACT
+          // 12. TRUST & SAFETY BENEFITS + SUSTAINABILITY
+          const HomeWhyChooseUsSection(),
           _buildSustainabilitySection(context),
 
-          // 12. PROVIDER / SELLER CTA
+          // 13. PROVIDER / SELLER CTA
           const HomeSellCtaSection(),
 
-          // 13. THE TACTILE ARCHIVE FOOTER
+          // 14. THE TACTILE ARCHIVE FOOTER
           const HomeFooter(),
 
-          // 14. BOTTOM CLEARANCE FOR MOBILE NAVBAR & FLOATING CHATBOT
+          // 15. BOTTOM CLEARANCE FOR MOBILE NAVBAR & FLOATING CHATBOT
           SizedBox(height: MediaQuery.of(context).padding.bottom + 85),
         ],
+      ),
+    );
+  }
+
+  Widget _buildEmptyCatalogCard(BuildContext context) {
+    return Container(
+      key: _catalogSectionKey,
+      padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 20),
+      child: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 680),
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: DSColors.paperWhite,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: DSColors.softBorder),
+          ),
+          child: Column(
+            children: [
+              const Icon(
+                Icons.auto_stories_outlined,
+                size: 42,
+                color: DSColors.deepForestGreen,
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'No Books Currently Listed',
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 22,
+                  fontWeight: FontWeight.w700,
+                  color: DSColors.deepForestGreen,
+                ),
+              ),
+              const SizedBox(height: 6),
+              Text(
+                'Refresh the catalog or explore verified community hubs while new editions are approved.',
+                textAlign: TextAlign.center,
+                style: GoogleFonts.inter(
+                  fontSize: 13.5,
+                  color: DSColors.textLight,
+                ),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                spacing: 12,
+                runSpacing: 8,
+                alignment: WrapAlignment.center,
+                children: [
+                  ElevatedButton.icon(
+                    onPressed: () => context.read<HomeBloc>().add(
+                      HomeStarted(
+                        persona: ApiService.effectiveDiscoveryPersona,
+                      ),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: DSColors.deepForestGreen,
+                      foregroundColor: Colors.white,
+                    ),
+                    icon: const Icon(Icons.refresh_rounded, size: 16),
+                    label: const Text('Refresh Catalog'),
+                  ),
+                  OutlinedButton(
+                    onPressed: _navigateToBrowse,
+                    child: const Text('Browse Archive'),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -200,19 +421,22 @@ class _HomePageState extends State<HomePage> {
       {
         'icon': Icons.recycling,
         'title': 'Circular Campus Economy',
-        'desc': 'Textbooks pass from semester to semester rather than gathering dust on shelves.',
+        'desc':
+            'Textbooks pass from semester to semester rather than gathering dust on shelves.',
         'color': DSColors.deepForestGreen,
       },
       {
         'icon': Icons.auto_stories,
         'title': 'Preserving Print Heritage',
-        'desc': 'Beloved editions, literature, and study volumes reach new readers with every handoff.',
+        'desc':
+            'Beloved editions, literature, and study volumes reach new readers with every handoff.',
         'color': DSColors.mutedTerracotta,
       },
       {
         'icon': Icons.location_on,
         'title': 'Neighborhood Hubs',
-        'desc': 'Local exchange points and smart lockers reduce packaging waste and transit distance.',
+        'desc':
+            'Local exchange points and smart lockers reduce packaging waste and transit distance.',
         'color': DSColors.secondaryGreen,
       },
     ];
@@ -335,12 +559,12 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             item['title'] as String,
-            style: GoogleFonts.inter(
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
               color: DSColors.charcoal,
             ),
           ),
@@ -348,8 +572,8 @@ class _HomePageState extends State<HomePage> {
           Text(
             item['desc'] as String,
             style: GoogleFonts.inter(
-              fontSize: 13,
-              color: DSColors.textMuted,
+              fontSize: 12.5,
+              color: DSColors.textLight,
               height: 1.45,
             ),
           ),

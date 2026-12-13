@@ -34,6 +34,8 @@ class MockCatalogRepository implements CatalogRepository {
     int page = 1,
     int limit = 10,
     String? searchQuery,
+    String? persona,
+    bool exploreAll = false,
   }) async {
     await Future.delayed(const Duration(milliseconds: 800));
 

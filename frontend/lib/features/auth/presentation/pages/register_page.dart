@@ -15,13 +15,14 @@ class RegisterPage extends StatefulWidget {
   State<RegisterPage> createState() => _RegisterPageState();
 }
 
-class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMixin {
+class _RegisterPageState extends State<RegisterPage>
+    with TickerProviderStateMixin {
   // Step 1: Experience Selection, Step 2: Account Registration Details
   int _currentStep = 1;
 
   // Selected Experience & Role
   late UserRole _selectedRole;
-  UserType _selectedExperience = UserType.reader;
+  UserType _selectedExperience = UserType.customer;
   bool _enableLendingAlso = false;
 
   // Shared Account Registration Form Fields
@@ -65,10 +66,12 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
     super.initState();
     _selectedRole = widget.role;
     if (_selectedRole == UserRole.provider) {
-      _currentStep = 2; // Jump directly to registration form if provider role was preselected
+      _currentStep =
+          2; // Jump directly to registration form if provider role was preselected
     } else if (widget.persona != null) {
       _selectedExperience = widget.persona!;
-      _currentStep = 2; // Jump directly to registration form if persona was preselected
+      _currentStep =
+          2; // Jump directly to registration form if persona was preselected
     } else {
       _selectedExperience = UserType.customer;
     }
@@ -138,7 +141,10 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
   Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) return;
     if (!_acceptTerms) {
-      setState(() => _termsError = 'Please accept the Terms & Privacy Policy to continue.');
+      setState(
+        () => _termsError =
+            'Please accept the Terms & Privacy Policy to continue.',
+      );
       return;
     }
     setState(() {
@@ -154,14 +160,43 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
       email: _emailCtrl.text.trim(),
       password: _passwordCtrl.text.trim(),
       role: effectiveRole,
-      userType: _selectedRole == UserRole.provider ? UserType.reader : _selectedExperience,
-      activeExperience: _selectedRole == UserRole.provider ? UserType.reader : _selectedExperience,
+      userType: _selectedRole == UserRole.provider
+          ? UserType.customer
+          : _selectedExperience,
+      activeExperience: _selectedRole == UserRole.provider
+          ? UserType.customer
+          : _selectedExperience,
       phone: _phoneCtrl.text.trim().isEmpty ? null : _phoneCtrl.text.trim(),
-      college: !isProvider && _selectedExperience == UserType.student && _collegeCtrl.text.trim().isNotEmpty ? _collegeCtrl.text.trim() : null,
-      course: !isProvider && _selectedExperience == UserType.student && _courseCtrl.text.trim().isNotEmpty ? _courseCtrl.text.trim() : null,
-      semester: !isProvider && _selectedExperience == UserType.student && _semesterCtrl.text.trim().isNotEmpty ? _semesterCtrl.text.trim() : null,
-      graduationYear: !isProvider && _selectedExperience == UserType.student && _gradYearCtrl.text.trim().isNotEmpty ? _gradYearCtrl.text.trim() : null,
-      syllabus: !isProvider && _selectedExperience == UserType.student && _syllabusCtrl.text.trim().isNotEmpty ? _syllabusCtrl.text.trim() : null,
+      college:
+          !isProvider &&
+              _selectedExperience == UserType.student &&
+              _collegeCtrl.text.trim().isNotEmpty
+          ? _collegeCtrl.text.trim()
+          : null,
+      course:
+          !isProvider &&
+              _selectedExperience == UserType.student &&
+              _courseCtrl.text.trim().isNotEmpty
+          ? _courseCtrl.text.trim()
+          : null,
+      semester:
+          !isProvider &&
+              _selectedExperience == UserType.student &&
+              _semesterCtrl.text.trim().isNotEmpty
+          ? _semesterCtrl.text.trim()
+          : null,
+      graduationYear:
+          !isProvider &&
+              _selectedExperience == UserType.student &&
+              _gradYearCtrl.text.trim().isNotEmpty
+          ? _gradYearCtrl.text.trim()
+          : null,
+      syllabus:
+          !isProvider &&
+              _selectedExperience == UserType.student &&
+              _syllabusCtrl.text.trim().isNotEmpty
+          ? _syllabusCtrl.text.trim()
+          : null,
     );
 
     if (!mounted) return;
@@ -174,7 +209,9 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         barrierDismissible: false,
         builder: (context) => AlertDialog(
           backgroundColor: _surface,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(16),
+          ),
           title: Row(
             children: [
               const Icon(
@@ -188,10 +225,13 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                   isProvider
                       ? 'Welcome, Book Provider!'
                       : (_selectedExperience == UserType.student
-                          ? 'Welcome, Scholar!'
-                          : (_selectedExperience == UserType.reader ? 'Welcome, Reader!' : 'Welcome, Customer!')),
+                            ? 'Welcome, Scholar!'
+                            : 'Welcome, Customer!'),
                   overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.w700, color: _primary),
+                  style: GoogleFonts.playfairDisplay(
+                    fontWeight: FontWeight.w700,
+                    color: _primary,
+                  ),
                 ),
               ),
             ],
@@ -199,12 +239,10 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
           content: Text(
             isLoggedIn
                 ? (isProvider
-                    ? 'Your Provider account is ready. You can now list, lend, sell, and manage physical books in the archive.'
-                    : (_selectedExperience == UserType.student
-                        ? 'Your Student account has been initialized. Ready to explore syllabus textbooks and plan your semester.'
-                        : (_selectedExperience == UserType.customer
-                            ? 'Your Customer account has been created. Ready to discover, buy, rent, and borrow books.'
-                            : 'Your Reader account has been created. Ready to discover books and build your bookshelf.')))
+                      ? 'Your Provider account is ready. You can now browse the archive, list physical books, and manage your store when approved.'
+                      : (_selectedExperience == UserType.student
+                            ? 'Your Student account has been initialized. Ready to explore syllabus textbooks and plan your semester.'
+                            : 'Your Customer account is ready. Discover, buy, rent, borrow books, and build your personal reading shelf.'))
                 : 'Registration successful! A verification link has been sent to your email. Please check your inbox to activate your account.',
             style: GoogleFonts.inter(height: 1.5, color: _textDark),
           ),
@@ -215,18 +253,8 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                 if (isLoggedIn) {
                   if (ApiService.isAdmin) {
                     context.go('/admin');
-                  } else if (isProvider) {
-                    context.go('/provider');
-                  } else if (_selectedExperience == UserType.student) {
-                    if (!ApiService.onboardingCompleted) {
-                      context.go('/onboarding/student-preferences');
-                    } else {
-                      context.go('/student');
-                    }
-                  } else if (_selectedExperience == UserType.customer) {
-                    context.go('/');
                   } else {
-                    context.go('/reader');
+                    context.go('/');
                   }
                 } else {
                   context.go('/login');
@@ -235,9 +263,14 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
               style: ElevatedButton.styleFrom(
                 backgroundColor: _primary,
                 foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(8),
+                ),
               ),
-              child: Text('Get Started', style: GoogleFonts.inter(fontWeight: FontWeight.w600)),
+              child: Text(
+                'Get Started',
+                style: GoogleFonts.inter(fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -304,8 +337,12 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                                         padding: const EdgeInsets.all(8),
                                         decoration: BoxDecoration(
                                           color: _gold.withValues(alpha: 0.2),
-                                          borderRadius: BorderRadius.circular(8),
-                                          border: Border.all(color: _gold.withValues(alpha: 0.5)),
+                                          borderRadius: BorderRadius.circular(
+                                            8,
+                                          ),
+                                          border: Border.all(
+                                            color: _gold.withValues(alpha: 0.5),
+                                          ),
                                         ),
                                         child: const Icon(
                                           Icons.menu_book_rounded,
@@ -342,16 +379,30 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                                     'A connected platform uniting academic textbook planning, cozy personal reading, and community book sharing.',
                                     style: GoogleFonts.inter(
                                       fontSize: 15,
-                                      color: Colors.white.withValues(alpha: 0.85),
+                                      color: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
                                       height: 1.55,
                                     ),
                                   ),
                                   const SizedBox(height: 28),
-                                  _buildSidebarFeaturePill(Icons.school_outlined, 'Student', 'Organize semesters & syllabus tracking'),
+                                  _buildSidebarFeaturePill(
+                                    Icons.shopping_bag_outlined,
+                                    'Customer',
+                                    'Buy, rent, borrow & curate your bookshelf',
+                                  ),
                                   const SizedBox(height: 12),
-                                  _buildSidebarFeaturePill(Icons.auto_stories_outlined, 'Reader', 'Curate your bookshelf & reading goals'),
+                                  _buildSidebarFeaturePill(
+                                    Icons.school_outlined,
+                                    'Student',
+                                    'Organize semesters & syllabus tracking',
+                                  ),
                                   const SizedBox(height: 12),
-                                  _buildSidebarFeaturePill(Icons.storefront_outlined, 'Provider', 'List & share physical books seamlessly'),
+                                  _buildSidebarFeaturePill(
+                                    Icons.storefront_outlined,
+                                    'Provider',
+                                    'List & share physical books seamlessly',
+                                  ),
                                 ],
                               ),
                             ),
@@ -379,7 +430,8 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                                     IconButton(
                                       tooltip: 'Back',
                                       onPressed: () {
-                                        if (_currentStep == 2 && widget.persona == null) {
+                                        if (_currentStep == 2 &&
+                                            widget.persona == null) {
                                           setState(() => _currentStep = 1);
                                         } else if (context.canPop()) {
                                           context.pop();
@@ -387,7 +439,10 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                                           context.go('/');
                                         }
                                       },
-                                      icon: const Icon(Icons.arrow_back, color: _primary),
+                                      icon: const Icon(
+                                        Icons.arrow_back,
+                                        color: _primary,
+                                      ),
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),
                                     ),
@@ -397,17 +452,23 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                                         child: Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            const Icon(Icons.menu_book_rounded, color: _gold, size: 20),
+                                            const Icon(
+                                              Icons.menu_book_rounded,
+                                              color: _gold,
+                                              size: 20,
+                                            ),
                                             const SizedBox(width: 6),
                                             Flexible(
                                               child: Text(
                                                 'The Tactile Archive',
                                                 overflow: TextOverflow.ellipsis,
-                                                style: GoogleFonts.playfairDisplay(
-                                                  fontSize: 17,
-                                                  fontWeight: FontWeight.w700,
-                                                  color: _primary,
-                                                ),
+                                                style:
+                                                    GoogleFonts.playfairDisplay(
+                                                      fontSize: 17,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                      color: _primary,
+                                                    ),
                                               ),
                                             ),
                                           ],
@@ -454,8 +515,18 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(title, style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: Colors.white, fontSize: 13)),
-                Text(desc, style: GoogleFonts.inter(color: Colors.white70, fontSize: 11)),
+                Text(
+                  title,
+                  style: GoogleFonts.inter(
+                    fontWeight: FontWeight.bold,
+                    color: Colors.white,
+                    fontSize: 13,
+                  ),
+                ),
+                Text(
+                  desc,
+                  style: GoogleFonts.inter(color: Colors.white70, fontSize: 11),
+                ),
               ],
             ),
           ),
@@ -479,7 +550,12 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
           ),
           child: Text(
             'STEP 1 OF 2 — PERSONALIZED SETUP',
-            style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.w800, color: _primary, letterSpacing: 0.8),
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: _primary,
+              letterSpacing: 0.8,
+            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -495,19 +571,26 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         const SizedBox(height: 8),
         Text(
           'Welcome to The Tactile Archive. Choose the experience that suits you. You can change it later in settings.',
-          style: GoogleFonts.inter(fontSize: 14, color: _textLight, height: 1.5),
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            color: _textLight,
+            height: 1.5,
+          ),
         ),
         const SizedBox(height: 24),
 
-        // CHOICE 1: CUSTOMER (DEFAULT)
+        // CHOICE 1: CUSTOMER (DEFAULT — INCLUDES READER FEATURES)
         _ExperienceCard(
-          isSelected: _selectedRole != UserRole.provider && _selectedExperience == UserType.customer,
-          badgeLabel: 'Default Marketplace',
+          isSelected:
+              _selectedRole != UserRole.provider &&
+              _selectedExperience == UserType.customer,
+          badgeLabel: 'Customer Account',
           badgeColor: _primary,
           title: "I'm a Customer",
           icon: Icons.shopping_bag_outlined,
-          description: 'Explore books, buy, rent, or borrow from community providers. Simple shopping without academic clutter.',
-          footerTag: 'Marketplace discovery + rentals + borrowing',
+          description:
+              'Buy, rent, or borrow physical books, curate your personal bookshelf, track reading goals, and explore AI recommendations.',
+          footerTag: 'Marketplace + reading shelf + goals',
           onTap: () => setState(() {
             _selectedRole = UserRole.customer;
             _selectedExperience = UserType.customer;
@@ -515,15 +598,18 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         ),
         const SizedBox(height: 16),
 
-        // CHOICE 2: STUDENT (OPTIONAL ACADEMIC)
+        // CHOICE 2: STUDENT (ACADEMIC)
         _ExperienceCard(
-          isSelected: _selectedRole != UserRole.provider && _selectedExperience == UserType.student,
-          badgeLabel: 'Study mode',
+          isSelected:
+              _selectedRole != UserRole.provider &&
+              _selectedExperience == UserType.student,
+          badgeLabel: 'Student Account',
           badgeColor: const Color(0xFF2E7D32),
           title: "I'm a Student",
           icon: Icons.school_rounded,
-          description: 'Discover academic textbooks, organize semester courses, plan study sessions, and track learning.',
-          footerTag: 'Student dashboard + study planner + academic books',
+          description:
+              'Discover academic textbooks, organize semester courses, plan study sessions, and track learning.',
+          footerTag: 'Academic discovery + study planner + textbooks',
           onTap: () => setState(() {
             _selectedRole = UserRole.customer;
             _selectedExperience = UserType.student;
@@ -531,32 +617,20 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         ),
         const SizedBox(height: 16),
 
-        // CHOICE 3: READER (READING PLANS & BOOKSHELF)
-        _ExperienceCard(
-          isSelected: _selectedRole != UserRole.provider && _selectedExperience == UserType.reader,
-          badgeLabel: 'Reading mode',
-          badgeColor: const Color(0xFF2B6CB0),
-          title: "I'm a Reader",
-          icon: Icons.auto_stories_rounded,
-          description: 'Personal bookshelf, reading plans, reading progress, and curated recommendations without student switches.',
-          footerTag: 'Reader dashboard + bookshelf + reading goals',
-          onTap: () => setState(() {
-            _selectedRole = UserRole.customer;
-            _selectedExperience = UserType.reader;
-          }),
-        ),
-        const SizedBox(height: 16),
-
-        // CHOICE 4: PROVIDER (SELL, RENT, LEND)
+        // CHOICE 3: PROVIDER (SELL, RENT, LEND)
         _ExperienceCard(
           isSelected: _selectedRole == UserRole.provider,
-          badgeLabel: 'Listings & Studio',
+          badgeLabel: 'Provider Account',
           badgeColor: const Color(0xFFB7791F),
-          title: 'I want to sell or lend books',
+          title: "I'm a Provider",
           icon: Icons.storefront_rounded,
-          description: 'List your books for Sale, Rent, or Lending. Manage inventory, view earnings, and track order fulfillment.',
-          footerTag: 'Provider Studio + inventory + earnings',
-          onTap: () => setState(() => _selectedRole = UserRole.provider),
+          description:
+              'List physical books for Sale, Rent, or Lending. Manage store inventory, requests, and earnings alongside the marketplace.',
+          footerTag: 'Store management + inventory + earnings',
+          onTap: () => setState(() {
+            _selectedRole = UserRole.provider;
+            _selectedExperience = UserType.customer;
+          }),
         ),
         const SizedBox(height: 28),
 
@@ -570,7 +644,9 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
               backgroundColor: _primary,
               foregroundColor: Colors.white,
               elevation: 0,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(DSRadius.md),
+              ),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -580,11 +656,14 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                 children: [
                   Text(
                     _selectedRole == UserRole.provider
-                        ? 'Continue to Lender Signup'
+                        ? 'Continue to Provider Signup'
                         : (_selectedExperience == UserType.student
-                            ? 'Continue to Student Signup'
-                            : (_selectedExperience == UserType.reader ? 'Continue to Reader Signup' : 'Continue to Customer Signup')),
-                    style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold),
+                              ? 'Continue to Student Signup'
+                              : 'Continue to Customer Signup'),
+                    style: GoogleFonts.inter(
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                   const SizedBox(width: 8),
                   const Icon(Icons.arrow_forward_rounded, size: 18),
@@ -633,18 +712,12 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
         : (isStudent ? _primary : const Color(0xFF2B6CB0));
     final IconData badgeIcon = isProvider
         ? Icons.storefront_rounded
-        : (isStudent
-            ? Icons.school_rounded
-            : (_selectedExperience == UserType.reader
-                ? Icons.auto_stories_rounded
-                : Icons.shopping_bag_outlined));
+        : (isStudent ? Icons.school_rounded : Icons.shopping_bag_outlined);
     final String badgeText = isProvider
-        ? 'Experience: Book Provider (Lender / Seller)'
+        ? 'Account Type: Provider'
         : (isStudent
-            ? 'Experience: Student (Study Mode)'
-            : (_selectedExperience == UserType.reader
-                ? 'Experience: Reader (Reading Mode)'
-                : 'Experience: Customer (Marketplace Mode)'));
+              ? 'Account Type: Student'
+              : 'Account Type: Customer (Marketplace & Reading)');
 
     return Form(
       key: _formKey,
@@ -657,17 +730,11 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
             decoration: BoxDecoration(
               color: badgeColor.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: badgeColor.withValues(alpha: 0.2),
-              ),
+              border: Border.all(color: badgeColor.withValues(alpha: 0.2)),
             ),
             child: Row(
               children: [
-                Icon(
-                  badgeIcon,
-                  size: 18,
-                  color: badgeColor,
-                ),
+                Icon(badgeIcon, size: 18, color: badgeColor),
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
@@ -709,8 +776,8 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
             isProvider
                 ? 'List books, manage inventory, and fulfill book rental and purchase requests.'
                 : (isStudent
-                    ? 'Discover textbooks, manage syllabus, and track academic deadlines.'
-                    : 'Discover, borrow, rent, buy, and save physical books in the archive.'),
+                      ? 'Discover textbooks, manage syllabus, and track academic deadlines.'
+                      : 'Discover, borrow, rent, buy, and save physical books in the archive.'),
             style: GoogleFonts.inter(fontSize: 13, color: _textLight),
           ),
           const SizedBox(height: 20),
@@ -725,9 +792,7 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                 context,
                 personaHint: isProvider
                     ? 'provider'
-                    : (isStudent
-                        ? 'student'
-                        : (_selectedExperience == UserType.reader ? 'reader' : 'customer')),
+                    : (isStudent ? 'student' : 'customer'),
                 syncExperience: !isProvider,
               );
               if (mounted) setState(() => _isLoading = false);
@@ -740,7 +805,13 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
               const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Text('or register with email', style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFA0AEC0))),
+                child: Text(
+                  'or register with email',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: const Color(0xFFA0AEC0),
+                  ),
+                ),
               ),
               const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
             ],
@@ -753,7 +824,8 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
             label: 'Full Name *',
             icon: Icons.person_outline_rounded,
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Please enter your full name';
+              if (v == null || v.trim().isEmpty)
+                return 'Please enter your full name';
               if (v.trim().length < 2) return 'Name is too short';
               return null;
             },
@@ -766,9 +838,13 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
             icon: Icons.email_outlined,
             keyboardType: TextInputType.emailAddress,
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Please enter your email address';
-              final emailRegex = RegExp(r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$");
-              if (!emailRegex.hasMatch(v.trim())) return 'Please enter a valid email address';
+              if (v == null || v.trim().isEmpty)
+                return 'Please enter your email address';
+              final emailRegex = RegExp(
+                r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$",
+              );
+              if (!emailRegex.hasMatch(v.trim()))
+                return 'Please enter a valid email address';
               return null;
             },
           ),
@@ -780,9 +856,11 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
             icon: Icons.phone_outlined,
             keyboardType: TextInputType.phone,
             validator: (v) {
-              if (v == null || v.trim().isEmpty) return 'Please enter your mobile number';
+              if (v == null || v.trim().isEmpty)
+                return 'Please enter your mobile number';
               final digits = v.replaceAll(RegExp(r'[^0-9]'), '');
-              if (digits.length < 10) return 'Please enter a valid 10-digit mobile number';
+              if (digits.length < 10)
+                return 'Please enter a valid 10-digit mobile number';
               return null;
             },
           ),
@@ -795,16 +873,27 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
             obscureText: _obscurePassword,
             suffixIcon: IconButton(
               tooltip: _obscurePassword ? 'Show password' : 'Hide password',
-              icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: _textLight, size: 20),
-              onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+              icon: Icon(
+                _obscurePassword
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                color: _textLight,
+                size: 20,
+              ),
+              onPressed: () =>
+                  setState(() => _obscurePassword = !_obscurePassword),
             ),
             validator: (v) {
               if (v == null || v.isEmpty) return 'Please enter a password';
               if (v.length < 8) return 'Password must be at least 8 characters';
-              if (!RegExp(r'[A-Z]').hasMatch(v)) return 'Must contain at least 1 uppercase letter';
-              if (!RegExp(r'[a-z]').hasMatch(v)) return 'Must contain at least 1 lowercase letter';
-              if (!RegExp(r'[0-9]').hasMatch(v)) return 'Must contain at least 1 number';
-              if (!RegExp(r'[!@#\$%^&*(),.?":{}|<>\s]').hasMatch(v)) return 'Must contain at least 1 special character';
+              if (!RegExp(r'[A-Z]').hasMatch(v))
+                return 'Must contain at least 1 uppercase letter';
+              if (!RegExp(r'[a-z]').hasMatch(v))
+                return 'Must contain at least 1 lowercase letter';
+              if (!RegExp(r'[0-9]').hasMatch(v))
+                return 'Must contain at least 1 number';
+              if (!RegExp(r'[!@#\$%^&*(),.?":{}|<>\s]').hasMatch(v))
+                return 'Must contain at least 1 special character';
               return null;
             },
           ),
@@ -824,7 +913,14 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                   ),
                 ),
                 const SizedBox(width: 8),
-                Text(_strengthLabel, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: _strengthColor)),
+                Text(
+                  _strengthLabel,
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: _strengthColor,
+                  ),
+                ),
               ],
             ),
           ],
@@ -837,8 +933,15 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
             obscureText: _obscureConfirm,
             suffixIcon: IconButton(
               tooltip: _obscureConfirm ? 'Show password' : 'Hide password',
-              icon: Icon(_obscureConfirm ? Icons.visibility_outlined : Icons.visibility_off_outlined, color: _textLight, size: 20),
-              onPressed: () => setState(() => _obscureConfirm = !_obscureConfirm),
+              icon: Icon(
+                _obscureConfirm
+                    ? Icons.visibility_outlined
+                    : Icons.visibility_off_outlined,
+                color: _textLight,
+                size: 20,
+              ),
+              onPressed: () =>
+                  setState(() => _obscureConfirm = !_obscureConfirm),
             ),
             validator: (v) {
               if (v == null || v.isEmpty) return 'Please confirm your password';
@@ -862,13 +965,21 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                 children: [
                   Row(
                     children: [
-                      const Icon(Icons.school_outlined, color: _primary, size: 20),
+                      const Icon(
+                        Icons.school_outlined,
+                        color: _primary,
+                        size: 20,
+                      ),
                       const SizedBox(width: 8),
                       Flexible(
                         child: Text(
                           'Academic Details (Optional)',
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: _primary),
+                          style: GoogleFonts.inter(
+                            fontSize: 14,
+                            fontWeight: FontWeight.bold,
+                            color: _primary,
+                          ),
                         ),
                       ),
                     ],
@@ -940,7 +1051,8 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                     child: Checkbox(
                       value: _enableLendingAlso,
                       activeColor: const Color(0xFFB7791F),
-                      onChanged: (val) => setState(() => _enableLendingAlso = val ?? false),
+                      onChanged: (val) =>
+                          setState(() => _enableLendingAlso = val ?? false),
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -950,12 +1062,19 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                       children: [
                         Text(
                           'Also enable book lending & selling mode',
-                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: _textDark),
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            color: _textDark,
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Unlock provider dashboard to list physical books alongside your account.',
-                          style: GoogleFonts.inter(fontSize: 11, color: _textLight),
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: _textLight,
+                          ),
                         ),
                       ],
                     ),
@@ -986,15 +1105,37 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
               Expanded(
                 child: Wrap(
                   children: [
-                    Text('I accept the ', style: GoogleFonts.inter(fontSize: 13, color: _textDark)),
+                    Text(
+                      'I accept the ',
+                      style: GoogleFonts.inter(fontSize: 13, color: _textDark),
+                    ),
                     GestureDetector(
                       onTap: () => context.push('/terms-and-conditions'),
-                      child: Text('Terms & Conditions', style: GoogleFonts.inter(fontSize: 13, color: _primary, fontWeight: FontWeight.bold, decoration: TextDecoration.underline)),
+                      child: Text(
+                        'Terms & Conditions',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: _primary,
+                          fontWeight: FontWeight.bold,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
                     ),
-                    Text(' and ', style: GoogleFonts.inter(fontSize: 13, color: _textDark)),
+                    Text(
+                      ' and ',
+                      style: GoogleFonts.inter(fontSize: 13, color: _textDark),
+                    ),
                     GestureDetector(
                       onTap: () => context.push('/privacy-policy'),
-                      child: Text('Privacy Policy', style: GoogleFonts.inter(fontSize: 13, color: _primary, fontWeight: FontWeight.bold, decoration: TextDecoration.underline)),
+                      child: Text(
+                        'Privacy Policy',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: _primary,
+                          fontWeight: FontWeight.bold,
+                          decoration: TextDecoration.underline,
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -1003,7 +1144,10 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
           ),
           if (_termsError != null) ...[
             const SizedBox(height: 6),
-            Text(_termsError!, style: GoogleFonts.inter(fontSize: 12, color: AppColors.error)),
+            Text(
+              _termsError!,
+              style: GoogleFonts.inter(fontSize: 12, color: AppColors.error),
+            ),
           ],
           const SizedBox(height: 24),
 
@@ -1018,23 +1162,29 @@ class _RegisterPageState extends State<RegisterPage> with TickerProviderStateMix
                 foregroundColor: Colors.white,
                 disabledBackgroundColor: _primary.withValues(alpha: 0.6),
                 elevation: 0,
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(DSRadius.md),
+                ),
               ),
               child: _isLoading
                   ? const SizedBox(
                       width: 22,
                       height: 22,
-                      child: CircularProgressIndicator(strokeWidth: 2.5, color: Colors.white),
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Colors.white,
+                      ),
                     )
                   : Text(
                       isProvider
                           ? 'Create Provider Account'
                           : (isStudent
-                              ? 'Create Student Account'
-                              : (_selectedExperience == UserType.reader
-                                  ? 'Create Reader Account'
-                                  : 'Create Customer Account')),
-                      style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold),
+                                ? 'Create Student Account'
+                                : 'Create Customer Account'),
+                      style: GoogleFonts.inter(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
             ),
           ),
@@ -1157,7 +1307,10 @@ class _ExperienceCard extends StatelessWidget {
                             ),
                             const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
                                 color: badgeColor.withValues(alpha: 0.12),
                                 borderRadius: BorderRadius.circular(20),
@@ -1178,7 +1331,9 @@ class _ExperienceCard extends StatelessWidget {
                   ),
                 ),
                 Icon(
-                  isSelected ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  isSelected
+                      ? Icons.check_circle_rounded
+                      : Icons.radio_button_unchecked_rounded,
                   color: isSelected ? primary : const Color(0xFFA0AEC0),
                   size: 22,
                 ),
@@ -1250,7 +1405,10 @@ class _RegisterField extends StatelessWidget {
         suffixIcon: suffixIcon,
         filled: true,
         fillColor: Colors.white,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: 14,
+        ),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(DSRadius.md),
           borderSide: const BorderSide(color: DSColors.softBorder),
@@ -1261,7 +1419,10 @@ class _RegisterField extends StatelessWidget {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(DSRadius.md),
-          borderSide: const BorderSide(color: DSColors.deepForestGreen, width: 1.5),
+          borderSide: const BorderSide(
+            color: DSColors.deepForestGreen,
+            width: 1.5,
+          ),
         ),
       ),
     );

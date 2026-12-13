@@ -12,9 +12,9 @@ class HomeSellCtaSection extends StatelessWidget {
     if (!ApiService.isLoggedIn) {
       context.push('/register', extra: UserRole.provider);
     } else if (ApiService.isProvider) {
-      context.push('/sell');
-    } else {
       context.go('/provider');
+    } else {
+      context.go('/profile');
     }
   }
 
@@ -68,7 +68,10 @@ class HomeSellCtaSection extends StatelessWidget {
                       style: ElevatedButton.styleFrom(
                         backgroundColor: DSColors.deepForestGreen,
                         foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 12,
+                        ),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(999),
                         ),
@@ -77,8 +80,8 @@ class HomeSellCtaSection extends StatelessWidget {
                       icon: const FaIcon(FontAwesomeIcons.store, size: 12),
                       label: Text(
                         ApiService.isLoggedIn && ApiService.isProvider
-                            ? 'List a Book →'
-                            : 'Open Provider Hub →',
+                            ? 'Manage Store →'
+                            : 'Become a Provider →',
                         style: GoogleFonts.inter(
                           fontSize: 13,
                           fontWeight: FontWeight.w600,

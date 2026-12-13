@@ -11,6 +11,14 @@ from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from jose import jwt
 from app.core.security import SECRET_KEY, ALGORITHM, get_jwt_secret
 from app.api.auth import REVOKED_TOKENS
+from app.services.recommendation_engine import (
+    _collect_student_context,
+    expand_category_aliases,
+    is_academic_book,
+    is_academic_category_name,
+    is_general_customer_book,
+    score_book_for_student,
+)
 
 router = APIRouter()
 security = HTTPBearer(auto_error=False)
@@ -201,6 +209,7 @@ def serialize_book(book: Book, user_id: Optional[int] = None, db: Optional[Sessi
         "shipping_preference": getattr(book, "shipping_preference", "both") or "both",
         "defects_description": getattr(book, "defects_description", None),
         "binding_type": getattr(book, "binding_type", None),
+        "created_at": book.created_at.isoformat() if getattr(book, "created_at", None) else None,
     }
 
 # 🔒 Add Book (Protected)
@@ -278,8 +287,14 @@ def add_book(
 
 # 🔓 Get Featured Books (Public)
 @router.get("/books/featured")
-def get_featured_books(db: Session = Depends(get_db), user: Optional[User] = Depends(get_optional_user)):
+def get_featured_books(
+    persona: Optional[str] = None,
+    explore_all: bool = False,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(get_optional_user),
+):
     from sqlalchemy import case
+    clean_persona = (persona or "").strip().lower()
     priority_titles = [
         'The Architect of Forgotten Dreams',
         'Whispers of the Ancient Vellum',
@@ -291,8 +306,29 @@ def get_featured_books(db: Session = Depends(get_db), user: Optional[User] = Dep
         'The Shadow of the Wind',
     ]
     order_case = case({title: idx for idx, title in enumerate(priority_titles)}, value=Book.title, else_=999)
-    books = db.query(Book).filter(Book.approval_status == "approved").order_by(order_case, Book.rating.desc()).limit(8).all()
-    
+    all_approved = (
+        db.query(Book)
+        .filter(Book.approval_status == "approved")
+        .order_by(order_case, Book.rating.desc(), Book.id.desc())
+        .all()
+    )
+
+    if clean_persona == "student" and not explore_all:
+        ctx = _collect_student_context(user, db)
+        scored = []
+        for b in all_approved:
+            include, score, _ = score_book_for_student(b, ctx)
+            if include:
+                scored.append((score, b))
+        scored.sort(key=lambda x: (x[0], float(x[1].rating or 0.0), x[1].id), reverse=True)
+        books = [b for _, b in scored[:8]]
+    elif clean_persona in ("customer", "reader") and not explore_all:
+        general = [b for b in all_approved if is_general_customer_book(b)]
+        other = [b for b in all_approved if not is_general_customer_book(b)]
+        books = (general + other)[:8]
+    else:
+        books = all_approved[:8]
+
     return {
         "data": [
             serialize_book(book, user.id if (user and hasattr(user, 'id')) else None, db)
@@ -326,12 +362,53 @@ def toggle_favorite(
     return {"isFavorite": is_favorite}
 
 @router.get("/books/categories")
-def get_categories(db: Session = Depends(get_db)):
+def get_categories(
+    persona: Optional[str] = None,
+    explore_all: bool = False,
+    db: Session = Depends(get_db),
+):
     categories = db.query(Book.category).filter(Book.approval_status == "approved").distinct().all()
-    result = ["All Books"] + [c[0] for c in categories if c[0]]
-    if len(result) == 1:
-        return ["All Books", "Fiction", "Non-Fiction", "Science", "History"]
-    return result
+    raw_cats = [c[0].strip() for c in categories if c[0] and c[0].strip()]
+    clean_persona = (persona or "").strip().lower()
+
+    if not raw_cats:
+        if clean_persona == "student" and not explore_all:
+            return ["All Books", "Academic & Textbooks", "Computer Science", "Engineering", "Mathematics", "Science"]
+        return ["All Books", "Fiction", "Romance", "Classic Literature", "Computer Science", "Non-Fiction", "Science"]
+
+    # Deduplicate case-insensitively while preserving display casing
+    seen = set()
+    unique_cats = []
+    for c in raw_cats:
+        key = c.lower()
+        if key not in seen:
+            seen.add(key)
+            unique_cats.append(c)
+
+    if clean_persona == "student" and not explore_all:
+        academic_cats = [c for c in unique_cats if is_academic_category_name(c)]
+        priority_order = ("academic", "textbook", "computer science", "engineering", "math", "science", "tech")
+        academic_cats.sort(
+            key=lambda c: (
+                next((idx for idx, tok in enumerate(priority_order) if tok in c.lower()), 99),
+                c.lower(),
+            )
+        )
+        return ["All Books"] + academic_cats
+
+    if clean_persona in ("customer", "reader") and not explore_all:
+        customer_priority = (
+            "fiction", "romance", "classic", "literature", "computer science",
+            "tech", "non-fiction", "nonfiction", "philosophy", "poetry", "history", "psychology", "rare",
+        )
+        unique_cats.sort(
+            key=lambda c: (
+                next((idx for idx, tok in enumerate(customer_priority) if tok in c.lower()), 99),
+                c.lower(),
+            )
+        )
+
+    return ["All Books"] + unique_cats
 
 def _build_book_query(
     db: Session,
@@ -369,8 +446,9 @@ def _build_book_query(
             )
         )
 
-    if category and category.strip() and category.strip().lower() not in ["all", "all books"]:
-        query = query.filter(func.lower(Book.category) == category.strip().lower())
+    if category and category.strip() and category.strip().lower() not in ["all", "all books", "all academic"]:
+        aliases = expand_category_aliases(category)
+        query = query.filter(func.lower(Book.category).in_(aliases))
 
     if min_price is not None:
         query = query.filter(Book.price >= min_price)
@@ -440,22 +518,66 @@ def _build_book_query(
 
     return query
 
-# 🔓 Search Books (Public) with Filters, Sorting and Pagination
-@router.get("/books/search")
-def search_books(
-    q: Optional[str] = None,
-    category: Optional[str] = None,
-    min_price: Optional[float] = None,
-    max_price: Optional[float] = None,
-    listing_type: Optional[str] = None,
-    condition: Optional[str] = None,
-    available_only: Optional[bool] = None,
-    sort_by: Optional[str] = "relevance",
-    page: int = 1,
-    limit: int = 20,
-    db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user)
-):
+def _apply_persona_discovery_if_needed(
+    books: List[Book],
+    *,
+    persona: Optional[str],
+    explore_all: bool,
+    q: Optional[str],
+    category: Optional[str],
+    sort_by: str,
+    user: Optional[User],
+    db: Session,
+) -> List[Book]:
+    """
+    Applies non-destructive persona-aware ordering/filtering ONLY for default discovery
+    (when not searching, not explicitly filtering a category, and explore_all is False).
+    Never invents metadata and never permanently hides books across search/category/Explore All.
+    """
+    clean_persona = (persona or "").strip().lower()
+    has_query = bool(q and q.strip())
+    has_explicit_category = bool(
+        category and category.strip() and category.strip().lower() not in ("all", "all books", "all academic")
+    )
+    if not clean_persona or explore_all or has_query or has_explicit_category:
+        return books
+
+    if clean_persona == "student":
+        ctx = _collect_student_context(user, db)
+        student_items = []
+        for b in books:
+            include, score, _ = score_book_for_student(b, ctx)
+            if include:
+                student_items.append((score, b))
+        if sort_by in ("relevance", ""):
+            student_items.sort(key=lambda x: (x[0], float(x[1].rating or 0.0), x[1].id), reverse=True)
+        return [b for _, b in student_items]
+
+    if clean_persona in ("customer", "reader") and sort_by in ("relevance", ""):
+        general = [b for b in books if is_general_customer_book(b)]
+        other = [b for b in books if not is_general_customer_book(b)]
+        return general + other
+
+    return books
+
+
+def _execute_catalog_query(
+    *,
+    db: Session,
+    user: Optional[User],
+    q: Optional[str],
+    category: Optional[str],
+    min_price: Optional[float],
+    max_price: Optional[float],
+    listing_type: Optional[str],
+    condition: Optional[str],
+    available_only: Optional[bool],
+    sort_by: str,
+    persona: Optional[str],
+    explore_all: bool,
+    page: int,
+    limit: int,
+) -> dict:
     if page < 1:
         raise HTTPException(status_code=422, detail="page must be >= 1")
     if limit < 1:
@@ -470,13 +592,32 @@ def search_books(
         listing_type=listing_type,
         condition=condition,
         available_only=available_only,
-        sort_by=sort_by
+        sort_by=sort_by,
     )
-    total_count = query.count()
-    offset = (page - 1) * limit
-    books = query.offset(offset).limit(limit).all()
-    has_more = (page * limit) < total_count
+    clean_persona = (persona or "").strip().lower()
+    has_explicit_cat = bool(
+        category and category.strip() and category.strip().lower() not in ("all", "all books", "all academic")
+    )
+    if clean_persona and not explore_all and not (q and q.strip()) and not has_explicit_cat:
+        all_matching = _apply_persona_discovery_if_needed(
+            query.all(),
+            persona=clean_persona,
+            explore_all=explore_all,
+            q=q,
+            category=category,
+            sort_by=(sort_by or "relevance").strip().lower(),
+            user=user,
+            db=db,
+        )
+        total_count = len(all_matching)
+        offset = (page - 1) * limit
+        books = all_matching[offset: offset + limit]
+    else:
+        total_count = query.count()
+        offset = (page - 1) * limit
+        books = query.offset(offset).limit(limit).all()
 
+    has_more = (page * limit) < total_count
     return {
         "data": [
             serialize_book(book, user.id if user else None, db)
@@ -485,8 +626,45 @@ def search_books(
         "total": total_count,
         "page": page,
         "limit": limit,
-        "has_more": has_more
+        "has_more": has_more,
     }
+
+
+# 🔓 Search Books (Public) with Filters, Sorting and Pagination
+@router.get("/books/search")
+def search_books(
+    q: Optional[str] = None,
+    category: Optional[str] = None,
+    min_price: Optional[float] = None,
+    max_price: Optional[float] = None,
+    listing_type: Optional[str] = None,
+    condition: Optional[str] = None,
+    available_only: Optional[bool] = None,
+    sort_by: Optional[str] = "relevance",
+    persona: Optional[str] = None,
+    explore_all: bool = False,
+    page: int = 1,
+    limit: int = 20,
+    db: Session = Depends(get_db),
+    user: Optional[User] = Depends(get_optional_user),
+):
+    return _execute_catalog_query(
+        db=db,
+        user=user,
+        q=q,
+        category=category,
+        min_price=min_price,
+        max_price=max_price,
+        listing_type=listing_type,
+        condition=condition,
+        available_only=available_only,
+        sort_by=sort_by or "relevance",
+        persona=persona,
+        explore_all=explore_all,
+        page=page,
+        limit=limit,
+    )
+
 
 # 🔓 Get Books (Public) with Pagination, Search, Filtering and Sorting
 @router.get("/books")
@@ -502,17 +680,14 @@ def get_catalog(
     available_only: Optional[bool] = None,
     sort_by: Optional[str] = "relevance",
     sortBy: Optional[str] = None,
+    persona: Optional[str] = None,
+    explore_all: bool = False,
     db: Session = Depends(get_db),
-    user: Optional[User] = Depends(get_optional_user)
+    user: Optional[User] = Depends(get_optional_user),
 ):
-    if page < 1:
-        raise HTTPException(status_code=422, detail="page must be >= 1")
-    if limit < 1:
-        raise HTTPException(status_code=422, detail="limit must be >= 1")
-
-    effective_sort = sortBy or sort_by or "relevance"
-    query = _build_book_query(
+    return _execute_catalog_query(
         db=db,
+        user=user,
         q=q,
         category=category,
         min_price=min_price,
@@ -520,23 +695,12 @@ def get_catalog(
         listing_type=listing_type,
         condition=condition,
         available_only=available_only,
-        sort_by=effective_sort
+        sort_by=sortBy or sort_by or "relevance",
+        persona=persona,
+        explore_all=explore_all,
+        page=page,
+        limit=limit,
     )
-    total_count = query.count()
-    offset = (page - 1) * limit
-    books = query.offset(offset).limit(limit).all()
-    has_more = (page * limit) < total_count
-
-    return {
-        "data": [
-            serialize_book(book, user.id if user else None, db)
-            for book in books
-        ],
-        "total": total_count,
-        "page": page,
-        "limit": limit,
-        "has_more": has_more
-    }
 
 # 🔓 Get Related Books (Public)
 @router.get("/books/{book_id}/related")

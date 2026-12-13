@@ -83,7 +83,7 @@ class _OnboardingPersonaPageState extends State<OnboardingPersonaPage> {
       });
 
       final role = _accountType == 'provide' ? UserRole.provider : UserRole.customer;
-      final selectedType = _userType == 'student' ? UserType.student : UserType.reader;
+      final selectedType = _userType == 'student' ? UserType.student : UserType.customer;
       final err = await ApiService.register(
         email: email,
         password: password,
@@ -683,7 +683,7 @@ class _OnboardingPersonaPageState extends State<OnboardingPersonaPage> {
                 isLoading: _isLoading,
                 onPressed: () async {
                   setState(() => _isLoading = true);
-                  final persona = _accountType == 'provide' ? 'provider' : (_userType == 'student' ? 'student' : 'reader');
+                  final persona = _accountType == 'provide' ? 'provider' : (_userType == 'student' ? 'student' : 'customer');
                   await GoogleAuthService.signInWithGoogle(context, personaHint: persona);
                   if (mounted) setState(() => _isLoading = false);
                 },

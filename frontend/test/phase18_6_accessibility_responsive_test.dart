@@ -151,13 +151,13 @@ void main() {
   });
 
   group('Phase 18.6 — Persona Separation & Security Invariants', () {
-    test('Student and Reader personas maintain strict role segregation', () {
+    test('Student and Customer personas maintain strict role segregation', () {
       ApiService.activeExperience = UserType.student;
       expect(ApiService.activeExperience, UserType.student);
-      expect(ApiService.activeExperience == UserType.reader, isFalse);
+      expect(ApiService.activeExperience == UserType.customer, isFalse);
 
-      ApiService.activeExperience = UserType.reader;
-      expect(ApiService.activeExperience, UserType.reader);
+      ApiService.activeExperience = UserType.customer;
+      expect(ApiService.activeExperience, UserType.customer);
       expect(ApiService.activeExperience == UserType.student, isFalse);
     });
 

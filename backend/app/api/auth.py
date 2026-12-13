@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, Header, Request, Form, Ba
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy.orm import Session
 from app.schemas.user import UserCreate
-from app.models.user import User
+from app.models.user import User, normalize_legacy_persona
 from app.models.revoked_token import RevokedToken
 from app.models.order import Order, OrderItem
 from app.models.book import Book
@@ -104,20 +104,52 @@ def register(request: Request, user: UserCreate, background_tasks: BackgroundTas
     if existing_user:
         raise HTTPException(status_code=400, detail="Email already registered")
 
-    role = (user.role or "customer").lower()
-    if role not in ["customer", "provider"]:
+    raw_role = (user.role or "customer").strip().lower()
+    if raw_role not in ["customer", "student", "provider"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Only Customer, Student, and Provider account types are supported. Reading features are included in Customer.",
+        )
+
+    raw_persona_inputs = [
+        getattr(user, "customer_type", None),
+        getattr(user, "persona", None),
+        getattr(user, "user_type", None),
+    ]
+    explicit_personas = [
+        (p.value if hasattr(p, "value") else str(p)).strip().lower()
+        for p in raw_persona_inputs
+        if p is not None and str(p).strip() != ""
+    ]
+    for p_val in explicit_personas:
+        if p_val not in ["customer", "student", "provider"]:
+            raise HTTPException(
+                status_code=400,
+                detail="Only Customer, Student, and Provider account types are supported. Reading features are included in Customer.",
+            )
+
+    explicit_exp = getattr(user, "active_experience", None)
+    if explicit_exp is not None and str(explicit_exp).strip() != "":
+        exp_val = str(explicit_exp).strip().lower()
+        if exp_val not in ["customer", "student", "provider"] or (
+            exp_val == "provider" and raw_role != "provider" and "provider" not in explicit_personas
+        ):
+            raise HTTPException(
+                status_code=400,
+                detail="Only Customer, Student, and Provider account types are supported. Reading features are included in Customer.",
+            )
+
+    if raw_role == "provider" or "provider" in explicit_personas:
+        role = "provider"
+        selected_persona = "customer"
+    elif raw_role == "student" or "student" in explicit_personas:
         role = "customer"
-
-    if role == "customer":
-        selected_persona = user.customer_type or user.persona or user.user_type or "reader"
-        if hasattr(selected_persona, "value"):
-            selected_persona = selected_persona.value
-        if selected_persona not in ["student", "reader", "customer"]:
-            selected_persona = "reader"
+        selected_persona = "student"
     else:
-        selected_persona = None
+        role = "customer"
+        selected_persona = explicit_personas[0] if explicit_personas else "customer"
 
-    active_exp = getattr(user, "active_experience", None) or selected_persona or ("provider" if role == "provider" else "reader")
+    active_exp = selected_persona
     is_prov = (role == "provider")
 
     new_user = User(
@@ -192,7 +224,8 @@ def register(request: Request, user: UserCreate, background_tasks: BackgroundTas
         token_version=user_ver
     )
 
-    customer_type = new_user.user_type if new_user.role == "customer" else None
+    normalized_type = normalize_legacy_persona(new_user.user_type)
+    customer_type = normalized_type if new_user.role == "customer" else None
     return {
         "message": "User registered successfully. Please check your email to verify your account.",
         "access_token": access_token,
@@ -200,9 +233,9 @@ def register(request: Request, user: UserCreate, background_tasks: BackgroundTas
         "refresh_token": refresh_token,
         "role": new_user.role,
         "customer_type": customer_type,
-        "persona": new_user.user_type or ("reader" if new_user.role == "customer" else None),
-        "user_type": new_user.user_type or ("reader" if new_user.role == "customer" else None),
-        "active_experience": new_user.active_experience or selected_persona or "reader",
+        "persona": normalized_type,
+        "user_type": normalized_type,
+        "active_experience": normalized_type,
         "provider_enabled": bool(getattr(new_user, "provider_enabled", False)),
         "provider_status": getattr(new_user, "provider_status", "not_enrolled") or ("active" if is_prov else "not_enrolled"),
         "onboarding_completed": bool(new_user.onboarding_completed)
@@ -599,7 +632,7 @@ async def login_with_otp(request: Request, background_tasks: BackgroundTasks, db
         db.commit()
         db.refresh(user)
 
-    user_persona = getattr(user, "user_type", None) or ("customer" if user.role == "customer" else "provider")
+    user_persona = normalize_legacy_persona(getattr(user, "user_type", None))
     user_ver = getattr(user, "token_version", 1) or 1
     new_refresh_jti = uuid.uuid4().hex
     access_token = create_access_token(
@@ -622,7 +655,7 @@ async def login_with_otp(request: Request, background_tasks: BackgroundTasks, db
         "is_admin": bool(user.is_admin),
         "user_type": user_persona,
         "persona": user_persona,
-        "active_experience": getattr(user, "active_experience", None) or user_persona,
+        "active_experience": user_persona,
         "provider_enabled": bool(getattr(user, "provider_enabled", False)),
         "provider_status": getattr(user, "provider_status", "not_enrolled") or "not_enrolled",
         "name": user.name or user.email,
@@ -676,7 +709,8 @@ def login(request: Request, user_credentials: UserCreate, background_tasks: Back
 
     background_tasks.add_task(send_login_alert_email, user.email, login_time, browser, os_info, client_ip)
 
-    customer_type = user.user_type if user.role == "customer" else None
+    normalized_persona = normalize_legacy_persona(user.user_type)
+    customer_type = normalized_persona if (user.role or "customer") == "customer" else None
     return {
         "id": user.id,
         "email": user.email,
@@ -685,9 +719,9 @@ def login(request: Request, user_credentials: UserCreate, background_tasks: Back
         "role": user.role or "customer",
         "is_admin": bool(user.is_admin),
         "customer_type": customer_type,
-        "user_type": user.user_type or ("reader" if user.role == "customer" else None),
-        "persona": user.user_type or ("reader" if user.role == "customer" else None),
-        "active_experience": user.active_experience or user.user_type or "reader",
+        "user_type": normalized_persona,
+        "persona": normalized_persona,
+        "active_experience": normalized_persona,
         "provider_enabled": bool(getattr(user, "provider_enabled", False)),
         "provider_status": getattr(user, "provider_status", "not_enrolled") or "not_enrolled",
         "onboarding_completed": bool(getattr(user, "onboarding_completed", False)),
@@ -845,7 +879,7 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
         if not user.is_verified:
             user.is_verified = True
             changed = True
-        if body.get("sync_experience") is True and user.role == "customer" and persona_hint in ("customer", "student", "reader"):
+        if body.get("sync_experience") is True and user.role == "customer" and persona_hint in ("customer", "student"):
             user.user_type = persona_hint
             user.active_experience = persona_hint
             changed = True
@@ -869,21 +903,16 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
                 user.is_verified = True
             if avatar_url and not user.avatar_url:
                 user.avatar_url = avatar_url
-            if body.get("sync_experience") is True and user.role == "customer" and persona_hint in ("customer", "student", "reader"):
+            if body.get("sync_experience") is True and user.role == "customer" and persona_hint in ("customer", "student"):
                 user.user_type = persona_hint
                 user.active_experience = persona_hint
             db.commit()
             db.refresh(user)
         else:
             # No existing user found: create exactly one new account
-            # Safe defaults: role is strictly "customer", user_type restricted to "customer", "reader", or "student"
+            # Safe defaults: role is strictly "customer", user_type restricted to "customer" or "student"
             random_pwd = secrets.token_urlsafe(24)
-            if persona_hint == "student":
-                initial_user_type = "student"
-            elif persona_hint == "reader":
-                initial_user_type = "reader"
-            else:
-                initial_user_type = "customer"
+            initial_user_type = "student" if persona_hint == "student" else "customer"
             
             user = User(
                 email=verified_email,
@@ -923,7 +952,8 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
         jti=new_refresh_jti,
         token_version=user_ver
     )
-    customer_type = user.user_type if user.role == "customer" else None
+    normalized_persona = normalize_legacy_persona(user.user_type)
+    customer_type = normalized_persona if (user.role or "customer") == "customer" else None
     
     return {
         "id": user.id,
@@ -933,9 +963,9 @@ async def google_login(request: Request, db: Session = Depends(get_db)):
         "role": user.role or "customer",
         "is_admin": bool(user.is_admin),
         "customer_type": customer_type,
-        "user_type": user.user_type or ("reader" if user.role == "customer" else None),
-        "persona": user.user_type or ("reader" if user.role == "customer" else None),
-        "active_experience": user.active_experience or user.user_type or "reader",
+        "user_type": normalized_persona,
+        "persona": normalized_persona,
+        "active_experience": normalized_persona,
         "provider_enabled": bool(getattr(user, "provider_enabled", False)),
         "provider_status": getattr(user, "provider_status", "not_enrolled") or "not_enrolled",
         "onboarding_completed": bool(getattr(user, "onboarding_completed", False)),
@@ -1290,7 +1320,7 @@ def get_profile(db: Session = Depends(get_db), user: User = Depends(get_current_
                 
     shared_count = db.query(Book).filter(Book.owner_id == user.id).count()
 
-    user_persona = getattr(user, "user_type", "reader") or "reader"
+    user_persona = normalize_legacy_persona(getattr(user, "user_type", None))
 
     return {
         "name": user.name or user.email.split('@')[0].capitalize(),
@@ -1304,7 +1334,7 @@ def get_profile(db: Session = Depends(get_db), user: User = Depends(get_current_
         "role": user.role or "customer",
         "persona": user_persona,
         "user_type": user_persona,
-        "active_experience": getattr(user, "active_experience", None) or user_persona,
+        "active_experience": user_persona,
         "provider_enabled": bool(getattr(user, "provider_enabled", False)),
         "provider_status": getattr(user, "provider_status", "not_enrolled") or "not_enrolled"
     }
@@ -1389,8 +1419,25 @@ from app.schemas.user import PersonaUpdatePayload, PersonaResponse, UserResponse
 
 @router.get("/auth/me", response_model=UserResponse)
 def get_current_user_profile(user: User = Depends(get_current_user)):
-    """Retrieve currently authenticated user details including user_type and onboarding_completed."""
-    return user
+    """Retrieve currently authenticated user details with legacy Reader normalized to Customer."""
+    normalized_type = normalize_legacy_persona(user.user_type)
+    return UserResponse(
+        id=user.id,
+        email=user.email,
+        name=user.name,
+        avatar_url=user.avatar_url,
+        level=user.level or "Standard Reader",
+        role=user.role or "customer",
+        is_admin=bool(user.is_admin),
+        customer_type=normalized_type if (user.role or "customer") == "customer" else None,
+        user_type=normalized_type,
+        persona=normalized_type,
+        active_experience=normalized_type,
+        provider_enabled=bool(getattr(user, "provider_enabled", False)),
+        provider_status=getattr(user, "provider_status", "not_enrolled") or "not_enrolled",
+        onboarding_completed=bool(user.onboarding_completed),
+        join_date=user.join_date or datetime.datetime.utcnow(),
+    )
 
 @router.put("/users/me/persona", response_model=PersonaResponse)
 def update_user_persona(
@@ -1403,7 +1450,7 @@ def update_user_persona(
     db = object_session(user) or SessionLocal()
     selected = payload.persona or payload.user_type or payload.active_experience or "customer"
     selected_val = (selected.value if hasattr(selected, "value") else str(selected)).strip().lower()
-    if selected_val not in ["student", "reader", "customer"]:
+    if selected_val == "reader" or selected_val not in ["student", "customer"]:
         selected_val = "customer"
 
     is_student_eligible = (
@@ -1414,7 +1461,7 @@ def update_user_persona(
     if selected_val == "student" and not is_student_eligible:
         raise HTTPException(
             status_code=403,
-            detail="Access denied. Customer and Reader accounts cannot self-switch into Student mode.",
+            detail="Access denied. Customer accounts cannot self-switch into Student mode.",
         )
 
     if not is_student_eligible:
@@ -1423,12 +1470,13 @@ def update_user_persona(
     user.onboarding_completed = True
     db.commit()
     db.refresh(user)
+    normalized_type = normalize_legacy_persona(user.user_type)
     return PersonaResponse(
         id=user.id,
         email=user.email,
-        user_type=user.user_type,
-        persona=user.user_type,
-        active_experience=user.active_experience or user.user_type,
+        user_type=normalized_type,
+        persona=normalized_type,
+        active_experience=selected_val,
         provider_enabled=bool(user.provider_enabled),
         provider_status=user.provider_status or "not_enrolled",
         onboarding_completed=user.onboarding_completed,
@@ -1448,8 +1496,10 @@ def update_user_experience(
     if not chosen:
         raise HTTPException(status_code=400, detail="Missing experience field ('active_experience', 'experience', or 'persona').")
     exp = chosen.strip().lower()
-    if exp not in ["student", "reader", "customer"]:
-        raise HTTPException(status_code=400, detail="Invalid experience. Must be 'student', 'reader', or 'customer'.")
+    if exp == "reader":
+        exp = "customer"
+    if exp not in ["student", "customer"]:
+        raise HTTPException(status_code=400, detail="Invalid experience. Must be 'student' or 'customer'.")
 
     is_student_eligible = (
         bool(getattr(user, "is_admin", False))
@@ -1459,18 +1509,19 @@ def update_user_experience(
     if exp == "student" and not is_student_eligible:
         raise HTTPException(
             status_code=403,
-            detail="Access denied. Customer and Reader accounts cannot self-switch into Student mode.",
+            detail="Access denied. Customer accounts cannot self-switch into Student mode.",
         )
 
     user.active_experience = exp
     if not is_student_eligible:
-        user.user_type = exp
+        user.user_type = "customer"
     db.commit()
     db.refresh(user)
+    normalized_type = normalize_legacy_persona(user.user_type)
     return {
         "message": f"Experience switched to {exp}.",
         "active_experience": user.active_experience,
-        "user_type": user.user_type,
+        "user_type": normalized_type,
         "provider_enabled": bool(user.provider_enabled),
         "provider_status": user.provider_status or "not_enrolled",
         "onboarding_completed": bool(user.onboarding_completed)
@@ -1481,7 +1532,7 @@ def activate_provider_mode(
     payload: ProviderActivationPayload = None,
     user: User = Depends(get_current_user)
 ):
-    """Activate provider capability for existing student or reader account without creating a second account."""
+    """Activate provider capability for existing account without altering core account persona."""
     from sqlalchemy.orm import object_session
     from app.core.database import SessionLocal
     db = object_session(user) or SessionLocal()
@@ -1494,11 +1545,13 @@ def activate_provider_mode(
             user.address = payload.address
     db.commit()
     db.refresh(user)
+    normalized_type = normalize_legacy_persona(user.user_type)
     return {
         "message": "Provider functionality activated successfully.",
         "provider_enabled": True,
         "provider_status": "active",
-        "active_experience": user.active_experience or user.user_type or "reader",
+        "active_experience": normalized_type,
+        "user_type": normalized_type,
         "role": user.role
     }
 

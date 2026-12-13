@@ -28,7 +28,8 @@ class RemoteCatalogRepository implements CatalogRepository {
       language: json['language'] ?? '',
       isbn: json['isbn'] ?? '',
       isFavorite: json['isFavorite'] ?? false,
-      images: (json['images'] as List?)?.map((e) => e.toString()).toList() ?? [],
+      images:
+          (json['images'] as List?)?.map((e) => e.toString()).toList() ?? [],
     );
   }
 
@@ -39,36 +40,58 @@ class RemoteCatalogRepository implements CatalogRepository {
     int page = 1,
     int limit = 10,
     String? searchQuery,
+    String? persona,
+    bool exploreAll = false,
   }) async {
     final token = ApiService.token;
-    
+
     // Build query parameters
     final Map<String, String> queryParams = {
       'page': page.toString(),
       'limit': limit.toString(),
     };
-    if (category != null && category.isNotEmpty && category != 'All Books') {
+    if (category != null &&
+        category.isNotEmpty &&
+        category != 'All Books' &&
+        category != 'All Academic') {
       queryParams['category'] = category;
     }
     if (searchQuery != null && searchQuery.isNotEmpty) {
       queryParams['q'] = searchQuery;
     }
+    if (sortBy != null && sortBy.isNotEmpty) {
+      queryParams['sort_by'] = sortBy;
+    }
+    if (persona != null && persona.trim().isNotEmpty) {
+      queryParams['persona'] = persona.trim().toLowerCase();
+    }
+    if (exploreAll) {
+      queryParams['explore_all'] = 'true';
+    }
 
-    final uri = Uri.parse("$baseUrl/books").replace(queryParameters: queryParams);
+    final uri = Uri.parse(
+      "$baseUrl/books",
+    ).replace(queryParameters: queryParams);
 
     try {
-      final response = await http.get(
-        uri,
-        headers: token != null ? {"Authorization": "Bearer $token"} : {},
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(
+            uri,
+            headers: token != null ? {"Authorization": "Bearer $token"} : {},
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final List<dynamic> booksJson = data['data'] ?? [];
-        final books = booksJson.map((e) => _mapJsonToBook(e as Map<String, dynamic>)).toList();
+        final books = booksJson
+            .map((e) => _mapJsonToBook(e as Map<String, dynamic>))
+            .toList();
         return Result.success(books);
       } else {
-        return Result.failure(ServerFailure("Failed to load catalog: ${response.statusCode}"));
+        return Result.failure(
+          ServerFailure("Failed to load catalog: ${response.statusCode}"),
+        );
       }
     } catch (e) {
       return Result.failure(ServerFailure(e.toString()));
@@ -78,15 +101,17 @@ class RemoteCatalogRepository implements CatalogRepository {
   @override
   Future<Result<List<String>>> getCategories() async {
     try {
-      final response = await http.get(
-        Uri.parse("$baseUrl/books/categories"),
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(Uri.parse("$baseUrl/books/categories"))
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final List<dynamic> data = json.decode(response.body);
         return Result.success(data.map((e) => e.toString()).toList());
       } else {
-        return Result.failure(ServerFailure("Failed to load categories: ${response.statusCode}"));
+        return Result.failure(
+          ServerFailure("Failed to load categories: ${response.statusCode}"),
+        );
       }
     } catch (e) {
       return Result.failure(ServerFailure(e.toString()));
@@ -97,18 +122,26 @@ class RemoteCatalogRepository implements CatalogRepository {
   Future<Result<List<Book>>> getFeatured() async {
     final token = ApiService.token;
     try {
-      final response = await http.get(
-        Uri.parse("$baseUrl/books/featured"),
-        headers: token != null ? {"Authorization": "Bearer $token"} : {},
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .get(
+            Uri.parse("$baseUrl/books/featured"),
+            headers: token != null ? {"Authorization": "Bearer $token"} : {},
+          )
+          .timeout(const Duration(seconds: 10));
 
       if (response.statusCode == 200) {
         final data = json.decode(response.body);
         final List<dynamic> booksJson = data['data'] ?? [];
-        final books = booksJson.map((e) => _mapJsonToBook(e as Map<String, dynamic>)).toList();
+        final books = booksJson
+            .map((e) => _mapJsonToBook(e as Map<String, dynamic>))
+            .toList();
         return Result.success(books);
       } else {
-        return Result.failure(ServerFailure("Failed to load featured books: ${response.statusCode}"));
+        return Result.failure(
+          ServerFailure(
+            "Failed to load featured books: ${response.statusCode}",
+          ),
+        );
       }
     } catch (e) {
       return Result.failure(ServerFailure(e.toString()));

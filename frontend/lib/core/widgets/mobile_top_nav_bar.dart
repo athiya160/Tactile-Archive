@@ -4,18 +4,40 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../services/api_service.dart';
-import '../services/google_auth_service.dart';
 import '../tokens/app_tokens.dart';
+import 'account_menu.dart';
 import '../../features/cart/presentation/bloc/cart_bloc.dart';
 import '../../features/cart/presentation/bloc/cart_state.dart';
 import 'package:libri_flow/core/design_system/tokens/ds_colors.dart';
 import 'package:libri_flow/core/design_system/tokens/ds_radius.dart';
 
-class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
+class MobileTopNavBar extends StatefulWidget implements PreferredSizeWidget {
   const MobileTopNavBar({super.key});
 
   @override
-  Size get preferredSize => const Size.fromHeight(96);
+  Size get preferredSize => const Size.fromHeight(104);
+
+  @override
+  State<MobileTopNavBar> createState() => _MobileTopNavBarState();
+}
+
+class _MobileTopNavBarState extends State<MobileTopNavBar> {
+  final TextEditingController _searchController = TextEditingController();
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  void _submitMobileSearch(String rawQuery) {
+    final q = rawQuery.trim();
+    if (q.isNotEmpty) {
+      context.go('/browse?search=${Uri.encodeComponent(q)}');
+    } else {
+      context.go('/browse');
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -50,10 +72,17 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
                   Builder(
                     builder: (scaffoldContext) {
                       return IconButton(
-                        icon: const Icon(Icons.menu_rounded, color: Color(0xFF1B1E1B), size: 24),
+                        icon: const Icon(
+                          Icons.menu_rounded,
+                          color: Color(0xFF1B1E1B),
+                          size: 24,
+                        ),
                         tooltip: 'Archive Menu',
                         padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                        constraints: const BoxConstraints(
+                          minWidth: 36,
+                          minHeight: 36,
+                        ),
                         onPressed: () {
                           Scaffold.of(scaffoldContext).openDrawer();
                         },
@@ -68,7 +97,10 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
                       onTap: () => context.go('/'),
                       borderRadius: BorderRadius.circular(8),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(vertical: 4, horizontal: 4),
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 4,
+                          horizontal: 4,
+                        ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
@@ -76,9 +108,17 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
                               width: 28,
                               height: 28,
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF0D697).withValues(alpha: 0.35),
-                                borderRadius: BorderRadius.circular(DSRadius.sm),
-                                border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.6)),
+                                color: const Color(
+                                  0xFFF0D697,
+                                ).withValues(alpha: 0.35),
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.sm,
+                                ),
+                                border: Border.all(
+                                  color: const Color(
+                                    0xFFD4AF37,
+                                  ).withValues(alpha: 0.6),
+                                ),
                               ),
                               alignment: Alignment.center,
                               child: const FaIcon(
@@ -123,56 +163,78 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
                     ),
                   ),
 
-                  // Wishlist
+                  // Saved Books
                   IconButton(
-                    icon: const FaIcon(FontAwesomeIcons.heart, size: 17, color: Color(0xFF1B1E1B)),
-                    tooltip: 'Wishlist',
+                    icon: const FaIcon(
+                      FontAwesomeIcons.heart,
+                      size: 17,
+                      color: Color(0xFF1B1E1B),
+                    ),
+                    tooltip: 'Saved Books',
                     padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+                    constraints: const BoxConstraints(
+                      minWidth: 36,
+                      minHeight: 36,
+                    ),
                     onPressed: () => context.go('/favorites'),
                   ),
 
                   // Cart with Live Badge
-                  BlocBuilder<CartBloc, CartState>(
-                    builder: (context, cartState) {
-                      int count = 0;
-                      if (cartState is CartLoaded) {
-                        count = cartState.cart.items.length;
-                      }
+                  ValueListenableBuilder<bool>(
+                    valueListenable: ApiService.authState,
+                    builder: (context, isLoggedIn, _) {
+                      return BlocBuilder<CartBloc, CartState>(
+                        builder: (context, cartState) {
+                          int count = 0;
+                          if (isLoggedIn && cartState is CartLoaded) {
+                            count = cartState.cart.items.length;
+                          }
 
-                      return Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          IconButton(
-                            icon: const FaIcon(FontAwesomeIcons.cartShopping, size: 17, color: Color(0xFF1B1E1B)),
-                            tooltip: 'Cart',
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-                            onPressed: () => context.go('/cart'),
-                          ),
-                          if (count > 0)
-                            Positioned(
-                              right: 2,
-                              top: 2,
-                              child: Container(
-                                padding: const EdgeInsets.all(3),
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFFE53E3E),
-                                  shape: BoxShape.circle,
+                          return Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              IconButton(
+                                icon: const FaIcon(
+                                  FontAwesomeIcons.cartShopping,
+                                  size: 17,
+                                  color: Color(0xFF1B1E1B),
                                 ),
-                                constraints: const BoxConstraints(minWidth: 16, minHeight: 16),
-                                child: Text(
-                                  count > 9 ? '9+' : '$count',
-                                  textAlign: TextAlign.center,
-                                  style: GoogleFonts.inter(
-                                    color: Colors.white,
-                                    fontSize: 9,
-                                    fontWeight: FontWeight.bold,
+                                tooltip: 'Cart',
+                                padding: EdgeInsets.zero,
+                                constraints: const BoxConstraints(
+                                  minWidth: 36,
+                                  minHeight: 36,
+                                ),
+                                onPressed: () => context.go('/cart'),
+                              ),
+                              if (count > 0)
+                                Positioned(
+                                  right: 2,
+                                  top: 2,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(3),
+                                    decoration: const BoxDecoration(
+                                      color: Color(0xFFE53E3E),
+                                      shape: BoxShape.circle,
+                                    ),
+                                    constraints: const BoxConstraints(
+                                      minWidth: 16,
+                                      minHeight: 16,
+                                    ),
+                                    child: Text(
+                                      count > 9 ? '9+' : '$count',
+                                      textAlign: TextAlign.center,
+                                      style: GoogleFonts.inter(
+                                        color: Colors.white,
+                                        fontSize: 9,
+                                        fontWeight: FontWeight.bold,
+                                      ),
+                                    ),
                                   ),
                                 ),
-                              ),
-                            ),
-                        ],
+                            ],
+                          );
+                        },
                       );
                     },
                   ),
@@ -188,7 +250,10 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
                           onTap: () => context.push('/login'),
                           borderRadius: BorderRadius.circular(20),
                           child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 10,
+                              vertical: 6,
+                            ),
                             decoration: BoxDecoration(
                               color: DSColors.deepForestGreen,
                               borderRadius: BorderRadius.circular(20),
@@ -205,21 +270,27 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
                         );
                       }
 
-                      final initial = (ApiService.userName != null && ApiService.userName!.isNotEmpty)
+                      final initial =
+                          (ApiService.userName != null &&
+                              ApiService.userName!.isNotEmpty)
                           ? ApiService.userName![0].toUpperCase()
                           : 'A';
 
-                      return InkWell(
-                        onTap: () => context.go('/profile'),
-                        borderRadius: BorderRadius.circular(20),
+                      return AccountMenuButton(
+                        key: const ValueKey('mobile_account_menu_button'),
+                        offset: const Offset(0, 40),
                         child: Container(
                           width: 30,
                           height: 30,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFD4AF37).withValues(alpha: 0.2),
+                            color: const Color(
+                              0xFFD4AF37,
+                            ).withValues(alpha: 0.2),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                              color: const Color(
+                                0xFFD4AF37,
+                              ).withValues(alpha: 0.6),
                               width: 1.5,
                             ),
                           ),
@@ -261,21 +332,36 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
                 child: Row(
                   children: [
                     GestureDetector(
-                      onTap: () => context.go('/browse'),
-                      child: const Icon(Icons.search_rounded, color: Color(0xFF6B7280), size: 20),
+                      onTap: () => _submitMobileSearch(_searchController.text),
+                      child: const Icon(
+                        Icons.search_rounded,
+                        color: Color(0xFF6B7280),
+                        size: 20,
+                      ),
                     ),
                     const SizedBox(width: 8),
                     Expanded(
-                      child: GestureDetector(
-                        onTap: () => context.go('/browse'),
-                        child: Text(
-                          'Search books, authors, courses, ISBN...',
-                          style: GoogleFonts.inter(
+                      child: TextField(
+                        controller: _searchController,
+                        textInputAction: TextInputAction.search,
+                        onSubmitted: _submitMobileSearch,
+                        style: GoogleFonts.inter(
+                          color: DSColors.charcoal,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w500,
+                        ),
+                        decoration: InputDecoration(
+                          hintText: 'Search books, authors, subject, ISBN...',
+                          hintStyle: GoogleFonts.inter(
                             color: const Color(0xFF718096),
                             fontSize: 12.5,
                             fontWeight: FontWeight.w400,
                           ),
-                          overflow: TextOverflow.ellipsis,
+                          border: InputBorder.none,
+                          isDense: true,
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 8,
+                          ),
                         ),
                       ),
                     ),
@@ -285,19 +371,30 @@ class MobileTopNavBar extends StatelessWidget implements PreferredSizeWidget {
                       onTap: () => context.push('/shelf-scanner'),
                       borderRadius: BorderRadius.circular(DSRadius.sm),
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 3,
+                        ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFD4AF37).withValues(alpha: 0.12),
+                          color: const Color(
+                            0xFFD4AF37,
+                          ).withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(DSRadius.sm),
                           border: Border.all(
-                            color: const Color(0xFFD4AF37).withValues(alpha: 0.4),
+                            color: const Color(
+                              0xFFD4AF37,
+                            ).withValues(alpha: 0.4),
                             width: 0.8,
                           ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.camera_alt_outlined, color: Color(0xFFB8860B), size: 14),
+                            const Icon(
+                              Icons.camera_alt_outlined,
+                              color: Color(0xFFB8860B),
+                              size: 14,
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               'SCAN',
@@ -330,10 +427,11 @@ class TactileMobileDrawer extends StatelessWidget {
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
     final isAuth = ApiService.isLoggedIn;
-    final userName = isAuth ? (ApiService.userName ?? 'Member') : 'Welcome Visitor';
-    final activeExp = ApiService.activeExperience;
-    final isStudent = isAuth && activeExp == UserType.student;
-    final hasProvider = isAuth && ApiService.providerEnabled;
+    final userName = isAuth
+        ? (ApiService.userName ?? 'Member')
+        : 'Welcome Visitor';
+    final isStudent = isAuth && ApiService.userType == UserType.student;
+    final hasProvider = isAuth && ApiService.isProvider;
 
     return Drawer(
       backgroundColor: const Color(0xFFFDFBF7),
@@ -357,7 +455,9 @@ class TactileMobileDrawer extends StatelessWidget {
                 children: [
                   CircleAvatar(
                     radius: 24,
-                    backgroundColor: const Color(0xFFD69E2E).withValues(alpha: 0.25),
+                    backgroundColor: const Color(
+                      0xFFD69E2E,
+                    ).withValues(alpha: 0.25),
                     child: Text(
                       userName.isNotEmpty ? userName[0].toUpperCase() : 'A',
                       style: GoogleFonts.playfairDisplay(
@@ -383,10 +483,15 @@ class TactileMobileDrawer extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(height: 4),
-                        Row(
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 1.5,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white.withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(4),
@@ -395,8 +500,8 @@ class TactileMobileDrawer extends StatelessWidget {
                                 !isAuth
                                     ? 'Public Archive'
                                     : (isStudent
-                                        ? '🎓 Student Mode'
-                                        : (activeExp == UserType.reader ? '📖 Reader Mode' : '🛍️ Customer Mode')),
+                                          ? 'Student Account'
+                                          : 'Customer Account'),
                                 style: GoogleFonts.inter(
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold,
@@ -404,12 +509,16 @@ class TactileMobileDrawer extends StatelessWidget {
                                 ),
                               ),
                             ),
-                            if (hasProvider) ...[
-                              const SizedBox(width: 6),
+                            if (hasProvider)
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 1.5,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFD69E2E).withValues(alpha: 0.3),
+                                  color: const Color(
+                                    0xFFD69E2E,
+                                  ).withValues(alpha: 0.3),
                                   borderRadius: BorderRadius.circular(4),
                                 ),
                                 child: Text(
@@ -421,7 +530,6 @@ class TactileMobileDrawer extends StatelessWidget {
                                   ),
                                 ),
                               ),
-                            ],
                           ],
                         ),
                       ],
@@ -431,91 +539,49 @@ class TactileMobileDrawer extends StatelessWidget {
               ),
             ),
 
-            // Adaptive Experience Quick-Switch Bar
-            if (isAuth)
-              Container(
-                margin: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: DSColors.deepForestGreen.withValues(alpha: 0.06),
-                  borderRadius: BorderRadius.circular(DSRadius.md),
-                  border: Border.all(color: DSColors.deepForestGreen.withValues(alpha: 0.15)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      activeExp == UserType.student
-                          ? Icons.school_outlined
-                          : (activeExp == UserType.reader ? Icons.auto_stories_outlined : Icons.shopping_bag_outlined),
-                      size: 16,
-                      color: DSColors.deepForestGreen,
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        'Experience: ${activeExp.name.toUpperCase()}',
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: DSColors.deepForestGreen,
-                        ),
-                      ),
-                    ),
-                    PopupMenuButton<UserType>(
-                      tooltip: 'Change Experience',
-                      onSelected: (target) async {
-                        Navigator.pop(context);
-                        await ApiService.switchExperience(target);
-                        if (context.mounted) {
-                          if (target == UserType.student) {
-                            context.go('/student');
-                          } else if (target == UserType.reader) {
-                            context.go('/reader');
-                          } else {
-                            context.go('/');
-                          }
-                        }
-                      },
-                      itemBuilder: (context) => [
-                        const PopupMenuItem(
-                          value: UserType.customer,
-                          child: Text('Customer Experience'),
-                        ),
-                        if (ApiService.userType == UserType.student || ApiService.isAdmin)
-                          const PopupMenuItem(
-                            value: UserType.student,
-                            child: Text('Student Experience'),
-                          ),
-                        const PopupMenuItem(
-                          value: UserType.reader,
-                          child: Text('Reader Experience'),
-                        ),
-                      ],
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: DSColors.deepForestGreen,
-                          borderRadius: BorderRadius.circular(DSRadius.sm),
-                        ),
-                        child: Text(
-                          'Switch',
-                          style: GoogleFonts.inter(
-                            fontSize: 10,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-
-            // Navigation Links
+            // Navigation Links (Unified Marketplace + Role Features; No Role Switchers)
             Expanded(
               child: ListView(
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 children: [
+                  const _DrawerSectionHeader(title: 'Explore The Archive'),
+                  _DrawerItem(
+                    icon: Icons.home_outlined,
+                    label: 'Home',
+                    isActive: location == '/' || location == '/home',
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.go('/');
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.search_outlined,
+                    label: 'Browse Books',
+                    isActive: location == '/browse',
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.go('/browse');
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.category_outlined,
+                    label: 'Categories',
+                    isActive: location == '/categories',
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.go('/categories');
+                    },
+                  ),
+                  _DrawerItem(
+                    icon: Icons.location_on_outlined,
+                    label: 'Exchange Hubs',
+                    isActive: location == '/exchange-map',
+                    onTap: () {
+                      Navigator.pop(context);
+                      context.go('/exchange-map');
+                    },
+                  ),
+                  const Divider(height: 20, indent: 16, endIndent: 16),
                   if (isStudent) ...[
                     // 1. STUDENT ACADEMIC & STUDY TOOLS
                     const _DrawerSectionHeader(title: 'Academic & Study Hub'),
@@ -582,115 +648,36 @@ class TactileMobileDrawer extends StatelessWidget {
                     ),
 
                     const Divider(height: 20, indent: 16, endIndent: 16),
-                    const _DrawerSectionHeader(title: 'Marketplace & Provider Studio'),
-                    _DrawerItem(
-                      icon: Icons.storefront_outlined,
-                      label: 'Peer Marketplace',
-                      isActive: location == '/' || location == '/customer',
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/customer');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.store_outlined,
-                      label: hasProvider ? 'Provider Studio' : 'Become a Provider',
-                      isActive: location.startsWith('/provider'),
-                      badge: hasProvider ? 'STUDIO' : 'JOIN',
-                      badgeColor: DSColors.accentTerracotta,
-                      onTap: () {
-                        Navigator.pop(context);
-                        if (hasProvider) {
+                    if (hasProvider) ...[
+                      const _DrawerSectionHeader(
+                        title: 'Store Management',
+                      ),
+                      _DrawerItem(
+                        icon: Icons.store_outlined,
+                        label: 'Manage Store',
+                        isActive:
+                            location.startsWith('/provider') ||
+                            location.startsWith('/lender'),
+                        badge: 'STORE',
+                        badgeColor: DSColors.accentTerracotta,
+                        onTap: () {
+                          Navigator.pop(context);
                           context.go('/provider');
-                        } else {
-                          context.go('/profile');
-                        }
-                      },
+                        },
+                      ),
+                    ],
+                  ] else ...[
+                    // 2. CUSTOMER MARKETPLACE & READING (NO STUDENT SWITCHER / TOOLS)
+                    const _DrawerSectionHeader(
+                      title: 'Marketplace & Reading',
                     ),
-                  ] else if (activeExp == UserType.customer) ...[
-                    // 2. GENERAL CUSTOMER MARKETPLACE (NO STUDENT CONTROLS)
-                    const _DrawerSectionHeader(title: 'Customer Marketplace'),
                     _DrawerItem(
                       icon: Icons.explore_outlined,
                       label: 'Explore Marketplace',
-                      isActive: location == '/customer' || location == '/',
+                      isActive: location == '/',
                       onTap: () {
                         Navigator.pop(context);
-                        context.go('/customer');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.search_outlined,
-                      label: 'Search Books',
-                      isActive: location == '/browse',
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/browse');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.category_outlined,
-                      label: 'Browse Categories',
-                      isActive: location == '/categories',
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/categories');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.local_shipping_outlined,
-                      label: 'Buy, Rent & Borrow',
-                      isActive: location == '/browse',
-                      badge: 'ALL',
-                      badgeColor: DSColors.secondaryGreen,
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/browse');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.receipt_long_outlined,
-                      label: 'My Orders & Rentals',
-                      isActive: location == '/order-history',
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/order-history');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.store_outlined,
-                      label: hasProvider ? 'Provider Studio' : 'Become a Provider',
-                      isActive: location.startsWith('/provider'),
-                      badge: hasProvider ? 'STUDIO' : 'JOIN',
-                      badgeColor: DSColors.accentTerracotta,
-                      onTap: () {
-                        Navigator.pop(context);
-                        if (hasProvider) {
-                          context.go('/provider');
-                        } else {
-                          context.go('/profile');
-                        }
-                      },
-                    ),
-                  ] else ...[
-                    // 3. READER LIVING BOOKSHELF & DISCOVERY (NO STUDENT SWITCHING)
-                    const _DrawerSectionHeader(title: 'Living Bookshelf & Reading'),
-                    _DrawerItem(
-                      icon: Icons.home_outlined,
-                      label: 'Reading Home',
-                      isActive: location == '/reader' || location == '/',
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/reader');
-                      },
-                    ),
-                    _DrawerItem(
-                      icon: Icons.auto_stories_outlined,
-                      label: 'Browse Archive',
-                      isActive: location == '/browse',
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.go('/browse');
+                        context.go('/');
                       },
                     ),
                     _DrawerItem(
@@ -703,57 +690,46 @@ class TactileMobileDrawer extends StatelessWidget {
                       },
                     ),
                     _DrawerItem(
+                      icon: Icons.auto_awesome_outlined,
+                      label: 'AI Reading Concierge',
+                      isActive: location == '/ai-concierge',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.push('/ai-concierge');
+                      },
+                    ),
+                    _DrawerItem(
                       icon: Icons.military_tech_outlined,
-                      label: 'Reader Passport & Goals',
+                      label: 'Reading Passport & Goals',
                       isActive: location == '/passport',
-                      badge: 'REWARDS',
-                      badgeColor: const Color(0xFF6B46C1),
                       onTap: () {
                         Navigator.pop(context);
                         context.push('/passport');
                       },
                     ),
                     _DrawerItem(
-                      icon: Icons.category_outlined,
-                      label: 'Book Categories',
-                      isActive: location == '/categories',
+                      icon: Icons.receipt_long_outlined,
+                      label: 'My Orders & Rentals',
+                      isActive: location == '/order-history',
                       onTap: () {
                         Navigator.pop(context);
-                        context.go('/categories');
+                        context.go('/order-history');
                       },
                     ),
-                    _DrawerItem(
-                      icon: Icons.store_outlined,
-                      label: hasProvider ? 'Provider Studio' : 'Become a Provider',
-                      isActive: location.startsWith('/provider'),
-                      badge: hasProvider ? 'STUDIO' : 'JOIN',
-                      badgeColor: DSColors.accentTerracotta,
-                      onTap: () {
-                        Navigator.pop(context);
-                        if (hasProvider) {
+                    if (hasProvider)
+                      _DrawerItem(
+                        icon: Icons.store_outlined,
+                        label: 'Manage Store',
+                        isActive:
+                            location.startsWith('/provider') ||
+                            location.startsWith('/lender'),
+                        badge: 'STORE',
+                        badgeColor: DSColors.accentTerracotta,
+                        onTap: () {
+                          Navigator.pop(context);
                           context.go('/provider');
-                        } else {
-                          context.go('/profile');
-                        }
-                      },
-                    ),
-                  ],
-
-                  if (isAuth) ...[
-                    const Divider(height: 20, indent: 16, endIndent: 16),
-                    const _DrawerSectionHeader(title: 'Lender & Provider Hub'),
-                    _DrawerItem(
-                      icon: Icons.storefront_outlined,
-                      label: hasProvider ? 'Lender Operating Hub' : 'Become a Lender / Provider',
-                      isActive: location == '/lender' || location == '/provider',
-                      iconColor: const Color(0xFF2E7D32),
-                      badge: hasProvider ? 'ACTIVE' : 'EARN',
-                      badgeColor: const Color(0xFF2E7D32),
-                      onTap: () {
-                        Navigator.pop(context);
-                        context.push('/lender');
-                      },
-                    ),
+                        },
+                      ),
                   ],
 
                   if (isAuth && ApiService.isAdmin) ...[
@@ -776,36 +752,59 @@ class TactileMobileDrawer extends StatelessWidget {
                   const Divider(height: 20, indent: 16, endIndent: 16),
 
                   // ACCOUNT & SETTINGS
-                  const _DrawerSectionHeader(title: 'Account & Settings'),
-                  _DrawerItem(
-                    icon: Icons.person_outline,
-                    label: isStudent
-                        ? 'Academic Profile'
-                        : (activeExp == UserType.reader ? 'Reader Profile' : 'Customer Profile'),
-                    isActive: location == '/profile',
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.go('/profile');
-                    },
-                  ),
-                  _DrawerItem(
-                    icon: Icons.receipt_long_outlined,
-                    label: 'Activity & Orders',
-                    isActive: location == '/activity' || location == '/order-history',
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.go('/order-history');
-                    },
-                  ),
-                  _DrawerItem(
-                    icon: Icons.settings_outlined,
-                    label: 'Account & Platform Settings',
-                    isActive: location == '/account-settings',
-                    onTap: () {
-                      Navigator.pop(context);
-                      context.go('/account-settings');
-                    },
-                  ),
+                  if (isAuth) ...[
+                    const _DrawerSectionHeader(title: 'Account & Settings'),
+                    _DrawerItem(
+                      icon: Icons.person_outline,
+                      label: 'My Profile',
+                      isActive: location == '/profile',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/profile');
+                      },
+                    ),
+                    _DrawerItem(
+                      icon: Icons.receipt_long_outlined,
+                      label: 'My Orders',
+                      isActive:
+                          location == '/activity' ||
+                          location == '/order-history',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/order-history');
+                      },
+                    ),
+                    _DrawerItem(
+                      icon: Icons.bookmark_outline_rounded,
+                      label: 'Saved Books',
+                      isActive:
+                          location == '/favorites' || location == '/saved',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/favorites');
+                      },
+                    ),
+                    _DrawerItem(
+                      icon: Icons.settings_outlined,
+                      label: 'Account Settings',
+                      isActive: location == '/account-settings',
+                      onTap: () {
+                        Navigator.pop(context);
+                        context.go('/account-settings');
+                      },
+                    ),
+                    if (hasProvider)
+                      _DrawerItem(
+                        icon: Icons.storefront_outlined,
+                        label: 'Manage Store',
+                        isActive:
+                            location == '/provider' || location == '/lender',
+                        onTap: () {
+                          Navigator.pop(context);
+                          context.go('/provider');
+                        },
+                      ),
+                  ],
                   _DrawerItem(
                     icon: Icons.info_outline,
                     label: 'About The Tactile Archive',
@@ -840,8 +839,13 @@ class TactileMobileDrawer extends StatelessWidget {
               ),
               child: isAuth
                   ? ListTile(
+                      key: const ValueKey('mobile_drawer_sign_out_button'),
                       contentPadding: EdgeInsets.zero,
-                      leading: const Icon(Icons.logout, color: Color(0xFFE53E3E), size: 20),
+                      leading: const Icon(
+                        Icons.logout,
+                        color: Color(0xFFE53E3E),
+                        size: 20,
+                      ),
                       title: Text(
                         'Sign Out',
                         style: GoogleFonts.inter(
@@ -851,11 +855,12 @@ class TactileMobileDrawer extends StatelessWidget {
                         ),
                       ),
                       onTap: () async {
+                        final router = GoRouter.of(context);
                         Navigator.pop(context);
-                        await GoogleAuthService.signOut();
-                        if (context.mounted) {
-                          context.go('/');
-                        }
+                        await AccountSessionActions.signOut(
+                          context,
+                          routerOverride: router,
+                        );
                       },
                     )
                   : Row(
@@ -868,15 +873,21 @@ class TactileMobileDrawer extends StatelessWidget {
                             },
                             style: OutlinedButton.styleFrom(
                               foregroundColor: DSColors.deepForestGreen,
-                              side: const BorderSide(color: DSColors.deepForestGreen),
+                              side: const BorderSide(
+                                color: DSColors.deepForestGreen,
+                              ),
                               minimumSize: const Size(0, 44),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(DSRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.md,
+                                ),
                               ),
                             ),
                             child: Text(
                               'Sign In',
-                              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
@@ -892,12 +903,16 @@ class TactileMobileDrawer extends StatelessWidget {
                               foregroundColor: Colors.white,
                               minimumSize: const Size(0, 44),
                               shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(DSRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.md,
+                                ),
                               ),
                             ),
                             child: Text(
                               'Get Started',
-                              style: GoogleFonts.inter(fontWeight: FontWeight.bold),
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ),
                         ),
@@ -970,17 +985,23 @@ class _DrawerItem extends StatelessWidget {
           style: GoogleFonts.inter(
             fontSize: 13.5,
             fontWeight: isActive ? FontWeight.w700 : FontWeight.w500,
-            color: isActive ? DSColors.deepForestGreen : const Color(0xFF2D3748),
+            color: isActive
+                ? DSColors.deepForestGreen
+                : const Color(0xFF2D3748),
           ),
         ),
         trailing: badge != null
             ? Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: (badgeColor ?? DSColors.accentTerracotta).withValues(alpha: 0.12),
+                  color: (badgeColor ?? DSColors.accentTerracotta).withValues(
+                    alpha: 0.12,
+                  ),
                   borderRadius: BorderRadius.circular(4),
                   border: Border.all(
-                    color: (badgeColor ?? DSColors.accentTerracotta).withValues(alpha: 0.3),
+                    color: (badgeColor ?? DSColors.accentTerracotta).withValues(
+                      alpha: 0.3,
+                    ),
                     width: 0.8,
                   ),
                 ),
@@ -995,7 +1016,9 @@ class _DrawerItem extends StatelessWidget {
                 ),
               )
             : null,
-        tileColor: isActive ? DSColors.deepForestGreen.withValues(alpha: 0.08) : Colors.transparent,
+        tileColor: isActive
+            ? DSColors.deepForestGreen.withValues(alpha: 0.08)
+            : Colors.transparent,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
         onTap: onTap,
       ),

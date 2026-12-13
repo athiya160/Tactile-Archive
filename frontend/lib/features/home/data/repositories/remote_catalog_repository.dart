@@ -50,6 +50,8 @@ class RemoteCatalogRepository implements CatalogRepository {
     int page = 1,
     int limit = 10,
     String? searchQuery,
+    String? persona,
+    bool exploreAll = false,
   }) async {
     try {
       final String path = (searchQuery != null && searchQuery.trim().isNotEmpty)
@@ -67,6 +69,9 @@ class RemoteCatalogRepository implements CatalogRepository {
             'page': page,
             'limit': limit,
           },
+          if (persona != null && persona.trim().isNotEmpty)
+            'persona': persona.trim().toLowerCase(),
+          if (exploreAll) 'explore_all': 'true',
         },
       );
       if (response != null && response['data'] is List) {

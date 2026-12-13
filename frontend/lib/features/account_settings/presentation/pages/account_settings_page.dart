@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:libri_flow/core/design_system/design_system.dart';
+import 'package:libri_flow/core/widgets/account_menu.dart';
 import 'package:libri_flow/features/account_settings/presentation/bloc/settings_bloc.dart';
 import 'package:libri_flow/features/account_settings/presentation/widgets/notification_toggle_row.dart';
 import 'package:libri_flow/features/account_settings/presentation/widgets/profile_avatar_upload.dart';
@@ -15,11 +16,15 @@ class AccountSettingsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (!ApiService.isLoggedIn) {
+      return AccountSessionActions.buildSignedOutGuard(
+        context,
+        title: 'Account Settings',
+      );
+    }
     return const Scaffold(
       backgroundColor: DSColors.background,
-      body: SafeArea(
-        child: AccountSettingsView(),
-      ),
+      body: SafeArea(child: AccountSettingsView()),
     );
   }
 }
@@ -53,7 +58,8 @@ class AccountSettingsView extends StatelessWidget {
           return const Center(child: CircularProgressIndicator());
         }
 
-        final settings = state.currentSettings ??
+        final settings =
+            state.currentSettings ??
             state.initialSettings ??
             SettingsBloc.defaultSettings;
 
@@ -65,177 +71,183 @@ class AccountSettingsView extends StatelessWidget {
               right: DSSpacing.lg,
               bottom: DSSpacing.xl,
             ),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 600),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      IconButton(
-                        icon: const Icon(
-                          Icons.arrow_back,
-                          color: DSColors.textDark,
-                        ),
-                        onPressed: () {
-                          if (context.canPop()) {
-                            context.pop();
-                          } else {
-                            context.go('/profile');
-                          }
-                        },
-                      ),
-                      const SizedBox(width: DSSpacing.sm),
-                      Text(
-                        'Account Settings',
-                        style: Theme.of(context).textTheme.headlineMedium,
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: DSSpacing.xl),
-
-                  // 🔄 Platform Experience Mode Section
-                  _buildPlatformExperienceSection(context),
-                  const SizedBox(height: 36),
-
-                  // 🏪 Provider Capabilities Section
-                  _buildProviderCapabilitiesSection(context),
-                  const SizedBox(height: 36),
-                  // Personal Profile Section
-                  Text(
-                    'Personal Profile',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: DSSpacing.xl),
-                  Center(
-                    child: ProfileAvatarUpload(
-                      avatarUrl: settings.avatarUrl,
-                      onEditPressed: (imageSource) {
-                        context.read<SettingsBloc>().add(
-                          AvatarUploadPressed(imageSource),
-                        );
-                      },
-                    ),
-                  ),
-                  const SizedBox(height: DSSpacing.xl),
-                  _buildInputFields(context, settings),
-                  const SizedBox(height: 48),
-
-                  // Security Settings Section
-                  Text(
-                    'Security Settings',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: DSSpacing.sm),
-                  Container(
-                    height: 1,
-                    width: double.infinity,
-                    color: DSColors.borderLight.withValues(alpha: 0.3),
-                  ),
-                  const SizedBox(height: DSSpacing.lg),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: DSColors.surface,
-                      borderRadius: BorderRadius.circular(DSRadius.lg),
-                      border: Border.all(color: DSColors.borderLight.withValues(alpha: 0.2)),
-                    ),
-                    padding: const EdgeInsets.all(DSSpacing.lg),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 600),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'Password',
-                                style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                      fontWeight: FontWeight.w600,
-                                      color: DSColors.textDark,
-                                    ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Update your password to keep your account secure.',
-                                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                      color: DSColors.textLight,
-                                    ),
-                              ),
-                            ],
+                        IconButton(
+                          icon: const Icon(
+                            Icons.arrow_back,
+                            color: DSColors.textDark,
                           ),
-                        ),
-                        DSButton(
-                          text: 'Change',
-                          variant: DSButtonVariant.secondary,
                           onPressed: () {
-                            showDialog(
-                              context: context,
-                              builder: (_) => BlocProvider.value(
-                                value: context.read<SettingsBloc>(),
-                                child: const ChangePasswordDialog(),
-                              ),
-                            );
+                            if (context.canPop()) {
+                              context.pop();
+                            } else {
+                              context.go('/profile');
+                            }
                           },
+                        ),
+                        const SizedBox(width: DSSpacing.sm),
+                        Text(
+                          'Account Settings',
+                          style: Theme.of(context).textTheme.headlineMedium,
                         ),
                       ],
                     ),
-                  ),
-                  const SizedBox(height: 48),
+                    const SizedBox(height: DSSpacing.xl),
 
-                  // Notification Preferences Section
-                  Text(
-                    'Notification Preferences',
-                    style: Theme.of(context).textTheme.headlineSmall,
-                  ),
-                  const SizedBox(height: DSSpacing.sm),
-                  Container(
-                    height: 1,
-                    width: double.infinity,
-                    color: DSColors.borderLight.withValues(alpha: 0.3),
-                  ),
-                  const SizedBox(height: DSSpacing.lg),
-                  _buildNotificationToggles(context, settings),
-                  const SizedBox(height: DSSpacing.xxl),
+                    // 🔄 Platform Experience Mode Section
+                    _buildPlatformExperienceSection(context),
+                    const SizedBox(height: 36),
 
-                  // Actions
-                  SizedBox(
-                    width: double.infinity,
-                    child: DSButton(
-                      text: state.status == SettingsStatus.loading
-                          ? 'Updating...'
-                          : 'Update Settings',
-                      onPressed: state.status == SettingsStatus.loading
-                          ? null
-                          : () => context.read<SettingsBloc>().add(
-                              SettingsSavePressed(),
-                            ),
+                    // 🏪 Provider Capabilities Section
+                    _buildProviderCapabilitiesSection(context),
+                    const SizedBox(height: 36),
+                    // Personal Profile Section
+                    Text(
+                      'Personal Profile',
+                      style: Theme.of(context).textTheme.headlineSmall,
                     ),
-                  ),
-                  const SizedBox(height: DSSpacing.md),
-                  SizedBox(
-                    width: double.infinity,
-                    child: DSButton(
-                      text: 'Discard Changes',
-                      variant: DSButtonVariant.secondary,
-                      onPressed: state.status == SettingsStatus.loading
-                          ? null
-                          : () => context.read<SettingsBloc>().add(
-                              SettingsDiscardPressed(),
-                            ),
+                    const SizedBox(height: DSSpacing.xl),
+                    Center(
+                      child: ProfileAvatarUpload(
+                        avatarUrl: settings.avatarUrl,
+                        onEditPressed: (imageSource) {
+                          context.read<SettingsBloc>().add(
+                            AvatarUploadPressed(imageSource),
+                          );
+                        },
+                      ),
                     ),
-                  ),
-                  const SizedBox(height: 48),
+                    const SizedBox(height: DSSpacing.xl),
+                    _buildInputFields(context, settings),
+                    const SizedBox(height: 48),
 
-                  // ⚠️ Danger Zone / Account Deletion Section
-                  _buildDangerZoneSection(context),
-                ],
+                    // Security Settings Section
+                    Text(
+                      'Security Settings',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: DSSpacing.sm),
+                    Container(
+                      height: 1,
+                      width: double.infinity,
+                      color: DSColors.borderLight.withValues(alpha: 0.3),
+                    ),
+                    const SizedBox(height: DSSpacing.lg),
+                    Container(
+                      decoration: BoxDecoration(
+                        color: DSColors.surface,
+                        borderRadius: BorderRadius.circular(DSRadius.lg),
+                        border: Border.all(
+                          color: DSColors.borderLight.withValues(alpha: 0.2),
+                        ),
+                      ),
+                      padding: const EdgeInsets.all(DSSpacing.lg),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Password',
+                                  style: Theme.of(context).textTheme.titleMedium
+                                      ?.copyWith(
+                                        fontWeight: FontWeight.w600,
+                                        color: DSColors.textDark,
+                                      ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  'Update your password to keep your account secure.',
+                                  style: Theme.of(context).textTheme.bodySmall
+                                      ?.copyWith(color: DSColors.textLight),
+                                ),
+                              ],
+                            ),
+                          ),
+                          DSButton(
+                            text: 'Change',
+                            variant: DSButtonVariant.secondary,
+                            onPressed: () {
+                              showDialog(
+                                context: context,
+                                builder: (_) => BlocProvider.value(
+                                  value: context.read<SettingsBloc>(),
+                                  child: const ChangePasswordDialog(),
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 48),
+
+                    // Notification Preferences Section
+                    Text(
+                      'Notification Preferences',
+                      style: Theme.of(context).textTheme.headlineSmall,
+                    ),
+                    const SizedBox(height: DSSpacing.sm),
+                    Container(
+                      height: 1,
+                      width: double.infinity,
+                      color: DSColors.borderLight.withValues(alpha: 0.3),
+                    ),
+                    const SizedBox(height: DSSpacing.lg),
+                    _buildNotificationToggles(context, settings),
+                    const SizedBox(height: DSSpacing.xxl),
+
+                    // Actions
+                    SizedBox(
+                      width: double.infinity,
+                      child: DSButton(
+                        text: state.status == SettingsStatus.loading
+                            ? 'Updating...'
+                            : 'Update Settings',
+                        onPressed: state.status == SettingsStatus.loading
+                            ? null
+                            : () => context.read<SettingsBloc>().add(
+                                SettingsSavePressed(),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: DSSpacing.md),
+                    SizedBox(
+                      width: double.infinity,
+                      child: DSButton(
+                        text: 'Discard Changes',
+                        variant: DSButtonVariant.secondary,
+                        onPressed: state.status == SettingsStatus.loading
+                            ? null
+                            : () => context.read<SettingsBloc>().add(
+                                SettingsDiscardPressed(),
+                              ),
+                      ),
+                    ),
+                    const SizedBox(height: 36),
+
+                    // 🚪 Session / Sign Out Section
+                    _buildSignOutSection(context),
+                    const SizedBox(height: 36),
+
+                    // ⚠️ Danger Zone / Account Deletion Section
+                    _buildDangerZoneSection(context),
+                  ],
+                ),
               ),
             ),
           ),
-        ),
-      );
-    },
+        );
+      },
     );
   }
 
@@ -343,314 +355,107 @@ class AccountSettingsView extends StatelessWidget {
   }
 
   Widget _buildPlatformExperienceSection(BuildContext context) {
-    return ValueListenableBuilder<UserType>(
-      valueListenable: ApiService.experienceState,
-      builder: (context, activeExp, _) {
-        final isStudent = activeExp == UserType.student;
-        final isCustomer = activeExp == UserType.customer;
-        final isReader = activeExp == UserType.reader;
-        final canUseStudentMode = ApiService.userType == UserType.student || ApiService.isAdmin;
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ApiService.userTypeState,
+        ApiService.providerState,
+      ]),
+      builder: (context, _) {
+        final isStudent = ApiService.userType == UserType.student;
+        final isApprovedProvider = ApiService.isProvider;
+        final accountTitle = isApprovedProvider
+            ? 'Provider Account'
+            : (isStudent ? 'Student Account' : 'Customer Account');
+        final accountDescription = isStudent
+            ? 'Academic textbook discovery, semester planning, study tools, and full Explore All marketplace access.'
+            : 'Complete marketplace shopping for buying, renting, and borrowing, plus your Living Bookshelf and reading concierge.';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Text(
-              'Platform Experience',
+              'Account Type',
               style: Theme.of(context).textTheme.headlineSmall,
             ),
             const SizedBox(height: DSSpacing.xs),
             Text(
-              'Select how The Tactile Archive adapts to you. All orders, saved items, and account history are seamlessly preserved.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: DSColors.textLight,
-                  ),
+              'Your account features are tailored to your verified account type. Orders, saved books, and library history remain in sync.',
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: DSColors.textLight),
             ),
             const SizedBox(height: DSSpacing.lg),
             Container(
+              padding: const EdgeInsets.all(DSSpacing.lg),
               decoration: BoxDecoration(
                 color: DSColors.surface,
                 borderRadius: BorderRadius.circular(DSRadius.lg),
-                border: Border.all(color: DSColors.borderLight.withValues(alpha: 0.2)),
+                border: Border.all(
+                  color: DSColors.primary.withValues(alpha: 0.3),
+                ),
               ),
-              child: Column(
+              child: Row(
                 children: [
-                  // Customer Experience Row
-                  InkWell(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(DSRadius.lg)),
-                    onTap: isCustomer
-                        ? null
-                        : () async {
-                            final success = await ApiService.switchExperience(UserType.customer);
-                            if (success && context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Switched to Customer Marketplace experience.'),
-                                  backgroundColor: DSColors.primary,
-                                ),
-                              );
-                            }
-                          },
-                    child: Padding(
-                      padding: const EdgeInsets.all(DSSpacing.lg),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: isCustomer ? DSColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.shopping_bag_outlined,
-                              color: isCustomer ? DSColors.primary : DSColors.textLight,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: DSSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      'Customer Experience',
-                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: DSColors.textDark,
-                                          ),
-                                    ),
-                                    if (isCustomer) ...[
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: DSColors.primary,
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          'ACTIVE',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Browse, buy, rent, borrow, and exchange physical books across the full marketplace.',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: DSColors.textLight,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: DSSpacing.sm),
-                          Radio<UserType>(
-                            value: UserType.customer,
-                            groupValue: activeExp,
-                            activeColor: DSColors.primary,
-                            onChanged: (val) async {
-                              if (val != null && val != activeExp) {
-                                await ApiService.switchExperience(val);
-                              }
-                            },
-                          ),
-                        ],
-                      ),
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: DSColors.primary.withValues(alpha: 0.1),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(
+                      isStudent
+                          ? Icons.school_outlined
+                          : (isApprovedProvider
+                                ? Icons.storefront_outlined
+                                : Icons.shopping_bag_outlined),
+                      color: DSColors.primary,
+                      size: 24,
                     ),
                   ),
-                  if (canUseStudentMode) ...[
-                    _buildDivider(),
-                    // Student Experience Row (Student accounts only)
-                    InkWell(
-                      onTap: isStudent
-                          ? null
-                          : () async {
-                              final success = await ApiService.switchExperience(UserType.student);
-                              if (success && context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(
-                                    content: Text('Switched to Student Experience! Academic tools activated.'),
-                                    backgroundColor: DSColors.primary,
-                                  ),
-                                );
-                              }
-                            },
-                      child: Padding(
-                        padding: const EdgeInsets.all(DSSpacing.lg),
-                        child: Row(
+                  const SizedBox(width: DSSpacing.md),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
                           children: [
+                            Text(
+                              accountTitle,
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.bold,
+                                    color: DSColors.textDark,
+                                  ),
+                            ),
+                            const SizedBox(width: 8),
                             Container(
-                              width: 44,
-                              height: 44,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: isStudent ? DSColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(12),
+                                color: DSColors.primary,
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              child: Icon(
-                                Icons.school_outlined,
-                                color: isStudent ? DSColors.primary : DSColors.textLight,
-                                size: 24,
+                              child: Text(
+                                'ACTIVE',
+                                style: GoogleFonts.inter(
+                                  fontSize: 9,
+                                  fontWeight: FontWeight.bold,
+                                  color: Colors.white,
+                                ),
                               ),
-                            ),
-                            const SizedBox(width: DSSpacing.md),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        'Student Experience',
-                                        style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                              fontWeight: FontWeight.bold,
-                                              color: DSColors.textDark,
-                                            ),
-                                      ),
-                                      if (isStudent) ...[
-                                        const SizedBox(width: 8),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                          decoration: BoxDecoration(
-                                            color: DSColors.primary,
-                                            borderRadius: BorderRadius.circular(10),
-                                          ),
-                                          child: Text(
-                                            'ACTIVE',
-                                            style: GoogleFonts.inter(
-                                              fontSize: 9,
-                                              fontWeight: FontWeight.bold,
-                                              color: Colors.white,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    'Optimized for coursework, semester planning, syllabus tools, textbook discovery & AI study.',
-                                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                          color: DSColors.textLight,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: DSSpacing.sm),
-                            Radio<UserType>(
-                              value: UserType.student,
-                              groupValue: activeExp,
-                              activeColor: DSColors.primary,
-                              onChanged: (val) async {
-                                if (val != null && val != activeExp) {
-                                  await ApiService.switchExperience(val);
-                                }
-                              },
                             ),
                           ],
                         ),
-                      ),
-                    ),
-                  ],
-                  _buildDivider(),
-                  // Reader Experience Row
-                  InkWell(
-                    borderRadius: const BorderRadius.vertical(bottom: Radius.circular(DSRadius.lg)),
-                    onTap: isReader
-                        ? null
-                        : () async {
-                            final success = await ApiService.switchExperience(UserType.reader);
-                            if (success && context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text('Switched to Reader Experience! Bookshelf & reading goals active.'),
-                                  backgroundColor: DSColors.primary,
-                                ),
-                              );
-                            }
-                          },
-                    child: Padding(
-                      padding: const EdgeInsets.all(DSSpacing.lg),
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: isReader ? DSColors.primary.withValues(alpha: 0.1) : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Icon(
-                              Icons.auto_stories_outlined,
-                              color: isReader ? DSColors.primary : DSColors.textLight,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: DSSpacing.md),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Text(
-                                      'Reader Experience',
-                                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                                            fontWeight: FontWeight.bold,
-                                            color: DSColors.textDark,
-                                          ),
-                                    ),
-                                    if (isReader) ...[
-                                      const SizedBox(width: 8),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: DSColors.primary,
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Text(
-                                          'ACTIVE',
-                                          style: GoogleFonts.inter(
-                                            fontSize: 9,
-                                            fontWeight: FontWeight.bold,
-                                            color: Colors.white,
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  ],
-                                ),
-                                const SizedBox(height: 4),
-                                Text(
-                                  'Focused on personal reading, Living Bookshelf, reading goals, AI concierge & literary discovery.',
-                                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                        color: DSColors.textLight,
-                                      ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: DSSpacing.sm),
-                          Radio<UserType>(
-                            value: UserType.reader,
-                            groupValue: activeExp,
-                            activeColor: DSColors.primary,
-                            onChanged: (val) async {
-                              if (val != null && val != activeExp) {
-                                await ApiService.switchExperience(val);
-                              }
-                            },
-                          ),
-                        ],
-                      ),
+                        const SizedBox(height: 4),
+                        Text(
+                          accountDescription,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: DSColors.textLight),
+                        ),
+                      ],
                     ),
                   ),
                 ],
@@ -663,9 +468,13 @@ class AccountSettingsView extends StatelessWidget {
   }
 
   Widget _buildProviderCapabilitiesSection(BuildContext context) {
-    return ValueListenableBuilder<bool>(
-      valueListenable: ApiService.providerState,
-      builder: (context, enabled, _) {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ApiService.providerState,
+        ApiService.roleState,
+      ]),
+      builder: (context, _) {
+        final bool enabled = ApiService.isProvider;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -676,9 +485,9 @@ class AccountSettingsView extends StatelessWidget {
             const SizedBox(height: DSSpacing.xs),
             Text(
               'Enable marketplace selling and lending directly on your account. No separate login needed.',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: DSColors.textLight,
-                  ),
+              style: Theme.of(
+                context,
+              ).textTheme.bodySmall?.copyWith(color: DSColors.textLight),
             ),
             const SizedBox(height: DSSpacing.lg),
             Container(
@@ -686,7 +495,9 @@ class AccountSettingsView extends StatelessWidget {
                 color: DSColors.surface,
                 borderRadius: BorderRadius.circular(DSRadius.lg),
                 border: Border.all(
-                  color: enabled ? const Color(0xFFD4AF37).withValues(alpha: 0.5) : DSColors.borderLight.withValues(alpha: 0.2),
+                  color: enabled
+                      ? const Color(0xFFD4AF37).withValues(alpha: 0.5)
+                      : DSColors.borderLight.withValues(alpha: 0.2),
                 ),
               ),
               padding: const EdgeInsets.all(DSSpacing.lg),
@@ -696,12 +507,16 @@ class AccountSettingsView extends StatelessWidget {
                     width: 44,
                     height: 44,
                     decoration: BoxDecoration(
-                      color: enabled ? const Color(0xFFFFFBEB) : const Color(0xFFF1F5F9),
+                      color: enabled
+                          ? const Color(0xFFFFFBEB)
+                          : const Color(0xFFF1F5F9),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
                       Icons.storefront_outlined,
-                      color: enabled ? const Color(0xFFB45309) : DSColors.textLight,
+                      color: enabled
+                          ? const Color(0xFFB45309)
+                          : DSColors.textLight,
                       size: 24,
                     ),
                   ),
@@ -710,20 +525,30 @@ class AccountSettingsView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
+                        Wrap(
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          spacing: 8,
+                          runSpacing: 4,
                           children: [
                             Text(
-                              enabled ? 'Provider Mode Active' : 'Provider Mode Inactive',
-                              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                              enabled
+                                  ? 'Provider Mode Active'
+                                  : 'Provider Mode Inactive',
+                              style: Theme.of(context).textTheme.titleMedium
+                                  ?.copyWith(
                                     fontWeight: FontWeight.w600,
                                     color: DSColors.textDark,
                                   ),
                             ),
-                            const SizedBox(width: 8),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 6,
+                                vertical: 2,
+                              ),
                               decoration: BoxDecoration(
-                                color: enabled ? const Color(0xFFC6F6D5) : const Color(0xFFEDF2F7),
+                                color: enabled
+                                    ? const Color(0xFFC6F6D5)
+                                    : const Color(0xFFEDF2F7),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -731,7 +556,9 @@ class AccountSettingsView extends StatelessWidget {
                                 style: GoogleFonts.inter(
                                   fontSize: 9,
                                   fontWeight: FontWeight.bold,
-                                  color: enabled ? const Color(0xFF22543D) : const Color(0xFF4A5568),
+                                  color: enabled
+                                      ? const Color(0xFF22543D)
+                                      : const Color(0xFF4A5568),
                                 ),
                               ),
                             ),
@@ -742,26 +569,29 @@ class AccountSettingsView extends StatelessWidget {
                           enabled
                               ? 'You can list books for sale, rent out copies, and manage inventory.'
                               : 'Activate provider mode to list and rent books to fellow students and readers.',
-                          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                                color: DSColors.textLight,
-                              ),
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: DSColors.textLight),
                         ),
                       ],
                     ),
                   ),
                   const SizedBox(width: DSSpacing.md),
                   DSButton(
-                    text: enabled ? 'Open Hub' : 'Activate',
-                    variant: enabled ? DSButtonVariant.secondary : DSButtonVariant.primary,
+                    text: enabled ? 'Manage Store' : 'Activate',
+                    variant: enabled
+                        ? DSButtonVariant.secondary
+                        : DSButtonVariant.primary,
                     onPressed: () async {
-                      if (enabled) {
+                      if (enabled && ApiService.isProvider) {
                         context.push('/provider');
                       } else {
                         final success = await ApiService.activateProvider();
                         if (success && context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
                             const SnackBar(
-                              content: Text('🎉 Provider Mode Activated! You can now list books.'),
+                              content: Text(
+                                '🎉 Provider Mode Activated! You can now list books.',
+                              ),
                               backgroundColor: DSColors.primary,
                             ),
                           );
@@ -778,31 +608,87 @@ class AccountSettingsView extends StatelessWidget {
     );
   }
 
+  Widget _buildSignOutSection(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: DSColors.surface,
+        borderRadius: BorderRadius.circular(DSRadius.lg),
+        border: Border.all(color: DSColors.borderLight.withValues(alpha: 0.25)),
+      ),
+      padding: const EdgeInsets.all(DSSpacing.lg),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Account Session',
+                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                    color: DSColors.textDark,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Sign out of your account on this device and return to the public marketplace.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: DSColors.textLight),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: DSSpacing.md),
+          OutlinedButton.icon(
+            key: const ValueKey('account_settings_sign_out_button'),
+            onPressed: () => AccountSessionActions.signOut(context),
+            icon: const Icon(Icons.logout, color: Color(0xFFDC2626), size: 18),
+            label: Text(
+              'Sign Out',
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFFDC2626),
+              ),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: Color(0xFFFCA5A5)),
+              backgroundColor: const Color(0xFFFEF2F2),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(DSRadius.md),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildDangerZoneSection(BuildContext context) {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Danger Zone',
-          style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                color: const Color(0xFFDC2626),
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.headlineSmall?.copyWith(color: const Color(0xFFDC2626)),
         ),
         const SizedBox(height: DSSpacing.xs),
         Text(
           'Actions here are irreversible. Please proceed with caution.',
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: DSColors.textLight,
-              ),
+          style: Theme.of(
+            context,
+          ).textTheme.bodySmall?.copyWith(color: DSColors.textLight),
         ),
         const SizedBox(height: DSSpacing.md),
         Container(
           decoration: BoxDecoration(
             color: const Color(0xFFFEF2F2),
             borderRadius: BorderRadius.circular(DSRadius.lg),
-            border: Border.all(
-              color: const Color(0xFFFCA5A5),
-            ),
+            border: Border.all(color: const Color(0xFFFCA5A5)),
           ),
           padding: const EdgeInsets.all(DSSpacing.lg),
           child: Column(
@@ -819,9 +705,9 @@ class AccountSettingsView extends StatelessWidget {
                   Text(
                     'Delete Account',
                     style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF991B1B),
-                        ),
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF991B1B),
+                    ),
                   ),
                 ],
               ),
@@ -829,18 +715,18 @@ class AccountSettingsView extends StatelessWidget {
               Text(
                 'Permanently close your account, purge your profile, saved addresses, reading goals, and cart. Active provider book listings will be delisted immediately.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: const Color(0xFF7F1D1D),
-                      height: 1.5,
-                    ),
+                  color: const Color(0xFF7F1D1D),
+                  height: 1.5,
+                ),
               ),
               const SizedBox(height: DSSpacing.xs),
               Text(
                 '• Note: Active rentals or unfulfilled orders must be completed first.\n• Historical financial records will be retained in anonymized form for statutory tax and audit compliance.',
                 style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: const Color(0xFF991B1B),
-                      fontSize: 11,
-                      height: 1.4,
-                    ),
+                  color: const Color(0xFF991B1B),
+                  fontSize: 11,
+                  height: 1.4,
+                ),
               ),
               const SizedBox(height: DSSpacing.lg),
               SizedBox(
@@ -863,7 +749,8 @@ class AccountSettingsView extends StatelessWidget {
                       fontWeight: FontWeight.w600,
                     ),
                   ),
-                  onPressed: () => _showDeleteAccountConfirmationDialog(context),
+                  onPressed: () =>
+                      _showDeleteAccountConfirmationDialog(context),
                 ),
               ),
             ],
@@ -931,14 +818,15 @@ class AccountSettingsView extends StatelessWidget {
                           borderRadius: BorderRadius.circular(8),
                         ),
                         errorText: localError,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 12,
+                        ),
                       ),
                     ),
                     if (isSubmitting) ...[
                       const SizedBox(height: 16),
-                      const Center(
-                        child: CircularProgressIndicator(),
-                      ),
+                      const Center(child: CircularProgressIndicator()),
                     ],
                   ],
                 ),
@@ -970,7 +858,8 @@ class AccountSettingsView extends StatelessWidget {
                           final input = passwordController.text.trim();
                           if (input.isEmpty) {
                             setDialogState(() {
-                              localError = 'Please enter your password or type DELETE.';
+                              localError =
+                                  'Please enter your password or type DELETE.';
                             });
                             return;
                           }
@@ -992,7 +881,9 @@ class AccountSettingsView extends StatelessWidget {
                             if (context.mounted) {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(
-                                  content: Text('Account successfully deleted. All personal data has been erased.'),
+                                  content: Text(
+                                    'Account successfully deleted. All personal data has been erased.',
+                                  ),
                                   backgroundColor: Color(0xFF061B0E),
                                 ),
                               );
@@ -1001,15 +892,14 @@ class AccountSettingsView extends StatelessWidget {
                           } else {
                             setDialogState(() {
                               isSubmitting = false;
-                              localError = res['error'] ?? 'Failed to delete account.';
+                              localError =
+                                  res['error'] ?? 'Failed to delete account.';
                             });
                           }
                         },
                   child: Text(
                     'Permanently Delete',
-                    style: GoogleFonts.inter(
-                      fontWeight: FontWeight.w600,
-                    ),
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w600),
                   ),
                 ),
               ],
@@ -1019,5 +909,4 @@ class AccountSettingsView extends StatelessWidget {
       },
     );
   }
-
 }

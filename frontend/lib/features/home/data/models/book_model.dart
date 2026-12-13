@@ -56,6 +56,7 @@ class BookModel extends Book {
     super.shippingPreference,
     super.defectsDescription,
     super.bindingType,
+    super.createdAt,
   });
 
   factory BookModel.fromJson(Map<String, dynamic> json) {
@@ -114,14 +115,19 @@ class BookModel extends Book {
       verificationNotes: json['verification_notes']?.toString() ?? '',
       images: parsedImages,
       provider: providerMap,
-      providerName: json['provider_name']?.toString() ??
+      providerName:
+          json['provider_name']?.toString() ??
           (providerMap != null ? providerMap['name']?.toString() : null),
-      providerCampus: json['provider_campus']?.toString() ??
+      providerCampus:
+          json['provider_campus']?.toString() ??
           (providerMap != null ? providerMap['campus']?.toString() : null),
-      providerVerified: json['provider_verified'] == true ||
+      providerVerified:
+          json['provider_verified'] == true ||
           (providerMap != null && providerMap['is_verified'] == true),
-      providerRating: _parseDouble(json['provider_rating'] ??
-          (providerMap != null ? providerMap['rating'] : null)),
+      providerRating: _parseDouble(
+        json['provider_rating'] ??
+            (providerMap != null ? providerMap['rating'] : null),
+      ),
       isAvailable: json['is_available'] != null
           ? json['is_available'] == true
           : ((json['stock'] as int? ?? 1) > 0),
@@ -144,6 +150,9 @@ class BookModel extends Book {
       shippingPreference: json['shipping_preference']?.toString(),
       defectsDescription: json['defects_description']?.toString(),
       bindingType: json['binding_type']?.toString(),
+      createdAt: json['created_at'] != null
+          ? DateTime.tryParse(json['created_at'].toString())
+          : null,
     );
   }
 

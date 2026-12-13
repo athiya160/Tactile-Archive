@@ -3,6 +3,13 @@ import datetime
 from sqlalchemy.orm import relationship, synonym
 from app.core.database import Base
 
+def normalize_legacy_persona(raw_value):
+    val = (raw_value or "").strip().lower()
+    if val == "student":
+        return "student"
+    return "customer"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -17,7 +24,7 @@ class User(Base):
     is_verified = Column(Boolean, default=False)
     role = Column(String, default="customer")
     user_type = Column(String, default=None, nullable=True)
-    active_experience = Column(String, default="reader", nullable=True)
+    active_experience = Column(String, default="customer", nullable=True)
     provider_enabled = Column(Boolean, default=False)
     provider_status = Column(String, default="not_enrolled")
     onboarding_completed = Column(Boolean, default=False)
@@ -26,11 +33,15 @@ class User(Base):
 
     @property
     def current_experience(self):
-        return self.active_experience or self.user_type or "reader"
+        return normalize_legacy_persona(self.user_type or self.active_experience)
+
+    @property
+    def normalized_user_type(self):
+        return normalize_legacy_persona(self.user_type)
 
     @property
     def persona(self):
-        return self.user_type or ("reader" if self.role == "customer" else None)
+        return normalize_legacy_persona(self.user_type)
 
     @persona.setter
     def persona(self, value):
@@ -40,7 +51,7 @@ class User(Base):
 
     @property
     def customer_type(self):
-        return self.user_type if self.role == "customer" else None
+        return normalize_legacy_persona(self.user_type) if self.role == "customer" else None
 
     @customer_type.setter
     def customer_type(self, value):
@@ -53,17 +64,16 @@ class User(Base):
             kwargs["user_type"] = kwargs.pop("customer_type")
         if "persona" in kwargs and "user_type" not in kwargs:
             kwargs["user_type"] = kwargs.pop("persona")
-        user_role = kwargs.get("role", "customer")
+        user_role = (kwargs.get("role") or "customer").strip().lower()
         if user_role == "provider":
             kwargs["provider_enabled"] = kwargs.get("provider_enabled", True)
             kwargs["provider_status"] = kwargs.get("provider_status", "active")
-            if "user_type" not in kwargs:
-                kwargs["user_type"] = None
-        elif "user_type" not in kwargs:
-            kwargs["user_type"] = "reader"
-        
-        if "active_experience" not in kwargs or not kwargs["active_experience"]:
-            kwargs["active_experience"] = kwargs.get("user_type") or ("provider" if user_role == "provider" else "reader")
+            kwargs["user_type"] = normalize_legacy_persona(kwargs.get("user_type"))
+            kwargs["active_experience"] = "customer"
+        else:
+            normalized_type = normalize_legacy_persona(kwargs.get("user_type"))
+            kwargs["user_type"] = normalized_type
+            kwargs["active_experience"] = normalized_type
         super().__init__(**kwargs)
     
     # Settings fields

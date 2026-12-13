@@ -12,32 +12,40 @@ void main() {
       await ApiService.logout();
     });
 
-    test('A. logout -> app opens -> marketplace hero (root / returns null)', () async {
-      // 1. Ensure logged out state
-      await ApiService.logout();
-      expect(ApiService.isLoggedIn, isFalse);
-      expect(ApiService.role, equals(UserRole.none));
+    test(
+      'A. logout -> app opens -> marketplace hero (root / returns null)',
+      () async {
+        // 1. Ensure logged out state
+        await ApiService.logout();
+        expect(ApiService.isLoggedIn, isFalse);
+        expect(ApiService.role, equals(UserRole.none));
 
-      // 2. App startup with no session
-      await ApiService.loadToken();
-      expect(ApiService.isLoggedIn, isFalse);
+        // 2. App startup with no session
+        await ApiService.loadToken();
+        expect(ApiService.isLoggedIn, isFalse);
 
-      // 3. Router redirect check on root '/'
-      final redirect = AppRouter.handleRedirect(
-        loc: '/',
-        isAuth: ApiService.isLoggedIn,
-        isGuest: ApiService.isGuest,
-        userType: ApiService.userType,
-        role: ApiService.role,
-        onboardingCompleted: ApiService.onboardingCompleted,
-      );
+        // 3. Router redirect check on root '/'
+        final redirect = AppRouter.handleRedirect(
+          loc: '/',
+          isAuth: ApiService.isLoggedIn,
+          isGuest: ApiService.isGuest,
+          userType: ApiService.userType,
+          role: ApiService.role,
+          onboardingCompleted: ApiService.onboardingCompleted,
+        );
 
-      // null indicates GoRouter stays on '/' which renders the marketplace HomePage with hero
-      expect(redirect, isNull, reason: 'Unauthenticated user on / must stay on / (marketplace HomePage hero)');
-    });
+        // null indicates GoRouter stays on '/' which renders the marketplace HomePage with hero
+        expect(
+          redirect,
+          isNull,
+          reason:
+              'Unauthenticated user on / must stay on / (marketplace HomePage hero)',
+        );
+      },
+    );
 
-    test('B. Reader login -> redirects to /reader dashboard', () async {
-      // 1. Set up Reader session in SharedPreferences
+    test('B. Legacy Reader / Customer login -> normalizes to customer and stays on /', () async {
+      // 1. Set up legacy Reader session in SharedPreferences
       SharedPreferences.setMockInitialValues({
         'auth_token': 'reader_jwt_token_hero_test',
         'user_role': 'customer',
@@ -46,11 +54,11 @@ void main() {
         'onboarding_completed': true,
       });
 
-      // 2. App startup / login loads session
+      // 2. App startup / login loads session and maps reader -> customer
       await ApiService.loadToken();
       expect(ApiService.isLoggedIn, isTrue);
       expect(ApiService.role, equals(UserRole.customer));
-      expect(ApiService.userType, equals(UserType.reader));
+      expect(ApiService.userType, equals(UserType.customer));
 
       // 3. Router redirect check on root '/'
       final redirect = AppRouter.handleRedirect(
@@ -62,35 +70,48 @@ void main() {
         onboardingCompleted: ApiService.onboardingCompleted,
       );
 
-      expect(redirect, equals('/reader'), reason: 'Authenticated Reader on / must redirect to /reader dashboard');
-    });
-
-    test('C. Provider login -> Provider Operating Hub (/provider)', () async {
-      // 1. Set up Provider session in SharedPreferences
-      SharedPreferences.setMockInitialValues({
-        'auth_token': 'provider_jwt_token_hero_test',
-        'user_role': 'provider',
-        'user_name': 'Provider Hero Test',
-        'onboarding_completed': true,
-      });
-
-      // 2. App startup / login loads session
-      await ApiService.loadToken();
-      expect(ApiService.isLoggedIn, isTrue);
-      expect(ApiService.role, equals(UserRole.provider));
-
-      // 3. Router redirect check on root '/'
-      final redirect = AppRouter.handleRedirect(
-        loc: '/',
-        isAuth: ApiService.isLoggedIn,
-        isGuest: ApiService.isGuest,
-        userType: ApiService.userType,
-        role: ApiService.role,
-        onboardingCompleted: ApiService.onboardingCompleted,
+      expect(
+        redirect,
+        isNull,
+        reason:
+            'Authenticated Reader on / must stay on / (shared marketplace HomePage)',
       );
-
-      expect(redirect, equals('/provider'), reason: 'Authenticated Provider on / must redirect to /provider (Provider Operating Hub)');
     });
+
+    test(
+      'C. Provider login -> stays on shared marketplace homepage / without auto-redirect',
+      () async {
+        // 1. Set up Provider session in SharedPreferences
+        SharedPreferences.setMockInitialValues({
+          'auth_token': 'provider_jwt_token_hero_test',
+          'user_role': 'provider',
+          'user_name': 'Provider Hero Test',
+          'onboarding_completed': true,
+        });
+
+        // 2. App startup / login loads session
+        await ApiService.loadToken();
+        expect(ApiService.isLoggedIn, isTrue);
+        expect(ApiService.role, equals(UserRole.provider));
+
+        // 3. Router redirect check on root '/'
+        final redirect = AppRouter.handleRedirect(
+          loc: '/',
+          isAuth: ApiService.isLoggedIn,
+          isGuest: ApiService.isGuest,
+          userType: ApiService.userType,
+          role: ApiService.role,
+          onboardingCompleted: ApiService.onboardingCompleted,
+        );
+
+        expect(
+          redirect,
+          isNull,
+          reason:
+              'Authenticated Provider on / must stay on / unless explicitly opening Manage Store',
+        );
+      },
+    );
 
     test('D. logout -> marketplace hero again', () async {
       // 1. Start from Provider session
@@ -119,7 +140,12 @@ void main() {
         onboardingCompleted: ApiService.onboardingCompleted,
       );
 
-      expect(redirect, isNull, reason: 'After logout, root / must stay on / (marketplace HomePage hero)');
+      expect(
+        redirect,
+        isNull,
+        reason:
+            'After logout, root / must stay on / (marketplace HomePage hero)',
+      );
     });
   });
 }

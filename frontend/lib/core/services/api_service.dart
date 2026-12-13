@@ -8,7 +8,7 @@ import '../network/api_client.dart';
 
 enum UserRole { customer, provider, none }
 
-enum UserType { customer, student, reader }
+enum UserType { customer, student }
 
 class ApiResponse {
   final int statusCode;
@@ -93,7 +93,10 @@ class ApiService {
     }
   }
 
-  static Future<ApiResponse> post(String path, {Map<String, dynamic>? data}) async {
+  static Future<ApiResponse> post(
+    String path, {
+    Map<String, dynamic>? data,
+  }) async {
     try {
       http.Response? response;
       try {
@@ -136,7 +139,10 @@ class ApiService {
     }
   }
 
-  static Future<ApiResponse> put(String path, {Map<String, dynamic>? data}) async {
+  static Future<ApiResponse> put(
+    String path, {
+    Map<String, dynamic>? data,
+  }) async {
     try {
       final response = await http
           .put(
@@ -179,6 +185,7 @@ class ApiService {
       return ApiResponse(statusCode: 500, message: e.toString());
     }
   }
+
   static const String _tokenKey = 'auth_token';
 
   static String resolveImageUrl(String? url) {
@@ -239,19 +246,20 @@ class ApiService {
       final ref = refreshToken;
       if (ref == null || ref.isEmpty) {
         debugPrint('[Auth] No refresh token available.');
-        await logout();
         completer.complete(false);
         return false;
       }
 
-      debugPrint('[Auth] Attempting token refresh via $baseUrl/auth/refresh...');
+      debugPrint(
+        '[Auth] Attempting token refresh via $baseUrl/auth/refresh...',
+      );
       final response = await http
           .post(
             Uri.parse('$baseUrl/auth/refresh'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'refresh_token': ref}),
           )
-          .timeout(const Duration(seconds: 10));
+          .timeout(const Duration(seconds: 15));
 
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
@@ -274,13 +282,16 @@ class ApiService {
         }
       }
 
-      debugPrint('[Auth] Token refresh failed with status: ${response.statusCode}');
-      await logout();
+      debugPrint(
+        '[Auth] Token refresh failed with status: ${response.statusCode}',
+      );
+      if (response.statusCode == 401 || response.statusCode == 403) {
+        await logout();
+      }
       completer.complete(false);
       return false;
     } catch (e) {
-      debugPrint('[Auth] Token refresh exception: $e');
-      await logout();
+      debugPrint('[Auth] Token refresh skipped due to network error: $e');
       completer.complete(false);
       return false;
     } finally {
@@ -294,7 +305,10 @@ class ApiService {
     bool allowRetry = true,
   }) async {
     final response = await makeRequest(_headers());
-    if (response.statusCode == 401 && allowRetry && refreshToken != null && refreshToken!.isNotEmpty) {
+    if (response.statusCode == 401 &&
+        allowRetry &&
+        refreshToken != null &&
+        refreshToken!.isNotEmpty) {
       final renewed = await refreshAccessToken();
       if (renewed) {
         return await makeRequest(_headers());
@@ -343,20 +357,25 @@ class ApiService {
   /// Returns true if user chose guest mode.
   static bool get isGuest => _isGuest;
 
-  static bool get isProvider =>
-      role == UserRole.provider || (providerEnabled && providerStatus == 'active');
+  static bool get isProvider {
+    final normalizedStatus = providerStatus.trim().toLowerCase();
+    final isApprovedStatus =
+        normalizedStatus == 'active' || normalizedStatus == 'approved';
+    return providerEnabled && isApprovedStatus;
+  }
 
-  static bool get isCustomer => !isProvider && activeExperience == UserType.customer;
-  static bool get isStudent => !isProvider && activeExperience == UserType.student;
-  static bool get isReader => !isProvider && activeExperience == UserType.reader;
-  static bool get isLender => isProvider || providerEnabled;
+  static bool get isCustomer => userType != UserType.student;
+  static bool get isStudent => userType == UserType.student;
 
-  static UserType parseUserType(dynamic val, {UserType defaultType = UserType.customer}) {
+  static UserType parseUserType(
+    dynamic val, {
+    UserType defaultType = UserType.customer,
+  }) {
     if (val == null) return defaultType;
     final s = val.toString().toLowerCase().trim();
     if (s == 'student') return UserType.student;
-    if (s == 'reader') return UserType.reader;
-    if (s == 'customer') return UserType.customer;
+    // Backward-compatible mapping: legacy Reader accounts normalize safely to Customer
+    if (s == 'customer' || s == 'reader') return UserType.customer;
     return defaultType;
   }
 
@@ -395,18 +414,16 @@ class ApiService {
       } else {
         role = UserRole.customer;
       }
-      final savedType = prefs.getString(_personaKey) ?? prefs.getString(_userTypeKey);
-      if (savedType != null) {
-        userType = parseUserType(savedType, defaultType: UserType.customer);
-      }
-      final savedExp = prefs.getString(_experienceKey) ?? savedType;
-      if (savedExp != null) {
-        activeExperience = parseUserType(savedExp, defaultType: userType);
-      } else {
-        activeExperience = userType;
-      }
-      providerEnabled = prefs.getBool(_providerEnabledKey) ?? (role == UserRole.provider);
-      providerStatus = prefs.getString(_providerStatusKey) ?? (providerEnabled ? 'active' : 'not_enrolled');
+      final savedType =
+          prefs.getString(_personaKey) ?? prefs.getString(_userTypeKey);
+      userType = parseUserType(savedType, defaultType: UserType.customer);
+      // Single source of truth: active experience matches authenticated account type
+      activeExperience = userType;
+      providerEnabled =
+          prefs.getBool(_providerEnabledKey) ?? (role == UserRole.provider);
+      providerStatus =
+          prefs.getString(_providerStatusKey) ??
+          (providerEnabled ? 'active' : 'not_enrolled');
       onboardingCompleted = prefs.getBool(_onboardingKey) ?? false;
       userName = prefs.getString(_nameKey);
       studentDegree = prefs.getString('student_degree');
@@ -419,6 +436,7 @@ class ApiService {
       token = null;
       refreshToken = null;
       role = UserRole.none;
+      userType = UserType.customer;
       activeExperience = UserType.customer;
       providerEnabled = false;
       providerStatus = 'not_enrolled';
@@ -431,8 +449,10 @@ class ApiService {
       isAdmin = false;
       if (savedRole != null) await prefs.remove(_roleKey);
       if (prefs.containsKey('is_admin')) await prefs.remove('is_admin');
-      if (prefs.containsKey(_providerEnabledKey)) await prefs.remove(_providerEnabledKey);
-      if (prefs.containsKey(_providerStatusKey)) await prefs.remove(_providerStatusKey);
+      if (prefs.containsKey(_providerEnabledKey))
+        await prefs.remove(_providerEnabledKey);
+      if (prefs.containsKey(_providerStatusKey))
+        await prefs.remove(_providerStatusKey);
     }
     adminState.value = isAdmin;
     authState.value = isLoggedIn;
@@ -470,21 +490,36 @@ class ApiService {
         final data = jsonDecode(response.body);
         if (data is Map<String, dynamic>) {
           final roleStr = data['role']?.toString().toLowerCase() ?? 'customer';
-          final syncedRole = roleStr == 'provider' ? UserRole.provider : UserRole.customer;
+          final syncedRole = roleStr == 'provider'
+              ? UserRole.provider
+              : UserRole.customer;
           final isAdm = data['is_admin'] == true || roleStr == 'admin';
-          final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
-          final syncedType = parseUserType(uTypeStr, defaultType: UserType.customer);
-          final expStr = data['active_experience'] ?? uTypeStr;
-          final syncedExp = parseUserType(expStr, defaultType: syncedType);
-          final isProv = data['provider_enabled'] == true || syncedRole == UserRole.provider;
-          final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
+          final uTypeStr =
+              data['customer_type'] ??
+              data['persona'] ??
+              data['user_type'] ??
+              'customer';
+          final syncedType = parseUserType(
+            uTypeStr,
+            defaultType: UserType.customer,
+          );
+          final syncedExp = syncedType;
+          final rawProvEnabled = data['provider_enabled'];
+          final isProv =
+              rawProvEnabled == true ||
+              (rawProvEnabled == null && syncedRole == UserRole.provider);
+          final provStat =
+              data['provider_status']?.toString() ??
+              (isProv ? 'active' : 'not_enrolled');
           final isCompleted = data['onboarding_completed'] == true;
           final syncedName = data['name']?.toString();
 
           await _saveSession(
             token!,
             syncedRole,
-            name: (syncedName != null && syncedName.isNotEmpty) ? syncedName : userName,
+            name: (syncedName != null && syncedName.isNotEmpty)
+                ? syncedName
+                : userName,
             uType: syncedType,
             exp: syncedExp,
             onboarding: isCompleted,
@@ -515,9 +550,16 @@ class ApiService {
     bool admin = false,
     String? refToken,
   }) async {
-    final selectedExp = exp ?? uType;
-    final isProv = provEnabled || r == UserRole.provider;
-    final finalProvStatus = isProv ? 'active' : provStatus;
+    final selectedExp = exp == UserType.student && uType == UserType.student
+        ? UserType.student
+        : uType;
+    final isProv = provEnabled;
+    final normalizedProvStatus = provStatus.trim();
+    final finalProvStatus =
+        (normalizedProvStatus.isNotEmpty &&
+            normalizedProvStatus != 'not_enrolled')
+        ? normalizedProvStatus
+        : (isProv ? 'active' : 'not_enrolled');
 
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_tokenKey, t);
@@ -614,12 +656,24 @@ class ApiService {
     }
   }
 
-  /// Switches user role between provider and customer reader mode, updating SharedPreferences and reactive listeners.
+  /// Switches active role/browsing mode between provider and customer marketplace,
+  /// updating SharedPreferences and reactive listeners without erasing provider capability.
   static Future<void> switchRole(UserRole newRole) async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_roleKey, newRole.name);
     role = newRole;
     roleState.value = newRole;
+    if (newRole == UserRole.customer) {
+      activeExperience = UserType.customer;
+      await prefs.setString(_experienceKey, UserType.customer.name);
+      experienceState.value = UserType.customer;
+      if (userType != UserType.student) {
+        userType = UserType.customer;
+        await prefs.setString(_userTypeKey, UserType.customer.name);
+        await prefs.setString(_personaKey, UserType.customer.name);
+        userTypeState.value = UserType.customer;
+      }
+    }
   }
 
   /// Explicitly clears all session data, auth tokens, and persisted roles.
@@ -627,20 +681,35 @@ class ApiService {
 
   /// Clears session data (logout).
   static Future<void> logout() async {
-    if (token != null && token!.isNotEmpty) {
-      try {
-        await http.post(
-          Uri.parse('$baseUrl/auth/logout'),
-          headers: {
-            'Authorization': 'Bearer $token',
-            'Content-Type': 'application/json',
-          },
-          body: refreshToken != null && refreshToken!.isNotEmpty
-              ? jsonEncode({'refresh_token': refreshToken})
-              : null,
-        ).timeout(const Duration(seconds: 3));
-      } catch (_) {}
-    }
+    final activeToken = token;
+    final activeRefresh = refreshToken;
+
+    token = null;
+    refreshToken = null;
+    role = UserRole.none;
+    userType = UserType.customer;
+    activeExperience = UserType.customer;
+    providerEnabled = false;
+    providerStatus = 'not_enrolled';
+    onboardingCompleted = false;
+    isAdmin = false;
+    userName = null;
+    studentDegree = null;
+    studentSemester = null;
+    studentAcademicYear = null;
+    studentCollege = null;
+    studentProfileData = null;
+    readerProfileData = null;
+    _isGuest = false;
+
+    adminState.value = false;
+    authState.value = false;
+    roleState.value = UserRole.none;
+    userTypeState.value = UserType.customer;
+    experienceState.value = UserType.customer;
+    providerState.value = false;
+    onboardingState.value = false;
+
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove(_tokenKey);
     await prefs.remove(_refreshTokenKey);
@@ -657,30 +726,29 @@ class ApiService {
     await prefs.remove('student_semester');
     await prefs.remove('student_academic_year');
     await prefs.remove('student_college');
-    token = null;
-    refreshToken = null;
-    role = UserRole.none;
-    userType = UserType.reader;
-    activeExperience = UserType.customer;
-    providerEnabled = false;
-    providerStatus = 'not_enrolled';
-    onboardingCompleted = false;
-    isAdmin = false;
-    adminState.value = false;
-    userName = null;
-    studentDegree = null;
-    studentSemester = null;
-    studentAcademicYear = null;
-    studentCollege = null;
-    studentProfileData = null;
-    readerProfileData = null;
-    authState.value = false;
-    roleState.value = UserRole.none;
-    userTypeState.value = UserType.reader;
-    experienceState.value = UserType.customer;
-    providerState.value = false;
-    onboardingState.value = false;
-    _isGuest = false;
+    await prefs.remove('settings_fullName');
+    await prefs.remove('settings_email');
+    await prefs.remove('settings_phone');
+    await prefs.remove('settings_address');
+    await prefs.remove('settings_bio');
+    await prefs.remove('settings_avatarUrl');
+
+    if (activeToken != null && activeToken.isNotEmpty) {
+      try {
+        await http
+            .post(
+              Uri.parse('$baseUrl/auth/logout'),
+              headers: {
+                'Authorization': 'Bearer $activeToken',
+                'Content-Type': 'application/json',
+              },
+              body: activeRefresh != null && activeRefresh.isNotEmpty
+                  ? jsonEncode({'refresh_token': activeRefresh})
+                  : null,
+            )
+            .timeout(const Duration(seconds: 3));
+      } catch (_) {}
+    }
   }
 
   // ─── AUTH ────────────────────────────────────────────────────────────────
@@ -693,7 +761,10 @@ class ApiService {
             .post(
               Uri.parse("$baseUrl/login"),
               headers: {"Content-Type": "application/json"},
-              body: jsonEncode({"email": emailOrPhone.trim(), "password": password}),
+              body: jsonEncode({
+                "email": emailOrPhone.trim(),
+                "password": password,
+              }),
             )
             .timeout(const Duration(seconds: 30));
       } catch (e) {
@@ -704,10 +775,14 @@ class ApiService {
                 .post(
                   Uri.parse("$alt/login"),
                   headers: {"Content-Type": "application/json"},
-                  body: jsonEncode({"email": emailOrPhone.trim(), "password": password}),
+                  body: jsonEncode({
+                    "email": emailOrPhone.trim(),
+                    "password": password,
+                  }),
                 )
                 .timeout(const Duration(seconds: 10));
-            baseUrl = alt; // Successfully connected to alt port, update baseUrl!
+            baseUrl =
+                alt; // Successfully connected to alt port, update baseUrl!
           } catch (_) {
             rethrow;
           }
@@ -721,12 +796,23 @@ class ApiService {
         final userRole = data['role'] == 'provider'
             ? UserRole.provider
             : UserRole.customer;
-        final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
-        final parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
-        final expStr = data['active_experience'] ?? uTypeStr;
-        final parsedExp = parseUserType(expStr, defaultType: parsedUserType);
-        final isProv = data['provider_enabled'] == true || data['role'] == 'provider';
-        final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
+        final uTypeStr =
+            data['customer_type'] ??
+            data['persona'] ??
+            data['user_type'] ??
+            'customer';
+        final parsedUserType = parseUserType(
+          uTypeStr,
+          defaultType: UserType.customer,
+        );
+        final parsedExp = parsedUserType;
+        final rawProvEnabled = data['provider_enabled'];
+        final isProv =
+            rawProvEnabled == true ||
+            (rawProvEnabled == null && data['role'] == 'provider');
+        final provStat =
+            data['provider_status']?.toString() ??
+            (isProv ? 'active' : 'not_enrolled');
         final isCompleted = data['onboarding_completed'] == true;
         final isAdm = data['is_admin'] == true || data['role'] == 'admin';
 
@@ -768,9 +854,7 @@ class ApiService {
       return "Google ID token ('credential') is required.";
     }
 
-    final payload = <String, dynamic>{
-      "credential": credential.trim(),
-    };
+    final payload = <String, dynamic>{"credential": credential.trim()};
     if (personaHint != null && personaHint.isNotEmpty) {
       payload["persona_hint"] = personaHint.trim();
     }
@@ -813,29 +897,25 @@ class ApiService {
         final userRole = data['role'] == 'provider'
             ? UserRole.provider
             : UserRole.customer;
-        final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
-        var parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
-        final expStr = data['active_experience'] ?? uTypeStr;
-        var parsedExp = parseUserType(expStr, defaultType: parsedUserType);
+        final uTypeStr =
+            data['customer_type'] ??
+            data['persona'] ??
+            data['user_type'] ??
+            'customer';
+        final parsedUserType = parseUserType(
+          uTypeStr,
+          defaultType: UserType.customer,
+        );
+        final parsedExp = parsedUserType;
         final isCompleted = data['onboarding_completed'] == true;
         final isAdm = data['is_admin'] == true || data['role'] == 'admin';
-        final isProv = data['provider_enabled'] == true || userRole == UserRole.provider;
-        final pStatus = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
-
-        // Normalize legacy Render fallback: when signing in from Customer flow
-        // (personaHint == 'customer') and account is a non-student/non-admin/non-provider
-        // customer whose backend defaulted to 'reader', route to Customer marketplace ('/').
-        final normalizedHint = personaHint?.trim().toLowerCase();
-        bool shouldSyncCustomerOnBackend = false;
-        if (normalizedHint == 'customer' &&
-            userRole == UserRole.customer &&
-            !isAdm &&
-            !isProv &&
-            parsedExp == UserType.reader) {
-          parsedUserType = UserType.customer;
-          parsedExp = UserType.customer;
-          shouldSyncCustomerOnBackend = true;
-        }
+        final rawProvEnabled = data['provider_enabled'];
+        final isProv =
+            rawProvEnabled == true ||
+            (rawProvEnabled == null && userRole == UserRole.provider);
+        final pStatus =
+            data['provider_status']?.toString() ??
+            (isProv ? 'active' : 'not_enrolled');
 
         await _saveSession(
           data['access_token'],
@@ -849,15 +929,12 @@ class ApiService {
           admin: isAdm,
           refToken: data['refresh_token']?.toString(),
         );
-
-        if (shouldSyncCustomerOnBackend) {
-          unawaited(switchExperience(UserType.customer));
-        }
         return null;
       } else {
         try {
           final data = jsonDecode(response.body);
-          return data['detail'] ?? "Google Sign-In failed (${response.statusCode}).";
+          return data['detail'] ??
+              "Google Sign-In failed (${response.statusCode}).";
         } catch (_) {
           return "Server error (${response.statusCode})";
         }
@@ -920,10 +997,7 @@ class ApiService {
           .post(
             Uri.parse("$baseUrl/auth/reset-password"),
             headers: {"Content-Type": "application/json"},
-            body: jsonEncode({
-              "token": token,
-              "new_password": newPassword,
-            }),
+            body: jsonEncode({"token": token, "new_password": newPassword}),
           )
           .timeout(const Duration(seconds: 30));
 
@@ -943,16 +1017,16 @@ class ApiService {
   }
 
   /// Sends a 6-digit OTP code to email or phone number.
-  static Future<String?> sendOtp(String identifier, {String purpose = "password_reset"}) async {
+  static Future<String?> sendOtp(
+    String identifier, {
+    String purpose = "password_reset",
+  }) async {
     try {
       final response = await http
           .post(
             Uri.parse("$baseUrl/auth/send-otp"),
             headers: {"Content-Type": "application/json"},
-            body: jsonEncode({
-              "identifier": identifier,
-              "purpose": purpose,
-            }),
+            body: jsonEncode({"identifier": identifier, "purpose": purpose}),
           )
           .timeout(const Duration(seconds: 30));
 
@@ -972,7 +1046,11 @@ class ApiService {
   }
 
   /// Verifies 6-digit OTP code and updates password.
-  static Future<String?> verifyOtpReset(String identifier, String otpCode, String newPassword) async {
+  static Future<String?> verifyOtpReset(
+    String identifier,
+    String otpCode,
+    String newPassword,
+  ) async {
     try {
       final response = await http
           .post(
@@ -1008,10 +1086,7 @@ class ApiService {
           .post(
             Uri.parse("$baseUrl/auth/login-otp"),
             headers: {"Content-Type": "application/json"},
-            body: jsonEncode({
-              "identifier": identifier,
-              "otp_code": otpCode,
-            }),
+            body: jsonEncode({"identifier": identifier, "otp_code": otpCode}),
           )
           .timeout(const Duration(seconds: 10));
 
@@ -1020,12 +1095,23 @@ class ApiService {
         final userRole = data['role'] == 'provider'
             ? UserRole.provider
             : UserRole.customer;
-        final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'] ?? 'customer';
-        final parsedUserType = parseUserType(uTypeStr, defaultType: UserType.customer);
-        final expStr = data['active_experience'] ?? uTypeStr;
-        final parsedExp = parseUserType(expStr, defaultType: parsedUserType);
-        final isProv = data['provider_enabled'] == true || userRole == UserRole.provider;
-        final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
+        final uTypeStr =
+            data['customer_type'] ??
+            data['persona'] ??
+            data['user_type'] ??
+            'customer';
+        final parsedUserType = parseUserType(
+          uTypeStr,
+          defaultType: UserType.customer,
+        );
+        final parsedExp = parsedUserType;
+        final rawProvEnabled = data['provider_enabled'];
+        final isProv =
+            rawProvEnabled == true ||
+            (rawProvEnabled == null && userRole == UserRole.provider);
+        final provStat =
+            data['provider_status']?.toString() ??
+            (isProv ? 'active' : 'not_enrolled');
         final isAdm = data['is_admin'] == true || data['role'] == 'admin';
         final isCompleted = data['onboarding_completed'] == true;
 
@@ -1055,48 +1141,57 @@ class ApiService {
     }
   }
 
-  /// Switches active dashboard experience (Student <-> Reader) while preserving same account and data.
+  /// Updates active experience state without ever mutating the authenticated account type.
   static Future<bool> switchExperience(UserType newExp) async {
+    final normalized = (newExp == UserType.student &&
+            userType != UserType.student &&
+            !isAdmin)
+        ? UserType.customer
+        : (userType == UserType.student ? newExp : UserType.customer);
+    if (newExp == UserType.student &&
+        userType != UserType.student &&
+        !isAdmin) {
+      return false;
+    }
     try {
       final response = await authenticatedHttp(
         (headers) => http.put(
           Uri.parse("$baseUrl/users/me/experience"),
           headers: headers,
-          body: jsonEncode({"active_experience": newExp.name}),
+          body: jsonEncode({"active_experience": normalized.name}),
         ),
       );
       if (response.statusCode == 200) {
-        activeExperience = newExp;
-        userType = newExp;
+        activeExperience = normalized;
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_experienceKey, newExp.name);
-        await prefs.setString(_userTypeKey, newExp.name);
-        await prefs.setString(_personaKey, newExp.name);
-        experienceState.value = newExp;
-        userTypeState.value = newExp;
+        await prefs.setString(_experienceKey, normalized.name);
+        await prefs.setString(_personaKey, normalized.name);
+        experienceState.value = normalized;
         return true;
       }
       return false;
     } catch (_) {
-      // Offline fallback
-      activeExperience = newExp;
-      userType = newExp;
+      // Offline fallback — preserves authenticated userType
+      activeExperience = normalized;
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_experienceKey, newExp.name);
-      await prefs.setString(_userTypeKey, newExp.name);
-      experienceState.value = newExp;
-      userTypeState.value = newExp;
+      await prefs.setString(_experienceKey, normalized.name);
+      experienceState.value = normalized;
       return true;
     }
   }
 
   /// Activates provider capability for student or reader account without creating a second account.
-  static Future<bool> activateProvider({String? phone, String? address, String? businessName}) async {
+  static Future<bool> activateProvider({
+    String? phone,
+    String? address,
+    String? businessName,
+  }) async {
     try {
       final payload = <String, dynamic>{};
       if (phone != null && phone.isNotEmpty) payload['phone'] = phone;
       if (address != null && address.isNotEmpty) payload['address'] = address;
-      if (businessName != null && businessName.isNotEmpty) payload['business_name'] = businessName;
+      if (businessName != null && businessName.isNotEmpty)
+        payload['business_name'] = businessName;
 
       final response = await http.post(
         Uri.parse("$baseUrl/provider/activate"),
@@ -1165,9 +1260,12 @@ class ApiService {
   }) async {
     try {
       final List<String> academicInterests = [];
-      if (college != null && college.isNotEmpty) academicInterests.add("College: $college");
-      if (semester != null && semester.isNotEmpty) academicInterests.add("Semester: $semester");
-      if (academicYear != null && academicYear.isNotEmpty) academicInterests.add("Academic Year: $academicYear");
+      if (college != null && college.isNotEmpty)
+        academicInterests.add("College: $college");
+      if (semester != null && semester.isNotEmpty)
+        academicInterests.add("Semester: $semester");
+      if (academicYear != null && academicYear.isNotEmpty)
+        academicInterests.add("Academic Year: $academicYear");
 
       final response = await http.put(
         Uri.parse("$baseUrl/users/me/student-profile"),
@@ -1248,12 +1346,9 @@ class ApiService {
         }),
       );
       if (response.statusCode == 200) {
-        userType = UserType.reader;
         onboardingCompleted = true;
         final prefs = await SharedPreferences.getInstance();
-        await prefs.setString(_userTypeKey, 'reader');
         await prefs.setBool(_onboardingKey, true);
-        userTypeState.value = UserType.reader;
         onboardingState.value = true;
         return true;
       }
@@ -1291,21 +1386,19 @@ class ApiService {
         final pStr = data['persona'] ?? data['user_type'];
         if (pStr != null) {
           userType = parseUserType(pStr, defaultType: userType);
+          activeExperience = userType;
           userTypeState.value = userType;
+          experienceState.value = activeExperience;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(_userTypeKey, userType.name);
           await prefs.setString(_personaKey, userType.name);
-        }
-        final expStr = data['active_experience'] ?? pStr;
-        if (expStr != null) {
-          activeExperience = parseUserType(expStr, defaultType: activeExperience);
-          experienceState.value = activeExperience;
-          final prefs = await SharedPreferences.getInstance();
           await prefs.setString(_experienceKey, activeExperience.name);
         }
         if (data['provider_enabled'] != null) {
-          providerEnabled = data['provider_enabled'] == true || data['role'] == 'provider';
-          providerStatus = data['provider_status']?.toString() ?? (providerEnabled ? 'active' : 'not_enrolled');
+          providerEnabled = data['provider_enabled'] == true;
+          providerStatus =
+              data['provider_status']?.toString() ??
+              (providerEnabled ? 'active' : 'not_enrolled');
           providerState.value = providerEnabled;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setBool(_providerEnabledKey, providerEnabled);
@@ -1315,17 +1408,24 @@ class ApiService {
         readerProfileData = data['reader_profile'];
         if (studentProfileData != null) {
           final prefs = await SharedPreferences.getInstance();
-          if (studentProfileData!['course'] != null && studentProfileData!['course'].toString().isNotEmpty) {
+          if (studentProfileData!['course'] != null &&
+              studentProfileData!['course'].toString().isNotEmpty) {
             studentDegree = studentProfileData!['course'].toString();
             await prefs.setString('student_degree', studentDegree!);
           }
-          if (studentProfileData!['exam_goal'] != null && studentProfileData!['exam_goal'].toString().isNotEmpty) {
+          if (studentProfileData!['exam_goal'] != null &&
+              studentProfileData!['exam_goal'].toString().isNotEmpty) {
             studentSemester = studentProfileData!['exam_goal'].toString();
             await prefs.setString('student_semester', studentSemester!);
           }
-          if (studentProfileData!['education_level'] != null && studentProfileData!['education_level'].toString().isNotEmpty) {
-            studentAcademicYear = studentProfileData!['education_level'].toString();
-            await prefs.setString('student_academic_year', studentAcademicYear!);
+          if (studentProfileData!['education_level'] != null &&
+              studentProfileData!['education_level'].toString().isNotEmpty) {
+            studentAcademicYear = studentProfileData!['education_level']
+                .toString();
+            await prefs.setString(
+              'student_academic_year',
+              studentAcademicYear!,
+            );
           }
           final interests = studentProfileData!['academic_interests'];
           if (interests is List) {
@@ -1334,12 +1434,18 @@ class ApiService {
               if (str.startsWith('College: ')) {
                 studentCollege = str.replaceFirst('College: ', '');
                 await prefs.setString('student_college', studentCollege!);
-              } else if (str.startsWith('Semester: ') && (studentSemester == null || studentSemester!.isEmpty)) {
+              } else if (str.startsWith('Semester: ') &&
+                  (studentSemester == null || studentSemester!.isEmpty)) {
                 studentSemester = str.replaceFirst('Semester: ', '');
                 await prefs.setString('student_semester', studentSemester!);
-              } else if (str.startsWith('Academic Year: ') && (studentAcademicYear == null || studentAcademicYear!.isEmpty)) {
+              } else if (str.startsWith('Academic Year: ') &&
+                  (studentAcademicYear == null ||
+                      studentAcademicYear!.isEmpty)) {
                 studentAcademicYear = str.replaceFirst('Academic Year: ', '');
-                await prefs.setString('student_academic_year', studentAcademicYear!);
+                await prefs.setString(
+                  'student_academic_year',
+                  studentAcademicYear!,
+                );
               }
             }
           }
@@ -1352,19 +1458,38 @@ class ApiService {
     }
   }
 
+  /// Resolves the active discovery persona for default book discovery.
+  /// Returns `'student'` only when an authenticated user is a Student account,
+  /// `'customer'` for authenticated non-student marketplace users, or `null` for guests.
+  static String? get effectiveDiscoveryPersona {
+    if (!isLoggedIn) return null;
+    if (userType == UserType.student) return 'student';
+    return 'customer';
+  }
+
   /// Fetches ranked candidate recommendations from the recommendation pipeline.
-  static Future<List<Map<String, dynamic>>> getPersonalizedRecommendations({int limit = 10}) async {
+  static Future<List<Map<String, dynamic>>> getPersonalizedRecommendations({
+    int limit = 10,
+    String? persona,
+  }) async {
     try {
-      final endpoint = (token != null && token!.isNotEmpty)
-          ? "$baseUrl/recommendations/me?limit=$limit"
-          : "$baseUrl/recommendations?limit=$limit";
-      final response = await http.get(
-        Uri.parse(endpoint),
-        headers: _headers(),
-      ).timeout(const Duration(seconds: 5));
+      final hasToken = token != null && token!.isNotEmpty;
+      final basePath = hasToken
+          ? "$baseUrl/recommendations/me"
+          : "$baseUrl/recommendations";
+      final queryParams = <String, String>{'limit': limit.toString()};
+      if (persona != null && persona.trim().isNotEmpty) {
+        queryParams['persona'] = persona.trim().toLowerCase();
+      }
+      final uri = Uri.parse(basePath).replace(queryParameters: queryParams);
+      final response = await http
+          .get(uri, headers: _headers())
+          .timeout(const Duration(seconds: 5));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        final list = (data['recommendations'] as List?)?.cast<Map<String, dynamic>>() ?? [];
+        final list =
+            (data['recommendations'] as List?)?.cast<Map<String, dynamic>>() ??
+            [];
         return list;
       }
       return [];
@@ -1376,15 +1501,19 @@ class ApiService {
   /// Queries the AI Study Assistant for Student persona.
   static Future<String> askStudyAssistant(String query) async {
     try {
-      final response = await http.post(
-        Uri.parse("$baseUrl/ai/study-assistant"),
-        headers: _headers(),
-        body: jsonEncode({"query": query}),
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .post(
+            Uri.parse("$baseUrl/ai/study-assistant"),
+            headers: _headers(),
+            body: jsonEncode({"query": query}),
+          )
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final reply = data['ai_response'] as String?;
-        if (reply != null && reply.isNotEmpty && !reply.contains('Core Subject Mastery')) {
+        if (reply != null &&
+            reply.isNotEmpty &&
+            !reply.contains('Core Subject Mastery')) {
           return reply;
         }
       }
@@ -1395,7 +1524,11 @@ class ApiService {
 
   static String _generateStudyAssistantFallback(String query) {
     final q = query.toLowerCase();
-    if (q.contains('normalization') || q.contains('1nf') || q.contains('2nf') || q.contains('3nf') || q.contains('bcnf')) {
+    if (q.contains('normalization') ||
+        q.contains('1nf') ||
+        q.contains('2nf') ||
+        q.contains('3nf') ||
+        q.contains('bcnf')) {
       if (q.contains('quiz')) {
         return '''❓ **Database Normalization Practice Quiz**
 
@@ -1564,11 +1697,13 @@ class ApiService {
   /// Queries the AI Reading Companion for Reader persona.
   static Future<String> askReadingCompanion(String query) async {
     try {
-      final response = await http.post(
-        Uri.parse("$baseUrl/ai/reading-companion"),
-        headers: _headers(),
-        body: jsonEncode({"query": query}),
-      ).timeout(const Duration(seconds: 10));
+      final response = await http
+          .post(
+            Uri.parse("$baseUrl/ai/reading-companion"),
+            headers: _headers(),
+            body: jsonEncode({"query": query}),
+          )
+          .timeout(const Duration(seconds: 10));
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
         final reply = data['ai_response'] as String?;
@@ -1590,7 +1725,9 @@ class ApiService {
   }
 
   /// Asks Groq service to explain recommendation reasons in natural language.
-  static Future<String> explainRecommendation(Map<String, dynamic> bookInfo) async {
+  static Future<String> explainRecommendation(
+    Map<String, dynamic> bookInfo,
+  ) async {
     try {
       final response = await http.post(
         Uri.parse("$baseUrl/ai/explain-recommendation"),
@@ -1599,7 +1736,8 @@ class ApiService {
       );
       if (response.statusCode == 200) {
         final data = jsonDecode(response.body);
-        return data['explanation'] ?? 'This book matches your reading preferences.';
+        return data['explanation'] ??
+            'This book matches your reading preferences.';
       }
       return 'Matches your selected persona preferences.';
     } catch (_) {
@@ -1642,7 +1780,7 @@ class ApiService {
     required String email,
     required String password,
     UserRole role = UserRole.customer,
-    UserType? userType = UserType.reader,
+    UserType? userType = UserType.customer,
     UserType? activeExperience,
     String? phone,
     String? college,
@@ -1653,22 +1791,29 @@ class ApiService {
   }) async {
     try {
       final isProvider = role == UserRole.provider;
-      final expToUse = activeExperience ?? userType ?? UserType.reader;
+      final normalizedType = isProvider
+          ? UserType.customer
+          : (userType ?? UserType.customer);
+      final expToUse = normalizedType;
       final payload = <String, dynamic>{
         "name": name.trim(),
         "email": email.trim(),
         "password": password,
         "role": role.name,
-        "customer_type": isProvider ? null : (userType?.name ?? "reader"),
-        "user_type": isProvider ? null : (userType?.name ?? "reader"),
-        "persona": isProvider ? null : (userType?.name ?? "reader"),
+        "customer_type": isProvider ? null : normalizedType.name,
+        "user_type": normalizedType.name,
+        "persona": normalizedType.name,
         "active_experience": expToUse.name,
         if (phone != null && phone.trim().isNotEmpty) "phone": phone.trim(),
-        if (college != null && college.trim().isNotEmpty) "college": college.trim(),
+        if (college != null && college.trim().isNotEmpty)
+          "college": college.trim(),
         if (course != null && course.trim().isNotEmpty) "course": course.trim(),
-        if (semester != null && semester.trim().isNotEmpty) "semester": semester.trim(),
-        if (graduationYear != null && graduationYear.trim().isNotEmpty) "graduation_year": graduationYear.trim(),
-        if (syllabus != null && syllabus.trim().isNotEmpty) "syllabus": syllabus.trim(),
+        if (semester != null && semester.trim().isNotEmpty)
+          "semester": semester.trim(),
+        if (graduationYear != null && graduationYear.trim().isNotEmpty)
+          "graduation_year": graduationYear.trim(),
+        if (syllabus != null && syllabus.trim().isNotEmpty)
+          "syllabus": syllabus.trim(),
       };
 
       final response = await http
@@ -1682,19 +1827,23 @@ class ApiService {
       if (response.statusCode == 200 || response.statusCode == 201) {
         final data = jsonDecode(response.body);
         if (data['access_token'] != null) {
-          final uTypeStr = data['customer_type'] ?? data['persona'] ?? data['user_type'];
+          final uTypeStr =
+              data['customer_type'] ?? data['persona'] ?? data['user_type'];
           final parsedUserType = parseUserType(
             uTypeStr,
-            defaultType: userType ?? UserType.customer,
+            defaultType: normalizedType,
           );
-          final expStr = data['active_experience'] ?? uTypeStr;
-          final parsedExp = parseUserType(
-            expStr,
-            defaultType: parsedUserType,
-          );
-          final isProv = data['provider_enabled'] == true || data['role'] == 'provider';
-          final provStat = data['provider_status']?.toString() ?? (isProv ? 'active' : 'not_enrolled');
-          final userRole = data['role'] == 'provider' ? UserRole.provider : role;
+          final parsedExp = parsedUserType;
+          final rawProvEnabled = data['provider_enabled'];
+          final isProv =
+              rawProvEnabled == true ||
+              (rawProvEnabled == null && data['role'] == 'provider');
+          final provStat =
+              data['provider_status']?.toString() ??
+              (isProv ? 'active' : 'not_enrolled');
+          final userRole = data['role'] == 'provider'
+              ? UserRole.provider
+              : role;
           final isAdm = data['is_admin'] == true || data['role'] == 'admin';
           final isCompleted = data['onboarding_completed'] == true;
           await _saveSession(
@@ -1724,8 +1873,6 @@ class ApiService {
     }
   }
 
-
-
   // ─── BOOKS ───────────────────────────────────────────────────────────────
 
   static Future<Map<String, dynamic>> getBooks({
@@ -1739,6 +1886,8 @@ class ApiService {
     String? condition,
     String? sortBy,
     bool? availableOnly,
+    String? persona,
+    bool? exploreAll,
   }) async {
     final Map<String, String> queryParams = {
       'page': page.toString(),
@@ -1750,7 +1899,8 @@ class ApiService {
     if (category != null &&
         category.trim().isNotEmpty &&
         category != 'All' &&
-        category != 'All Books') {
+        category != 'All Books' &&
+        category != 'All Academic') {
       queryParams['category'] = category.trim();
     }
     if (minPrice != null && minPrice >= 0) {
@@ -1775,8 +1925,16 @@ class ApiService {
     if (availableOnly != null) {
       queryParams['available_only'] = availableOnly.toString();
     }
+    if (persona != null && persona.trim().isNotEmpty) {
+      queryParams['persona'] = persona.trim().toLowerCase();
+    }
+    if (exploreAll == true) {
+      queryParams['explore_all'] = 'true';
+    }
 
-    final uri = Uri.parse("$baseUrl/books").replace(queryParameters: queryParams);
+    final uri = Uri.parse(
+      "$baseUrl/books",
+    ).replace(queryParameters: queryParams);
     final response = await http
         .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 10));
@@ -1788,12 +1946,22 @@ class ApiService {
     }
   }
 
-  static Future<Map<String, dynamic>> getFeaturedBooks() async {
+  static Future<Map<String, dynamic>> getFeaturedBooks({
+    String? persona,
+    bool? exploreAll,
+  }) async {
+    final queryParams = <String, String>{};
+    if (persona != null && persona.trim().isNotEmpty) {
+      queryParams['persona'] = persona.trim().toLowerCase();
+    }
+    if (exploreAll == true) {
+      queryParams['explore_all'] = 'true';
+    }
+    final uri = Uri.parse(
+      "$baseUrl/books/featured",
+    ).replace(queryParameters: queryParams.isEmpty ? null : queryParams);
     final response = await http
-        .get(
-          Uri.parse("$baseUrl/books/featured"),
-          headers: {"Authorization": "Bearer $token"},
-        )
+        .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 10));
 
     if (response.statusCode == 200) {
@@ -1805,10 +1973,7 @@ class ApiService {
 
   static Future<Map<String, dynamic>> getBookDetails(int bookId) async {
     final response = await http
-        .get(
-          Uri.parse("$baseUrl/books/$bookId"),
-          headers: {"Authorization": "Bearer $token"},
-        )
+        .get(Uri.parse("$baseUrl/books/$bookId"), headers: _headers())
         .timeout(const Duration(seconds: 10));
 
     if (response.statusCode == 200) {
@@ -1818,12 +1983,22 @@ class ApiService {
     }
   }
 
-  static Future<List<String>> getCategories() async {
+  static Future<List<String>> getCategories({
+    String? persona,
+    bool? exploreAll,
+  }) async {
+    final queryParams = <String, String>{};
+    if (persona != null && persona.trim().isNotEmpty) {
+      queryParams['persona'] = persona.trim().toLowerCase();
+    }
+    if (exploreAll == true) {
+      queryParams['explore_all'] = 'true';
+    }
+    final uri = Uri.parse(
+      "$baseUrl/books/categories",
+    ).replace(queryParameters: queryParams.isEmpty ? null : queryParams);
     final response = await http
-        .get(
-          Uri.parse("$baseUrl/books/categories"),
-          headers: {"Authorization": "Bearer $token"},
-        )
+        .get(uri, headers: _headers())
         .timeout(const Duration(seconds: 10));
 
     if (response.statusCode == 200) {
@@ -1848,12 +2023,19 @@ class ApiService {
 
   // ─── SHELF SCANNER ───────────────────────────────────────────────────────
 
-  static Future<Map<String, dynamic>> uploadShelfScan(List<int> bytes, String filename) async {
+  static Future<Map<String, dynamic>> uploadShelfScan(
+    List<int> bytes,
+    String filename,
+  ) async {
     final uri = Uri.parse("$baseUrl/shelf-scan/upload");
     final request = http.MultipartRequest('POST', uri);
     request.headers.addAll(_headers());
-    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
-    final streamedResponse = await request.send().timeout(const Duration(seconds: 15));
+    request.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+    );
+    final streamedResponse = await request.send().timeout(
+      const Duration(seconds: 15),
+    );
     final response = await http.Response.fromStream(streamedResponse);
     if (response.statusCode == 200) {
       return Map<String, dynamic>.from(json.decode(response.body) as Map);
@@ -1879,12 +2061,26 @@ class ApiService {
       final request = http.MultipartRequest('POST', uri);
       request.headers.addAll(_headers());
       if (beforeBytes != null && beforeBytes.isNotEmpty) {
-        request.files.add(http.MultipartFile.fromBytes('before_photo', beforeBytes, filename: beforeFilename ?? 'before.jpg'));
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'before_photo',
+            beforeBytes,
+            filename: beforeFilename ?? 'before.jpg',
+          ),
+        );
       }
       if (afterBytes != null && afterBytes.isNotEmpty) {
-        request.files.add(http.MultipartFile.fromBytes('after_photo', afterBytes, filename: afterFilename ?? 'after.jpg'));
+        request.files.add(
+          http.MultipartFile.fromBytes(
+            'after_photo',
+            afterBytes,
+            filename: afterFilename ?? 'after.jpg',
+          ),
+        );
       }
-      final streamed = await request.send().timeout(const Duration(seconds: 15));
+      final streamed = await request.send().timeout(
+        const Duration(seconds: 15),
+      );
       final res = await http.Response.fromStream(streamed);
       if (res.statusCode == 200 && res.body.isNotEmpty) {
         return json.decode(res.body);
@@ -1894,7 +2090,8 @@ class ApiService {
     }
     return {
       "condition_score": 96,
-      "recommendation": "Book verified in excellent archival condition with clean pages.",
+      "recommendation":
+          "Book verified in excellent archival condition with clean pages.",
       "deposit_refund_percent": 100,
     };
   }
@@ -1971,7 +2168,9 @@ class ApiService {
   }
 
   static Future<void> updateCartItemQuantity(int itemId, int quantity) async {
-    debugPrint('[API] updateCartItemQuantity itemId: $itemId, quantity: $quantity');
+    debugPrint(
+      '[API] updateCartItemQuantity itemId: $itemId, quantity: $quantity',
+    );
     final response = await http
         .put(
           Uri.parse("$baseUrl/cart/items/$itemId"),
@@ -2039,11 +2238,13 @@ class ApiService {
           }),
         )
         .timeout(const Duration(seconds: 15));
-        
+
     if (response.statusCode == 200) {
       return jsonDecode(response.body);
     } else {
-      debugPrint('[API] createPaymentOrder failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] createPaymentOrder failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to create payment order: ${response.body}");
     }
   }
@@ -2072,7 +2273,9 @@ class ApiService {
       }
       return {"success": true, "message": "Payment verified successfully"};
     } else {
-      debugPrint('[API] verifyPayment failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] verifyPayment failed: ${response.statusCode} ${response.body}',
+      );
       String errMsg = "Payment verification failed";
       try {
         final body = jsonDecode(response.body);
@@ -2080,7 +2283,11 @@ class ApiService {
           errMsg = body['detail'].toString();
         }
       } catch (_) {}
-      return {"success": false, "message": errMsg, "statusCode": response.statusCode};
+      return {
+        "success": false,
+        "message": errMsg,
+        "statusCode": response.statusCode,
+      };
     }
   }
 
@@ -2089,20 +2296,34 @@ class ApiService {
     String razorpayPaymentId,
     String razorpaySignature,
   ) async {
-    final res = await verifyPaymentDetailed(razorpayOrderId, razorpayPaymentId, razorpaySignature);
-    return res['success'] == true || (res['message'] != null && !res.containsKey('reconciliation') && res['success'] != false);
+    final res = await verifyPaymentDetailed(
+      razorpayOrderId,
+      razorpayPaymentId,
+      razorpaySignature,
+    );
+    return res['success'] == true ||
+        (res['message'] != null &&
+            !res.containsKey('reconciliation') &&
+            res['success'] != false);
   }
 
   // ─── UPLOADS ─────────────────────────────────────────────────────────────
 
-  static Future<List<String>> uploadBookImageBytes(List<Map<String, dynamic>> images) async {
-    final request = http.MultipartRequest('POST', Uri.parse("$baseUrl/uploads/book-images"));
+  static Future<List<String>> uploadBookImageBytes(
+    List<Map<String, dynamic>> images,
+  ) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse("$baseUrl/uploads/book-images"),
+    );
     request.headers.addAll(_headers());
 
     for (var img in images) {
       final name = img['name'] as String? ?? 'book_image.jpg';
       final bytes = img['bytes'] as List<int>;
-      request.files.add(http.MultipartFile.fromBytes('files', bytes, filename: name));
+      request.files.add(
+        http.MultipartFile.fromBytes('files', bytes, filename: name),
+      );
     }
 
     final streamedResponse = await request.send();
@@ -2112,35 +2333,50 @@ class ApiService {
       final jsonResponse = jsonDecode(response.body);
       return List<String>.from(jsonResponse['urls']);
     } else {
-      debugPrint('[API] uploadBookImageBytes failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] uploadBookImageBytes failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to upload book images.");
     }
   }
 
   static Future<List<String>> uploadBookImages(List<File> files) async {
-    final request = http.MultipartRequest('POST', Uri.parse("$baseUrl/uploads/book-images"));
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse("$baseUrl/uploads/book-images"),
+    );
     request.headers.addAll(_headers());
-    
+
     for (var file in files) {
       request.files.add(await http.MultipartFile.fromPath('files', file.path));
     }
-    
+
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
-    
+
     if (response.statusCode == 200) {
       final jsonResponse = jsonDecode(response.body);
       return List<String>.from(jsonResponse['urls']);
     } else {
-      debugPrint('[API] uploadBookImages failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] uploadBookImages failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to upload book images.");
     }
   }
 
-  static Future<String> uploadVideoBytes(List<int> bytes, String filename) async {
-    final request = http.MultipartRequest('POST', Uri.parse("$baseUrl/uploads/video"));
+  static Future<String> uploadVideoBytes(
+    List<int> bytes,
+    String filename,
+  ) async {
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse("$baseUrl/uploads/video"),
+    );
     request.headers.addAll(_headers());
-    request.files.add(http.MultipartFile.fromBytes('file', bytes, filename: filename));
+    request.files.add(
+      http.MultipartFile.fromBytes('file', bytes, filename: filename),
+    );
 
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
@@ -2149,24 +2385,33 @@ class ApiService {
       final jsonResponse = jsonDecode(response.body);
       return jsonResponse['url'] as String;
     } else {
-      debugPrint('[API] uploadVideoBytes failed: ${response.statusCode} ${response.body}');
-      throw Exception("Failed to upload book condition video: ${response.body}");
+      debugPrint(
+        '[API] uploadVideoBytes failed: ${response.statusCode} ${response.body}',
+      );
+      throw Exception(
+        "Failed to upload book condition video: ${response.body}",
+      );
     }
   }
 
   static Future<String> uploadAvatar(File file) async {
-    final request = http.MultipartRequest('POST', Uri.parse("$baseUrl/uploads/image"));
+    final request = http.MultipartRequest(
+      'POST',
+      Uri.parse("$baseUrl/uploads/image"),
+    );
     request.headers.addAll(_headers());
     request.files.add(await http.MultipartFile.fromPath('file', file.path));
-    
+
     final streamedResponse = await request.send();
     final response = await http.Response.fromStream(streamedResponse);
-    
+
     if (response.statusCode == 200) {
       final jsonResponse = jsonDecode(response.body);
       return jsonResponse['url'];
     } else {
-      debugPrint('[API] uploadAvatar failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] uploadAvatar failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to upload avatar.");
     }
   }
@@ -2213,7 +2458,9 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] getStudentDashboard failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] getStudentDashboard failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to load student dashboard");
     }
   }
@@ -2226,12 +2473,16 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as List<dynamic>;
     } else {
-      debugPrint('[API] getStudentSubjects failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] getStudentSubjects failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to load student subjects");
     }
   }
 
-  static Future<Map<String, dynamic>> createStudentSubject(Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> createStudentSubject(
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .post(
           Uri.parse("$baseUrl/student/subjects"),
@@ -2242,12 +2493,17 @@ class ApiService {
     if (response.statusCode == 200 || response.statusCode == 201) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] createStudentSubject failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] createStudentSubject failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to create student subject");
     }
   }
 
-  static Future<Map<String, dynamic>> updateStudentSubject(int id, Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> updateStudentSubject(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .put(
           Uri.parse("$baseUrl/student/subjects/$id"),
@@ -2258,7 +2514,9 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] updateStudentSubject failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] updateStudentSubject failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to update student subject");
     }
   }
@@ -2268,7 +2526,9 @@ class ApiService {
         .delete(Uri.parse("$baseUrl/student/subjects/$id"), headers: _headers())
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
-      debugPrint('[API] deleteStudentSubject failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] deleteStudentSubject failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to delete student subject");
     }
   }
@@ -2278,16 +2538,22 @@ class ApiService {
     final uri = date != null && date.isNotEmpty
         ? Uri.parse("$baseUrl/student/schedule?date=$date")
         : Uri.parse("$baseUrl/student/schedule");
-    final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+    final response = await http
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 10));
     if (response.statusCode == 200) {
       return json.decode(response.body) as List<dynamic>;
     } else {
-      debugPrint('[API] getStudentSchedule failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] getStudentSchedule failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to load student schedule");
     }
   }
 
-  static Future<Map<String, dynamic>> createStudentScheduleItem(Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> createStudentScheduleItem(
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .post(
           Uri.parse("$baseUrl/student/schedule"),
@@ -2298,12 +2564,17 @@ class ApiService {
     if (response.statusCode == 200 || response.statusCode == 201) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] createStudentScheduleItem failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] createStudentScheduleItem failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to create student schedule item");
     }
   }
 
-  static Future<Map<String, dynamic>> updateStudentScheduleItem(int id, Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> updateStudentScheduleItem(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .put(
           Uri.parse("$baseUrl/student/schedule/$id"),
@@ -2314,7 +2585,9 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] updateStudentScheduleItem failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] updateStudentScheduleItem failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to update student schedule item");
     }
   }
@@ -2324,7 +2597,9 @@ class ApiService {
         .delete(Uri.parse("$baseUrl/student/schedule/$id"), headers: _headers())
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
-      debugPrint('[API] deleteStudentScheduleItem failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] deleteStudentScheduleItem failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to delete student schedule item");
     }
   }
@@ -2337,12 +2612,16 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as List<dynamic>;
     } else {
-      debugPrint('[API] getStudentAssignments failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] getStudentAssignments failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to load student assignments");
     }
   }
 
-  static Future<Map<String, dynamic>> createStudentAssignment(Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> createStudentAssignment(
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .post(
           Uri.parse("$baseUrl/student/assignments"),
@@ -2353,12 +2632,17 @@ class ApiService {
     if (response.statusCode == 200 || response.statusCode == 201) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] createStudentAssignment failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] createStudentAssignment failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to create student assignment");
     }
   }
 
-  static Future<Map<String, dynamic>> updateStudentAssignment(int id, Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> updateStudentAssignment(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .put(
           Uri.parse("$baseUrl/student/assignments/$id"),
@@ -2369,17 +2653,24 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] updateStudentAssignment failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] updateStudentAssignment failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to update student assignment");
     }
   }
 
   static Future<void> deleteStudentAssignment(int id) async {
     final response = await http
-        .delete(Uri.parse("$baseUrl/student/assignments/$id"), headers: _headers())
+        .delete(
+          Uri.parse("$baseUrl/student/assignments/$id"),
+          headers: _headers(),
+        )
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
-      debugPrint('[API] deleteStudentAssignment failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] deleteStudentAssignment failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to delete student assignment");
     }
   }
@@ -2392,12 +2683,16 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as List<dynamic>;
     } else {
-      debugPrint('[API] getStudentGoals failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] getStudentGoals failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to load student goals");
     }
   }
 
-  static Future<Map<String, dynamic>> createStudentGoal(Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> createStudentGoal(
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .post(
           Uri.parse("$baseUrl/student/goals"),
@@ -2408,12 +2703,17 @@ class ApiService {
     if (response.statusCode == 200 || response.statusCode == 201) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] createStudentGoal failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] createStudentGoal failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to create student goal");
     }
   }
 
-  static Future<Map<String, dynamic>> updateStudentGoal(int id, Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> updateStudentGoal(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .put(
           Uri.parse("$baseUrl/student/goals/$id"),
@@ -2424,7 +2724,9 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] updateStudentGoal failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] updateStudentGoal failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to update student goal");
     }
   }
@@ -2434,7 +2736,9 @@ class ApiService {
         .delete(Uri.parse("$baseUrl/student/goals/$id"), headers: _headers())
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
-      debugPrint('[API] deleteStudentGoal failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] deleteStudentGoal failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to delete student goal");
     }
   }
@@ -2447,7 +2751,9 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] getReaderDashboard failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] getReaderDashboard failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to load reader dashboard");
     }
   }
@@ -2457,16 +2763,22 @@ class ApiService {
     final uri = category != null && category.isNotEmpty
         ? Uri.parse("$baseUrl/reader/bookshelf?category=$category")
         : Uri.parse("$baseUrl/reader/bookshelf");
-    final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+    final response = await http
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 10));
     if (response.statusCode == 200) {
       return json.decode(response.body) as List<dynamic>;
     } else {
-      debugPrint('[API] getBookshelfItems failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] getBookshelfItems failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to load bookshelf items");
     }
   }
 
-  static Future<Map<String, dynamic>> addBookshelfItem(Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> addBookshelfItem(
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .post(
           Uri.parse("$baseUrl/reader/bookshelf"),
@@ -2477,12 +2789,17 @@ class ApiService {
     if (response.statusCode == 200 || response.statusCode == 201) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] addBookshelfItem failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] addBookshelfItem failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to add book to bookshelf");
     }
   }
 
-  static Future<Map<String, dynamic>> updateBookshelfItem(int id, Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> updateBookshelfItem(
+    int id,
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .put(
           Uri.parse("$baseUrl/reader/bookshelf/$id"),
@@ -2493,7 +2810,9 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] updateBookshelfItem failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] updateBookshelfItem failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to update bookshelf item");
     }
   }
@@ -2521,7 +2840,9 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] moveBookshelfItem failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] moveBookshelfItem failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to move bookshelf item");
     }
   }
@@ -2531,7 +2852,9 @@ class ApiService {
         .delete(Uri.parse("$baseUrl/reader/bookshelf/$id"), headers: _headers())
         .timeout(const Duration(seconds: 10));
     if (response.statusCode != 200) {
-      debugPrint('[API] deleteBookshelfItem failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] deleteBookshelfItem failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to delete bookshelf item");
     }
   }
@@ -2541,16 +2864,22 @@ class ApiService {
     final uri = year != null
         ? Uri.parse("$baseUrl/reader/goals?year=$year")
         : Uri.parse("$baseUrl/reader/goals");
-    final response = await http.get(uri, headers: _headers()).timeout(const Duration(seconds: 10));
+    final response = await http
+        .get(uri, headers: _headers())
+        .timeout(const Duration(seconds: 10));
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] getReadingGoals failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] getReadingGoals failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to load reading goals");
     }
   }
 
-  static Future<Map<String, dynamic>> updateReadingGoals(Map<String, dynamic> data) async {
+  static Future<Map<String, dynamic>> updateReadingGoals(
+    Map<String, dynamic> data,
+  ) async {
     final response = await http
         .put(
           Uri.parse("$baseUrl/reader/goals"),
@@ -2561,7 +2890,9 @@ class ApiService {
     if (response.statusCode == 200) {
       return json.decode(response.body) as Map<String, dynamic>;
     } else {
-      debugPrint('[API] updateReadingGoals failed: ${response.statusCode} ${response.body}');
+      debugPrint(
+        '[API] updateReadingGoals failed: ${response.statusCode} ${response.body}',
+      );
       throw Exception("Failed to update reading goals");
     }
   }

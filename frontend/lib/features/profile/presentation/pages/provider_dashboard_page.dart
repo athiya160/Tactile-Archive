@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/design_system/design_system.dart';
+import '../../../../core/widgets/account_menu.dart';
 
 class ProviderDashboardPage extends StatefulWidget {
   final VoidCallback? onSwitchToReader;
@@ -12,7 +13,8 @@ class ProviderDashboardPage extends StatefulWidget {
   State<ProviderDashboardPage> createState() => _ProviderDashboardPageState();
 }
 
-class _ProviderDashboardPageState extends State<ProviderDashboardPage> with SingleTickerProviderStateMixin {
+class _ProviderDashboardPageState extends State<ProviderDashboardPage>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isLoading = true;
 
@@ -36,7 +38,7 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
       'exchange_pending': 0,
       'awaiting_verification': 0,
     },
-    'recent_inventory': []
+    'recent_inventory': [],
   };
 
   List<dynamic> _inventory = [];
@@ -125,36 +127,43 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
         foregroundColor: Colors.white,
         elevation: 0,
         title: Text(
-          'Lender & Provider Hub',
-          style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.bold),
+          'Provider Storefront',
+          style: GoogleFonts.playfairDisplay(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.storefront_outlined, color: Colors.white, size: 20),
+            icon: const Icon(
+              Icons.storefront_outlined,
+              color: Colors.white,
+              size: 20,
+            ),
             tooltip: 'View Storefront',
             onPressed: () => context.push('/provider-portfolio'),
           ),
           TextButton.icon(
-            onPressed: widget.onSwitchToReader ?? () async {
-              await ApiService.switchRole(UserRole.customer);
-              if (context.mounted) {
-                context.go('/');
-              }
-            },
-            icon: const Icon(Icons.swap_horiz, color: Colors.white, size: 18),
+            onPressed:
+                widget.onSwitchToReader ??
+                () {
+                  context.go('/');
+                },
+            icon: const Icon(Icons.home_outlined, color: Colors.white, size: 18),
             label: Text(
-              'Reader Mode',
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+              'Marketplace Home',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
             ),
           ),
           IconButton(
+            key: const ValueKey('provider_appbar_sign_out_button'),
             icon: const Icon(Icons.logout, color: Colors.white, size: 20),
-            tooltip: 'Log Out',
-            onPressed: () async {
-              final router = GoRouter.of(context);
-              await ApiService.logout();
-              router.go('/');
-            },
+            tooltip: 'Sign Out',
+            onPressed: () => AccountSessionActions.signOut(context),
           ),
           const SizedBox(width: 8),
         ],
@@ -165,7 +174,10 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
           indicatorWeight: 3,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
-          labelStyle: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold),
+          labelStyle: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+          ),
           unselectedLabelStyle: GoogleFonts.inter(fontSize: 13),
           tabs: const [
             Tab(text: 'Dashboard'),
@@ -177,7 +189,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: DSColors.deepForestGreen))
+          ? const Center(
+              child: CircularProgressIndicator(color: DSColors.deepForestGreen),
+            )
           : TabBarView(
               controller: _tabController,
               children: [
@@ -198,7 +212,13 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
         appBar: AppBar(
           backgroundColor: DSColors.deepForestGreen,
           foregroundColor: Colors.white,
-          title: Text('Provider Hub', style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.bold)),
+          title: Text(
+            'Provider Hub',
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
           leading: IconButton(
             icon: const Icon(Icons.arrow_back),
             onPressed: () => context.go('/'),
@@ -210,17 +230,28 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.lock_outline, size: 64, color: DSColors.charcoal),
+                const Icon(
+                  Icons.lock_outline,
+                  size: 64,
+                  color: DSColors.charcoal,
+                ),
                 const SizedBox(height: 16),
                 Text(
                   'Authentication Required',
-                  style: GoogleFonts.playfairDisplay(fontSize: 22, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                  style: GoogleFonts.playfairDisplay(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: DSColors.charcoal,
+                  ),
                 ),
                 const SizedBox(height: 8),
                 Text(
                   'Please sign in to access your provider and seller dashboard.',
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(color: DSColors.textLight, fontSize: 14),
+                  style: GoogleFonts.inter(
+                    color: DSColors.textLight,
+                    fontSize: 14,
+                  ),
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
@@ -228,7 +259,10 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   style: ElevatedButton.styleFrom(
                     backgroundColor: DSColors.deepForestGreen,
                     foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 24,
+                      vertical: 12,
+                    ),
                   ),
                   child: const Text('Log In to Continue'),
                 ),
@@ -241,14 +275,16 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
 
     final status = ApiService.providerStatus.toLowerCase();
     String title = 'Become a Community Provider';
-    String description = 'List your personal library books for sale, rent, or peer lending. Earn income and share literary treasures with your campus and local community.';
+    String description =
+        'List your personal library books for sale, rent, or peer lending. Earn income and share literary treasures with your campus and local community.';
     IconData icon = Icons.storefront_outlined;
     Color iconColor = DSColors.deepForestGreen;
     Widget? actionButton;
 
     if (status == 'pending' || status == 'pending_approval') {
       title = 'Application Under Review';
-      description = 'Your provider application has been submitted and is currently undergoing verification by platform administrators. Approvals are typically processed within 24-48 hours.';
+      description =
+          'Your provider application has been submitted and is currently undergoing verification by platform administrators. Approvals are typically processed within 24-48 hours.';
       icon = Icons.hourglass_top_rounded;
       iconColor = const Color(0xFFD69E2E);
       actionButton = ElevatedButton(
@@ -262,7 +298,8 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
       );
     } else if (status == 'suspended') {
       title = 'Provider Account Suspended';
-      description = 'Your provider privileges have been suspended by platform administration. Please contact support if you believe this is an error.';
+      description =
+          'Your provider privileges have been suspended by platform administration. Please contact support if you believe this is an error.';
       icon = Icons.block_flipped;
       iconColor = DSColors.error;
       actionButton = ElevatedButton(
@@ -276,7 +313,8 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
       );
     } else if (status == 'rejected') {
       title = 'Provider Application Declined';
-      description = 'Your previous application to become a provider was not approved. You can continue reading and borrowing as a community member.';
+      description =
+          'Your previous application to become a provider was not approved. You can continue reading and borrowing as a community member.';
       icon = Icons.info_outline;
       iconColor = DSColors.error;
       actionButton = ElevatedButton(
@@ -298,7 +336,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             if (success) {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Provider mode activated! Welcome to your Seller Hub.'),
+                  content: Text(
+                    'Provider mode activated! Welcome to your Seller Hub.',
+                  ),
                   backgroundColor: DSColors.deepForestGreen,
                 ),
               );
@@ -306,7 +346,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             } else {
               ScaffoldMessenger.of(context).showSnackBar(
                 const SnackBar(
-                  content: Text('Failed to activate provider mode. Please try again.'),
+                  content: Text(
+                    'Failed to activate provider mode. Please try again.',
+                  ),
                   backgroundColor: DSColors.error,
                 ),
               );
@@ -319,7 +361,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
           backgroundColor: DSColors.deepForestGreen,
           foregroundColor: Colors.white,
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DSRadius.sm),
+          ),
         ),
       );
     }
@@ -329,7 +373,13 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
       appBar: AppBar(
         backgroundColor: DSColors.deepForestGreen,
         foregroundColor: Colors.white,
-        title: Text('Provider Operating Hub', style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.bold)),
+        title: Text(
+          'Provider Operating Hub',
+          style: GoogleFonts.playfairDisplay(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back),
           onPressed: () => context.go('/'),
@@ -369,13 +419,21 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                 Text(
                   title,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.playfairDisplay(fontSize: 22, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                  style: GoogleFonts.playfairDisplay(
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold,
+                    color: DSColors.charcoal,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 Text(
                   description,
                   textAlign: TextAlign.center,
-                  style: GoogleFonts.inter(color: DSColors.textLight, fontSize: 14, height: 1.5),
+                  style: GoogleFonts.inter(
+                    color: DSColors.textLight,
+                    fontSize: 14,
+                    height: 1.5,
+                  ),
                 ),
                 const SizedBox(height: 28),
                 actionButton,
@@ -383,8 +441,11 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                 TextButton(
                   onPressed: () => context.go('/'),
                   child: Text(
-                    'Continue as Reader / Student',
-                    style: GoogleFonts.inter(color: DSColors.textMuted, fontSize: 13),
+                    'Back to Marketplace',
+                    style: GoogleFonts.inter(
+                      color: DSColors.textMuted,
+                      fontSize: 13,
+                    ),
                   ),
                 ),
               ],
@@ -467,7 +528,11 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             backgroundColor: DSColors.deepForestGreen,
             child: Text(
               fullName.isNotEmpty ? fullName[0].toUpperCase() : 'P',
-              style: GoogleFonts.playfairDisplay(fontSize: 22, color: Colors.white, fontWeight: FontWeight.bold),
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 22,
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
           const SizedBox(width: 16),
@@ -480,7 +545,11 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                     Flexible(
                       child: Text(
                         fullName,
-                        style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: DSColors.charcoal,
+                        ),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -488,7 +557,10 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                     const SizedBox(width: 8),
                     if (isVerified)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFE8F5E9),
                           borderRadius: BorderRadius.circular(DSRadius.sm),
@@ -497,11 +569,19 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.verified, size: 12, color: Color(0xFF2E7D32)),
+                            const Icon(
+                              Icons.verified,
+                              size: 12,
+                              color: Color(0xFF2E7D32),
+                            ),
                             const SizedBox(width: 4),
                             Text(
                               'Verified Seller',
-                              style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: DSColors.success),
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: DSColors.success,
+                              ),
                             ),
                           ],
                         ),
@@ -516,17 +596,28 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                     Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.star, size: 14, color: Color(0xFFD69E2E)),
+                        const Icon(
+                          Icons.star,
+                          size: 14,
+                          color: Color(0xFFD69E2E),
+                        ),
                         const SizedBox(width: 4),
                         Text(
                           '$rating Rating',
-                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: DSColors.charcoal,
+                          ),
                         ),
                       ],
                     ),
                     Text(
                       '• 📍 Indiranagar Hub #4',
-                      style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: DSColors.textMuted,
+                      ),
                     ),
                   ],
                 ),
@@ -540,7 +631,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             style: ElevatedButton.styleFrom(
               backgroundColor: DSColors.deepForestGreen,
               foregroundColor: Colors.white,
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(DSRadius.sm),
+              ),
             ),
           ),
         ],
@@ -551,7 +644,8 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
   Widget _buildMetricsGrid() {
     final metrics = _dashboardData['metrics'] ?? {};
     final totalListings = metrics['total_listings'] ?? 0;
-    final activeListings = metrics['active_listings'] ?? metrics['available_books'] ?? 0;
+    final activeListings =
+        metrics['active_listings'] ?? metrics['available_books'] ?? 0;
     final pendingApproval = metrics['pending_approval'] ?? 0;
     final rejectedListings = metrics['rejected_listings'] ?? 0;
     final soldCount = metrics['sold_count'] ?? 0;
@@ -569,21 +663,66 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
           physics: const NeverScrollableScrollPhysics(),
           childAspectRatio: isCompact ? 1.6 : 1.8,
           children: [
-            _buildMetricTile('$totalListings', 'Total Listings', Icons.collections_bookmark_outlined, DSColors.deepForestGreen),
-            _buildMetricTile('$activeListings', 'Active / In Stock', Icons.check_circle_outline, DSColors.success),
-            _buildMetricTile('$pendingApproval', 'Pending Review', Icons.hourglass_empty_rounded, const Color(0xFFE67E22)),
-            _buildMetricTile('$rejectedListings', 'Rejected / Revisions', Icons.error_outline_rounded, Colors.redAccent),
-            _buildMetricTile('$soldCount', 'Books Sold', Icons.sell_outlined, DSColors.terracotta),
-            _buildMetricTile('$rentalsCount', 'Active Rentals', Icons.cached, const Color(0xFF2B6CB0)),
-            _buildMetricTile('${_requests.length}', 'Lending / Orders', Icons.volunteer_activism, const Color(0xFFB7791F)),
-            _buildMetricTile('₹${totalEarnings.toInt()}', 'Total Earnings', Icons.account_balance_wallet_outlined, const Color(0xFFD69E2E)),
+            _buildMetricTile(
+              '$totalListings',
+              'Total Listings',
+              Icons.collections_bookmark_outlined,
+              DSColors.deepForestGreen,
+            ),
+            _buildMetricTile(
+              '$activeListings',
+              'Active / In Stock',
+              Icons.check_circle_outline,
+              DSColors.success,
+            ),
+            _buildMetricTile(
+              '$pendingApproval',
+              'Pending Review',
+              Icons.hourglass_empty_rounded,
+              const Color(0xFFE67E22),
+            ),
+            _buildMetricTile(
+              '$rejectedListings',
+              'Rejected / Revisions',
+              Icons.error_outline_rounded,
+              Colors.redAccent,
+            ),
+            _buildMetricTile(
+              '$soldCount',
+              'Books Sold',
+              Icons.sell_outlined,
+              DSColors.terracotta,
+            ),
+            _buildMetricTile(
+              '$rentalsCount',
+              'Active Rentals',
+              Icons.cached,
+              const Color(0xFF2B6CB0),
+            ),
+            _buildMetricTile(
+              '${_requests.length}',
+              'Lending / Orders',
+              Icons.volunteer_activism,
+              const Color(0xFFB7791F),
+            ),
+            _buildMetricTile(
+              '₹${totalEarnings.toInt()}',
+              'Total Earnings',
+              Icons.account_balance_wallet_outlined,
+              const Color(0xFFD69E2E),
+            ),
           ],
         );
       },
     );
   }
 
-  Widget _buildMetricTile(String value, String label, IconData icon, Color color) {
+  Widget _buildMetricTile(
+    String value,
+    String label,
+    IconData icon,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
       decoration: BoxDecoration(
@@ -654,9 +793,18 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             ],
           ),
           const SizedBox(height: 12),
-          _buildActionItem('🔴 $rentalReqs Pending Rental / Buy Requests awaiting response', () => _tabController.animateTo(2)),
-          _buildActionItem('🟡 $exchangePending Exchange Orders at Verified Meetup Hub', () => _tabController.animateTo(2)),
-          _buildActionItem('🟡 $unverified Listings under Archival Quality Verification', () => _tabController.animateTo(1)),
+          _buildActionItem(
+            '🔴 $rentalReqs Pending Rental / Buy Requests awaiting response',
+            () => _tabController.animateTo(2),
+          ),
+          _buildActionItem(
+            '🟡 $exchangePending Exchange Orders at Verified Meetup Hub',
+            () => _tabController.animateTo(2),
+          ),
+          _buildActionItem(
+            '🟡 $unverified Listings under Archival Quality Verification',
+            () => _tabController.animateTo(1),
+          ),
         ],
       ),
     );
@@ -674,10 +822,18 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             Expanded(
               child: Text(
                 text,
-                style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF78350F), fontWeight: FontWeight.w500),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  color: const Color(0xFF78350F),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
             ),
-            const Icon(Icons.arrow_forward_ios, size: 12, color: Color(0xFFD97706)),
+            const Icon(
+              Icons.arrow_forward_ios,
+              size: 12,
+              color: Color(0xFFD97706),
+            ),
           ],
         ),
       ),
@@ -702,11 +858,22 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             children: [
               Text(
                 '📚 Recent Listings',
-                style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: DSColors.charcoal,
+                ),
               ),
               TextButton(
                 onPressed: () => _tabController.animateTo(1),
-                child: Text('View All (${_inventory.length}) →', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen)),
+                child: Text(
+                  'View All (${_inventory.length}) →',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: DSColors.deepForestGreen,
+                  ),
+                ),
               ),
             ],
           ),
@@ -715,7 +882,13 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
             Padding(
               padding: const EdgeInsets.all(16.0),
               child: Center(
-                child: Text('No book listings yet. Click "+ Add Listing" to create your first listing.', style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted)),
+                child: Text(
+                  'No book listings yet. Click "+ Add Listing" to create your first listing.',
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: DSColors.textMuted,
+                  ),
+                ),
               ),
             )
           else
@@ -730,13 +903,16 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   children: [
                     ClipRRect(
                       borderRadius: BorderRadius.circular(DSRadius.sm),
-                      child: (book['coverUrl'] != null && (book['coverUrl'] as String).isNotEmpty)
+                      child:
+                          (book['coverUrl'] != null &&
+                              (book['coverUrl'] as String).isNotEmpty)
                           ? Image.network(
                               ApiService.resolveImageUrl(book['coverUrl']),
                               width: 36,
                               height: 48,
                               fit: BoxFit.cover,
-                              errorBuilder: (context, error, stackTrace) => _buildFallbackBookIcon(),
+                              errorBuilder: (context, error, stackTrace) =>
+                                  _buildFallbackBookIcon(),
                             )
                           : _buildFallbackBookIcon(),
                     ),
@@ -747,23 +923,35 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                         children: [
                           Text(
                             book['title'] ?? '',
-                            style: GoogleFonts.playfairDisplay(fontSize: 13, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                            style: GoogleFonts.playfairDisplay(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: DSColors.charcoal,
+                            ),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                           ),
                           Text(
                             book['author'] ?? '',
-                            style: GoogleFonts.inter(fontSize: 11, color: DSColors.textMuted),
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: DSColors.textMuted,
+                            ),
                           ),
                         ],
                       ),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: isAvailable
                             ? const Color(0xFFE8F5E9)
-                            : (isRented ? const Color(0xFFFFF3ED) : const Color(0xFFFEE2E2)),
+                            : (isRented
+                                  ? const Color(0xFFFFF3ED)
+                                  : const Color(0xFFFEE2E2)),
                         borderRadius: BorderRadius.circular(DSRadius.sm),
                       ),
                       child: Text(
@@ -773,7 +961,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                           fontWeight: FontWeight.bold,
                           color: isAvailable
                               ? DSColors.success
-                              : (isRented ? DSColors.terracotta : DSColors.error),
+                              : (isRented
+                                    ? DSColors.terracotta
+                                    : DSColors.error),
                         ),
                       ),
                     ),
@@ -808,7 +998,11 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
               const SizedBox(width: 8),
               Text(
                 'Earnings Summary',
-                style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: DSColors.charcoal,
+                ),
               ),
             ],
           ),
@@ -817,7 +1011,11 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
           const SizedBox(height: 8),
           _buildEarningsRow('Pending in Escrow', '₹${pendingEarn.toInt()}'),
           const Divider(height: 20),
-          _buildEarningsRow('Lifetime Total', '₹${totalEarn.toInt()}', isBold: true),
+          _buildEarningsRow(
+            'Lifetime Total',
+            '₹${totalEarn.toInt()}',
+            isBold: true,
+          ),
           const SizedBox(height: 16),
           OutlinedButton(
             onPressed: () => _tabController.animateTo(3),
@@ -825,9 +1023,17 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
               foregroundColor: DSColors.deepForestGreen,
               side: const BorderSide(color: DSColors.deepForestGreen),
               minimumSize: const Size(double.infinity, 38),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(DSRadius.sm),
+              ),
             ),
-            child: Text('View Full Breakdown →', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold)),
+            child: Text(
+              'View Full Breakdown →',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ),
         ],
       ),
@@ -838,8 +1044,22 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Text(label, style: GoogleFonts.inter(fontSize: 13, color: DSColors.textMuted, fontWeight: isBold ? FontWeight.bold : FontWeight.normal)),
-        Text(value, style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: DSColors.charcoal)),
+        Text(
+          label,
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            color: DSColors.textMuted,
+            fontWeight: isBold ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+        Text(
+          value,
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: DSColors.charcoal,
+          ),
+        ),
       ],
     );
   }
@@ -871,7 +1091,10 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                       ),
                       Text(
                         'Manage stock, edit prices, and track verification status',
-                        style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted),
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: DSColors.textMuted,
+                        ),
                       ),
                     ],
                   ),
@@ -882,7 +1105,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                     style: ElevatedButton.styleFrom(
                       backgroundColor: DSColors.deepForestGreen,
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(DSRadius.sm),
+                      ),
                     ),
                   ),
                 ],
@@ -891,54 +1116,100 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
               Wrap(
                 spacing: 8,
                 runSpacing: 8,
-                children: [
-                  {'label': 'All', 'filter': 'All', 'count': _inventory.length},
-                  {
-                    'label': 'Active',
-                    'filter': 'Active',
-                    'count': _inventory.where((b) => (b['stock'] ?? 1) > 0 && (b['approval_status'] ?? '').toString().toLowerCase() == 'approved').length
-                  },
-                  {
-                    'label': 'Pending Review',
-                    'filter': 'Pending Review',
-                    'count': _inventory.where((b) => (b['approval_status'] ?? '').toString().toLowerCase() == 'pending_approval').length
-                  },
-                  {
-                    'label': 'Draft',
-                    'filter': 'Draft',
-                    'count': _inventory.where((b) => (b['approval_status'] ?? '').toString().toLowerCase() == 'draft').length
-                  },
-                  {
-                    'label': 'Sold / Out of Stock',
-                    'filter': 'Sold',
-                    'count': _inventory.where((b) => (b['stock'] ?? 1) <= 0).length
-                  },
-                  {
-                    'label': 'Rejected',
-                    'filter': 'Rejected',
-                    'count': _inventory.where((b) => (b['approval_status'] ?? '').toString().toLowerCase() == 'rejected').length
-                  },
-                ].map((item) {
-                  final String filter = item['filter'] as String;
-                  final isSelected = _inventoryFilter == filter;
-                  return ChoiceChip(
-                    label: Text(
-                      '${item["label"]} (${item["count"]})',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w600,
-                        color: isSelected ? Colors.white : DSColors.charcoal,
-                      ),
-                    ),
-                    selected: isSelected,
-                    selectedColor: DSColors.deepForestGreen,
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: isSelected ? DSColors.deepForestGreen : DSColors.softBorder),
-                    onSelected: (val) {
-                      if (val) setState(() => _inventoryFilter = filter);
-                    },
-                  );
-                }).toList(),
+                children:
+                    [
+                      {
+                        'label': 'All',
+                        'filter': 'All',
+                        'count': _inventory.length,
+                      },
+                      {
+                        'label': 'Active',
+                        'filter': 'Active',
+                        'count': _inventory
+                            .where(
+                              (b) =>
+                                  (b['stock'] ?? 1) > 0 &&
+                                  (b['approval_status'] ?? '')
+                                          .toString()
+                                          .toLowerCase() ==
+                                      'approved',
+                            )
+                            .length,
+                      },
+                      {
+                        'label': 'Pending Review',
+                        'filter': 'Pending Review',
+                        'count': _inventory
+                            .where(
+                              (b) =>
+                                  (b['approval_status'] ?? '')
+                                      .toString()
+                                      .toLowerCase() ==
+                                  'pending_approval',
+                            )
+                            .length,
+                      },
+                      {
+                        'label': 'Draft',
+                        'filter': 'Draft',
+                        'count': _inventory
+                            .where(
+                              (b) =>
+                                  (b['approval_status'] ?? '')
+                                      .toString()
+                                      .toLowerCase() ==
+                                  'draft',
+                            )
+                            .length,
+                      },
+                      {
+                        'label': 'Sold / Out of Stock',
+                        'filter': 'Sold',
+                        'count': _inventory
+                            .where((b) => (b['stock'] ?? 1) <= 0)
+                            .length,
+                      },
+                      {
+                        'label': 'Rejected',
+                        'filter': 'Rejected',
+                        'count': _inventory
+                            .where(
+                              (b) =>
+                                  (b['approval_status'] ?? '')
+                                      .toString()
+                                      .toLowerCase() ==
+                                  'rejected',
+                            )
+                            .length,
+                      },
+                    ].map((item) {
+                      final String filter = item['filter'] as String;
+                      final isSelected = _inventoryFilter == filter;
+                      return ChoiceChip(
+                        label: Text(
+                          '${item["label"]} (${item["count"]})',
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                            color: isSelected
+                                ? Colors.white
+                                : DSColors.charcoal,
+                          ),
+                        ),
+                        selected: isSelected,
+                        selectedColor: DSColors.deepForestGreen,
+                        backgroundColor: Colors.white,
+                        side: BorderSide(
+                          color: isSelected
+                              ? DSColors.deepForestGreen
+                              : DSColors.softBorder,
+                        ),
+                        onSelected: (val) {
+                          if (val) setState(() => _inventoryFilter = filter);
+                        },
+                      );
+                    }).toList(),
               ),
               const SizedBox(height: 16),
               if (_inventory.isEmpty)
@@ -952,16 +1223,27 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   child: Center(
                     child: Column(
                       children: [
-                        const Icon(Icons.library_books_outlined, size: 48, color: Color(0xFFA0AEC0)),
+                        const Icon(
+                          Icons.library_books_outlined,
+                          size: 48,
+                          color: Color(0xFFA0AEC0),
+                        ),
                         const SizedBox(height: 12),
                         Text(
                           'No Books in Your Inventory',
-                          style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: DSColors.charcoal,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'List books from your library for Sale, Rent, or Peer Lending.',
-                          style: GoogleFonts.inter(fontSize: 13, color: DSColors.textMuted),
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            color: DSColors.textMuted,
+                          ),
                         ),
                         const SizedBox(height: 16),
                         ElevatedButton.icon(
@@ -971,7 +1253,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                           style: ElevatedButton.styleFrom(
                             backgroundColor: DSColors.deepForestGreen,
                             foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(DSRadius.sm),
+                            ),
                           ),
                         ),
                       ],
@@ -979,160 +1263,212 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   ),
                 )
               else
-                ..._inventory.where((b) {
-                  final int stock = b['stock'] ?? 1;
-                  final String approval = (b['approval_status'] ?? 'approved').toString().toLowerCase();
-                  if (_inventoryFilter == 'Active') {
-                    return stock > 0 && approval == 'approved';
-                  }
-                  if (_inventoryFilter == 'Pending Review') {
-                    return approval == 'pending_approval';
-                  }
-                  if (_inventoryFilter == 'Draft') {
-                    return approval == 'draft';
-                  }
-                  if (_inventoryFilter == 'Sold') {
-                    return stock <= 0;
-                  }
-                  if (_inventoryFilter == 'Rejected') {
-                    return approval == 'rejected';
-                  }
-                  return true;
-                }).map((b) {
-                  final int bookId = b['id'] ?? 0;
-                  final String title = b['title'] ?? 'Archive Book';
-                  final String author = b['author'] ?? 'Unknown Author';
-                  final double price = (b['price'] as num?)?.toDouble() ?? 0.0;
-                  final int stock = b['stock'] ?? 1;
-                  final String condition = b['condition'] ?? 'Good';
-                  final String coverUrl = b['coverUrl'] ?? b['image_url'] ?? '';
-                  final String approvalStatus = (b['approval_status'] ?? 'approved').toString().toLowerCase();
+                ..._inventory
+                    .where((b) {
+                      final int stock = b['stock'] ?? 1;
+                      final String approval =
+                          (b['approval_status'] ?? 'approved')
+                              .toString()
+                              .toLowerCase();
+                      if (_inventoryFilter == 'Active') {
+                        return stock > 0 && approval == 'approved';
+                      }
+                      if (_inventoryFilter == 'Pending Review') {
+                        return approval == 'pending_approval';
+                      }
+                      if (_inventoryFilter == 'Draft') {
+                        return approval == 'draft';
+                      }
+                      if (_inventoryFilter == 'Sold') {
+                        return stock <= 0;
+                      }
+                      if (_inventoryFilter == 'Rejected') {
+                        return approval == 'rejected';
+                      }
+                      return true;
+                    })
+                    .map((b) {
+                      final int bookId = b['id'] ?? 0;
+                      final String title = b['title'] ?? 'Archive Book';
+                      final String author = b['author'] ?? 'Unknown Author';
+                      final double price =
+                          (b['price'] as num?)?.toDouble() ?? 0.0;
+                      final int stock = b['stock'] ?? 1;
+                      final String condition = b['condition'] ?? 'Good';
+                      final String coverUrl =
+                          b['coverUrl'] ?? b['image_url'] ?? '';
+                      final String approvalStatus =
+                          (b['approval_status'] ?? 'approved')
+                              .toString()
+                              .toLowerCase();
 
-                  String statusLabel = stock > 0 ? 'Available' : 'Out of Stock';
-                  Color badgeBg = const Color(0xFFE8F5E9);
-                  Color textCol = DSColors.success;
-                  if (stock <= 0) {
-                    badgeBg = const Color(0xFFFFF3ED);
-                    textCol = DSColors.terracotta;
-                  }
-                  if (approvalStatus == 'pending_approval') {
-                    statusLabel = 'Pending Review';
-                    badgeBg = const Color(0xFFFFFBEB);
-                    textCol = DSColors.accentTerracotta;
-                  } else if (approvalStatus == 'rejected') {
-                    statusLabel = 'Rejected';
-                    badgeBg = const Color(0xFFFEE2E2);
-                    textCol = DSColors.error;
-                  }
+                      String statusLabel = stock > 0
+                          ? 'Available'
+                          : 'Out of Stock';
+                      Color badgeBg = const Color(0xFFE8F5E9);
+                      Color textCol = DSColors.success;
+                      if (stock <= 0) {
+                        badgeBg = const Color(0xFFFFF3ED);
+                        textCol = DSColors.terracotta;
+                      }
+                      if (approvalStatus == 'pending_approval') {
+                        statusLabel = 'Pending Review';
+                        badgeBg = const Color(0xFFFFFBEB);
+                        textCol = DSColors.accentTerracotta;
+                      } else if (approvalStatus == 'rejected') {
+                        statusLabel = 'Rejected';
+                        badgeBg = const Color(0xFFFEE2E2);
+                        textCol = DSColors.error;
+                      }
 
-                  return Card(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
-                    elevation: 0,
-                    color: Colors.white,
-                    child: Padding(
-                      padding: const EdgeInsets.all(14),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(DSRadius.sm),
-                            child: coverUrl.isNotEmpty
-                                ? Image.network(
-                                    ApiService.resolveImageUrl(coverUrl),
-                                    width: 48,
-                                    height: 68,
-                                    fit: BoxFit.cover,
-                                    errorBuilder: (context, error, stackTrace) => _buildFallbackBookIcon(w: 48, h: 68),
-                                  )
-                                : _buildFallbackBookIcon(w: 48, h: 68),
-                          ),
-                          const SizedBox(width: 14),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        title,
-                                        style: GoogleFonts.playfairDisplay(
-                                          fontWeight: FontWeight.bold,
-                                          fontSize: 15,
-                                          color: DSColors.charcoal,
-                                        ),
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                      ),
-                                    ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: badgeBg,
-                                        borderRadius: BorderRadius.circular(DSRadius.sm),
-                                      ),
-                                      child: Text(
-                                        statusLabel,
-                                        style: GoogleFonts.inter(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.bold,
-                                          color: textCol,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'by $author • $condition',
-                                  style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted),
-                                ),
-                                const SizedBox(height: 6),
-                                Wrap(
-                                  spacing: 12,
-                                  crossAxisAlignment: WrapCrossAlignment.center,
-                                  children: [
-                                    Text(
-                                      '₹${price.toStringAsFixed(0)} Buy',
-                                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen),
-                                    ),
-                                    Text(
-                                      '• Stock: $stock ${stock == 1 ? 'copy' : 'copies'}',
-                                      style: GoogleFonts.inter(fontSize: 12, color: DSColors.charcoal),
-                                    ),
-                                  ],
-                                ),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(width: 8),
-                          Row(
-                            mainAxisSize: MainAxisSize.min,
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 12),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(DSRadius.md),
+                        ),
+                        elevation: 0,
+                        color: Colors.white,
+                        child: Padding(
+                          padding: const EdgeInsets.all(14),
+                          child: Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              IconButton(
-                                icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF4A5568)),
-                                tooltip: 'Edit Listing',
-                                onPressed: () => _showEditListingDialog(b),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.sm,
+                                ),
+                                child: coverUrl.isNotEmpty
+                                    ? Image.network(
+                                        ApiService.resolveImageUrl(coverUrl),
+                                        width: 48,
+                                        height: 68,
+                                        fit: BoxFit.cover,
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                _buildFallbackBookIcon(
+                                                  w: 48,
+                                                  h: 68,
+                                                ),
+                                      )
+                                    : _buildFallbackBookIcon(w: 48, h: 68),
                               ),
-                              IconButton(
-                                icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFDC2626)),
-                                tooltip: 'Delete Listing',
-                                onPressed: () => _showDeleteListingDialog(bookId, title),
+                              const SizedBox(width: 14),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      mainAxisAlignment:
+                                          MainAxisAlignment.spaceBetween,
+                                      children: [
+                                        Expanded(
+                                          child: Text(
+                                            title,
+                                            style: GoogleFonts.playfairDisplay(
+                                              fontWeight: FontWeight.bold,
+                                              fontSize: 15,
+                                              color: DSColors.charcoal,
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: 8,
+                                            vertical: 3,
+                                          ),
+                                          decoration: BoxDecoration(
+                                            color: badgeBg,
+                                            borderRadius: BorderRadius.circular(
+                                              DSRadius.sm,
+                                            ),
+                                          ),
+                                          child: Text(
+                                            statusLabel,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.bold,
+                                              color: textCol,
+                                            ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'by $author • $condition',
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: DSColors.textMuted,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 6),
+                                    Wrap(
+                                      spacing: 12,
+                                      crossAxisAlignment:
+                                          WrapCrossAlignment.center,
+                                      children: [
+                                        Text(
+                                          '₹${price.toStringAsFixed(0)} Buy',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.bold,
+                                            color: DSColors.deepForestGreen,
+                                          ),
+                                        ),
+                                        Text(
+                                          '• Stock: $stock ${stock == 1 ? 'copy' : 'copies'}',
+                                          style: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            color: DSColors.charcoal,
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ],
+                                ),
                               ),
-                              IconButton(
-                                icon: const Icon(Icons.open_in_new, size: 18, color: DSColors.deepForestGreen),
-                                tooltip: 'View in Catalog',
-                                onPressed: () => context.push('/book/$bookId'),
+                              const SizedBox(width: 8),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.edit_outlined,
+                                      size: 18,
+                                      color: Color(0xFF4A5568),
+                                    ),
+                                    tooltip: 'Edit Listing',
+                                    onPressed: () => _showEditListingDialog(b),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.delete_outline,
+                                      size: 18,
+                                      color: Color(0xFFDC2626),
+                                    ),
+                                    tooltip: 'Delete Listing',
+                                    onPressed: () =>
+                                        _showDeleteListingDialog(bookId, title),
+                                  ),
+                                  IconButton(
+                                    icon: const Icon(
+                                      Icons.open_in_new,
+                                      size: 18,
+                                      color: DSColors.deepForestGreen,
+                                    ),
+                                    tooltip: 'View in Catalog',
+                                    onPressed: () =>
+                                        context.push('/book/$bookId'),
+                                  ),
+                                ],
                               ),
                             ],
                           ),
-                        ],
-                      ),
-                    ),
-                  );
-                }),
+                        ),
+                      );
+                    }),
             ],
           ),
         ),
@@ -1147,14 +1483,20 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
         ? _requests
         : _requests.where((r) {
             final type = (r['type'] ?? '').toString().toLowerCase();
-            final status = (_requestStatuses[r['id']] ?? r['status'] ?? 'pending').toString().toLowerCase();
+            final status =
+                (_requestStatuses[r['id']] ?? r['status'] ?? 'pending')
+                    .toString()
+                    .toLowerCase();
             if (_requestsFilter == 'Pending Requests') {
               return status == 'pending';
             }
             if (_requestsFilter == 'Completed') {
-              return status == 'approved' || status == 'completed' || status == 'active';
+              return status == 'approved' ||
+                  status == 'completed' ||
+                  status == 'active';
             }
-            if (_requestsFilter == 'Buy') return type.contains('buy') || type.contains('sale');
+            if (_requestsFilter == 'Buy')
+              return type.contains('buy') || type.contains('sale');
             if (_requestsFilter == 'Rent') return type.contains('rent');
             if (_requestsFilter == 'Borrow') return type.contains('borrow');
             return true;
@@ -1181,18 +1523,36 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   ),
                   Wrap(
                     spacing: 6,
-                    children: ['All', 'Pending Requests', 'Completed', 'Buy', 'Rent', 'Borrow'].map((filter) {
-                      final isSelected = _requestsFilter == filter;
-                      return ChoiceChip(
-                        label: Text(filter, style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold)),
-                        selected: isSelected,
-                        selectedColor: DSColors.deepForestGreen,
-                        labelStyle: TextStyle(color: isSelected ? Colors.white : DSColors.charcoal),
-                        onSelected: (val) {
-                          if (val) setState(() => _requestsFilter = filter);
-                        },
-                      );
-                    }).toList(),
+                    children:
+                        [
+                          'All',
+                          'Pending Requests',
+                          'Completed',
+                          'Buy',
+                          'Rent',
+                          'Borrow',
+                        ].map((filter) {
+                          final isSelected = _requestsFilter == filter;
+                          return ChoiceChip(
+                            label: Text(
+                              filter,
+                              style: GoogleFonts.inter(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                              ),
+                            ),
+                            selected: isSelected,
+                            selectedColor: DSColors.deepForestGreen,
+                            labelStyle: TextStyle(
+                              color: isSelected
+                                  ? Colors.white
+                                  : DSColors.charcoal,
+                            ),
+                            onSelected: (val) {
+                              if (val) setState(() => _requestsFilter = filter);
+                            },
+                          );
+                        }).toList(),
                   ),
                 ],
               ),
@@ -1208,16 +1568,27 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   child: Center(
                     child: Column(
                       children: [
-                        const Icon(Icons.inbox_outlined, size: 48, color: Color(0xFFA0AEC0)),
+                        const Icon(
+                          Icons.inbox_outlined,
+                          size: 48,
+                          color: Color(0xFFA0AEC0),
+                        ),
                         const SizedBox(height: 12),
                         Text(
                           'No Requests in this Category',
-                          style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                          style: GoogleFonts.playfairDisplay(
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold,
+                            color: DSColors.charcoal,
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Text(
                           'When community readers request your books for buy, rent, or borrow, they will appear here.',
-                          style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: DSColors.textMuted,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                       ],
@@ -1231,9 +1602,15 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   final String bookTitle = req['book_title'] ?? 'Archive Book';
                   final String bookCover = req['book_cover'] ?? '';
                   final String time = req['created_at'] ?? 'Recently';
-                  final String currentStatus = (_requestStatuses[req['id']] ?? req['status'] ?? 'pending').toString().toLowerCase();
+                  final String currentStatus =
+                      (_requestStatuses[req['id']] ??
+                              req['status'] ??
+                              'pending')
+                          .toString()
+                          .toLowerCase();
                   final int duration = req['duration_days'] ?? 14;
-                  final double amount = (req['amount'] as num?)?.toDouble() ?? 0.0;
+                  final double amount =
+                      (req['amount'] as num?)?.toDouble() ?? 0.0;
 
                   Color typeBg = const Color(0xFFFFF3ED);
                   Color typeText = DSColors.terracotta;
@@ -1247,7 +1624,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
 
                   return Card(
                     margin: const EdgeInsets.only(bottom: 12),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(DSRadius.card),
+                    ),
                     color: Colors.white,
                     child: Padding(
                       padding: const EdgeInsets.all(18),
@@ -1258,10 +1637,15 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                  vertical: 4,
+                                ),
                                 decoration: BoxDecoration(
                                   color: typeBg,
-                                  borderRadius: BorderRadius.circular(DSRadius.sm),
+                                  borderRadius: BorderRadius.circular(
+                                    DSRadius.sm,
+                                  ),
                                 ),
                                 child: Text(
                                   reqType,
@@ -1274,7 +1658,10 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                               ),
                               Text(
                                 time,
-                                style: GoogleFonts.inter(fontSize: 11, color: DSColors.textLight),
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  color: DSColors.textLight,
+                                ),
                               ),
                             ],
                           ),
@@ -1283,14 +1670,21 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(DSRadius.sm),
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.sm,
+                                ),
                                 child: bookCover.isNotEmpty
                                     ? Image.network(
                                         ApiService.resolveImageUrl(bookCover),
                                         width: 44,
                                         height: 60,
                                         fit: BoxFit.cover,
-                                        errorBuilder: (context, error, stackTrace) => _buildFallbackBookIcon(w: 44, h: 60),
+                                        errorBuilder:
+                                            (context, error, stackTrace) =>
+                                                _buildFallbackBookIcon(
+                                                  w: 44,
+                                                  h: 60,
+                                                ),
                                       )
                                     : _buildFallbackBookIcon(w: 44, h: 60),
                               ),
@@ -1310,14 +1704,21 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                                     const SizedBox(height: 2),
                                     Text(
                                       'Customer: $requester',
-                                      style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                                      style: GoogleFonts.inter(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold,
+                                        color: DSColors.charcoal,
+                                      ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       duration > 0
                                           ? 'Period: $duration days • Amount: ₹${amount.toInt()}'
                                           : 'Amount: ₹${amount.toInt()} • Pickup: Indiranagar Hub #4',
-                                      style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted),
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: DSColors.textMuted,
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -1327,21 +1728,35 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                           const SizedBox(height: 16),
                           Builder(
                             builder: (context) {
-                              if (currentStatus == 'approved' || currentStatus == 'active' || currentStatus == 'completed') {
+                              if (currentStatus == 'approved' ||
+                                  currentStatus == 'active' ||
+                                  currentStatus == 'completed') {
                                 return Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
                                   children: [
                                     Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 6,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: const Color(0xFFE8F5E9),
-                                        borderRadius: BorderRadius.circular(DSRadius.sm),
-                                        border: Border.all(color: const Color(0xFFA5D6A7)),
+                                        borderRadius: BorderRadius.circular(
+                                          DSRadius.sm,
+                                        ),
+                                        border: Border.all(
+                                          color: const Color(0xFFA5D6A7),
+                                        ),
                                       ),
                                       child: Row(
                                         mainAxisSize: MainAxisSize.min,
                                         children: [
-                                          const Icon(Icons.check_circle_rounded, size: 16, color: Color(0xFF2E7D32)),
+                                          const Icon(
+                                            Icons.check_circle_rounded,
+                                            size: 16,
+                                            color: Color(0xFF2E7D32),
+                                          ),
                                           const SizedBox(width: 6),
                                           Text(
                                             'Approved • Ready for Hand-off',
@@ -1355,29 +1770,47 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                                       ),
                                     ),
                                     ElevatedButton.icon(
-                                      onPressed: () => _showHandoverQRDialog(req),
+                                      onPressed: () =>
+                                          _showHandoverQRDialog(req),
                                       icon: const Icon(Icons.qr_code, size: 16),
                                       label: const Text('Show Handover QR'),
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: DSColors.deepForestGreen,
+                                        backgroundColor:
+                                            DSColors.deepForestGreen,
                                         foregroundColor: Colors.white,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+                                        shape: RoundedRectangleBorder(
+                                          borderRadius: BorderRadius.circular(
+                                            DSRadius.sm,
+                                          ),
+                                        ),
                                       ),
                                     ),
                                   ],
                                 );
-                              } else if (currentStatus == 'rejected' || currentStatus == 'cancelled') {
+                              } else if (currentStatus == 'rejected' ||
+                                  currentStatus == 'cancelled') {
                                 return Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 6,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFFEBEE),
-                                    borderRadius: BorderRadius.circular(DSRadius.sm),
-                                    border: Border.all(color: const Color(0xFFFFCDD2)),
+                                    borderRadius: BorderRadius.circular(
+                                      DSRadius.sm,
+                                    ),
+                                    border: Border.all(
+                                      color: const Color(0xFFFFCDD2),
+                                    ),
                                   ),
                                   child: Row(
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const Icon(Icons.cancel_rounded, size: 16, color: Color(0xFFC62828)),
+                                      const Icon(
+                                        Icons.cancel_rounded,
+                                        size: 16,
+                                        color: Color(0xFFC62828),
+                                      ),
                                       const SizedBox(width: 6),
                                       Text(
                                         'Declined by Seller',
@@ -1397,8 +1830,12 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                                 children: [
                                   OutlinedButton(
                                     onPressed: () async {
-                                      final messenger = ScaffoldMessenger.of(context);
-                                      final reqType = req['request_category']?.toString() ?? '';
+                                      final messenger = ScaffoldMessenger.of(
+                                        context,
+                                      );
+                                      final reqType =
+                                          req['request_category']?.toString() ??
+                                          '';
                                       try {
                                         final res = await ApiService.post(
                                           '/provider/requests/${req['id']}/reject?request_type=$reqType',
@@ -1407,37 +1844,63 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                                         if (!mounted) return;
                                         if (res.statusCode == 200) {
                                           setState(() {
-                                            _requestStatuses[req['id']] = 'rejected';
+                                            _requestStatuses[req['id']] =
+                                                'rejected';
                                           });
                                           messenger.showSnackBar(
-                                            const SnackBar(content: Text('Request declined.')),
+                                            const SnackBar(
+                                              content: Text(
+                                                'Request declined.',
+                                              ),
+                                            ),
                                           );
                                           _fetchProviderData();
                                         } else {
-                                          final msg = res.data is Map ? res.data['detail']?.toString() : null;
+                                          final msg = res.data is Map
+                                              ? res.data['detail']?.toString()
+                                              : null;
                                           messenger.showSnackBar(
-                                            SnackBar(content: Text(msg ?? 'Failed to decline request.')),
+                                            SnackBar(
+                                              content: Text(
+                                                msg ??
+                                                    'Failed to decline request.',
+                                              ),
+                                            ),
                                           );
                                         }
                                       } catch (e) {
                                         if (!mounted) return;
                                         messenger.showSnackBar(
-                                          SnackBar(content: Text('Error declining request: $e')),
+                                          SnackBar(
+                                            content: Text(
+                                              'Error declining request: $e',
+                                            ),
+                                          ),
                                         );
                                       }
                                     },
                                     style: OutlinedButton.styleFrom(
                                       foregroundColor: DSColors.error,
-                                      side: const BorderSide(color: Color(0xFFFECACA)),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+                                      side: const BorderSide(
+                                        color: Color(0xFFFECACA),
+                                      ),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          DSRadius.sm,
+                                        ),
+                                      ),
                                     ),
                                     child: const Text('Reject'),
                                   ),
                                   const SizedBox(width: 12),
                                   ElevatedButton(
                                     onPressed: () async {
-                                      final messenger = ScaffoldMessenger.of(context);
-                                      final reqType = req['request_category']?.toString() ?? '';
+                                      final messenger = ScaffoldMessenger.of(
+                                        context,
+                                      );
+                                      final reqType =
+                                          req['request_category']?.toString() ??
+                                          '';
                                       try {
                                         final res = await ApiService.post(
                                           '/provider/requests/${req['id']}/approve?request_type=$reqType',
@@ -1446,29 +1909,49 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                                         if (!mounted) return;
                                         if (res.statusCode == 200) {
                                           setState(() {
-                                            _requestStatuses[req['id']] = 'approved';
+                                            _requestStatuses[req['id']] =
+                                                'approved';
                                           });
                                           messenger.showSnackBar(
-                                            const SnackBar(content: Text('Request Approved! Ready for QR Hand-off.')),
+                                            const SnackBar(
+                                              content: Text(
+                                                'Request Approved! Ready for QR Hand-off.',
+                                              ),
+                                            ),
                                           );
                                           _fetchProviderData();
                                         } else {
-                                          final msg = res.data is Map ? res.data['detail']?.toString() : null;
+                                          final msg = res.data is Map
+                                              ? res.data['detail']?.toString()
+                                              : null;
                                           messenger.showSnackBar(
-                                            SnackBar(content: Text(msg ?? 'Failed to approve request.')),
+                                            SnackBar(
+                                              content: Text(
+                                                msg ??
+                                                    'Failed to approve request.',
+                                              ),
+                                            ),
                                           );
                                         }
                                       } catch (e) {
                                         if (!mounted) return;
                                         messenger.showSnackBar(
-                                          SnackBar(content: Text('Error approving request: $e')),
+                                          SnackBar(
+                                            content: Text(
+                                              'Error approving request: $e',
+                                            ),
+                                          ),
                                         );
                                       }
                                     },
                                     style: ElevatedButton.styleFrom(
                                       backgroundColor: DSColors.deepForestGreen,
                                       foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+                                      shape: RoundedRectangleBorder(
+                                        borderRadius: BorderRadius.circular(
+                                          DSRadius.sm,
+                                        ),
+                                      ),
                                     ),
                                     child: const Text('Approve & Issue QR'),
                                   ),
@@ -1500,7 +1983,9 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
     final lifetime = _earnings['total_earned'] != null
         ? '₹${(_earnings['total_earned'] as num).toInt()}'
         : '₹0';
-    final payoutDest = _earnings['payout_method'] as String? ?? 'Bank / UPI (Verification Required)';
+    final payoutDest =
+        _earnings['payout_method'] as String? ??
+        'Bank / UPI (Verification Required)';
     final transactions = _earnings['transactions'] as List? ?? [];
 
     return SingleChildScrollView(
@@ -1529,7 +2014,11 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                 ),
                 child: Column(
                   children: [
-                    _buildEarningsRow('Available for Payout', available, isBold: true),
+                    _buildEarningsRow(
+                      'Available for Payout',
+                      available,
+                      isBold: true,
+                    ),
                     const SizedBox(height: 8),
                     _buildEarningsRow('Pending in Safe Escrow', pending),
                     const SizedBox(height: 8),
@@ -1545,36 +2034,80 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                           showDialog(
                             context: context,
                             builder: (ctx) => AlertDialog(
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
-                              title: Text('Withdraw Payout', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
-                              content: Text('The available balance of $available will be transferred directly to your verified payout destination ($payoutDest) via IMPS/UPI.'),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.card,
+                                ),
+                              ),
+                              title: Text(
+                                'Withdraw Payout',
+                                style: GoogleFonts.playfairDisplay(
+                                  fontWeight: FontWeight.bold,
+                                ),
+                              ),
+                              content: Text(
+                                'The available balance of $available will be transferred directly to your verified payout destination ($payoutDest) via IMPS/UPI.',
+                              ),
                               actions: [
-                                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                                TextButton(
+                                  onPressed: () => Navigator.pop(ctx),
+                                  child: const Text('Cancel'),
+                                ),
                                 ElevatedButton(
                                   onPressed: () async {
                                     Navigator.pop(ctx);
                                     try {
-                                      final res = await ApiService.post('/provider/payout-request', data: {});
+                                      final res = await ApiService.post(
+                                        '/provider/payout-request',
+                                        data: {},
+                                      );
                                       if (!mounted) return;
                                       if (res.statusCode == 200) {
-                                        final msg = res.data is Map ? res.data['message']?.toString() : null;
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text(msg ?? 'Payout request submitted!')),
+                                        final msg = res.data is Map
+                                            ? res.data['message']?.toString()
+                                            : null;
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              msg ??
+                                                  'Payout request submitted!',
+                                            ),
+                                          ),
                                         );
                                       } else {
-                                        final detail = res.data is Map ? res.data['detail']?.toString() : null;
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(content: Text(detail ?? 'Unable to submit payout request.')),
+                                        final detail = res.data is Map
+                                            ? res.data['detail']?.toString()
+                                            : null;
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text(
+                                              detail ??
+                                                  'Unable to submit payout request.',
+                                            ),
+                                          ),
                                         );
                                       }
                                     } catch (e) {
                                       if (!mounted) return;
-                                      ScaffoldMessenger.of(context).showSnackBar(
-                                        SnackBar(content: Text('Payout request failed: $e')),
+                                      ScaffoldMessenger.of(
+                                        context,
+                                      ).showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            'Payout request failed: $e',
+                                          ),
+                                        ),
                                       );
                                     }
                                   },
-                                  style: ElevatedButton.styleFrom(backgroundColor: DSColors.deepForestGreen, foregroundColor: Colors.white),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: DSColors.deepForestGreen,
+                                    foregroundColor: Colors.white,
+                                  ),
                                   child: const Text('Confirm Transfer'),
                                 ),
                               ],
@@ -1584,11 +2117,16 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                         style: ElevatedButton.styleFrom(
                           backgroundColor: DSColors.deepForestGreen,
                           foregroundColor: Colors.white,
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(DSRadius.sm),
+                          ),
                         ),
                         child: Text(
                           'Withdraw Available Funds ($available)',
-                          style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
                         ),
                       ),
                     ),
@@ -1598,7 +2136,11 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
               const SizedBox(height: 24),
               Text(
                 'Recent Settlement History',
-                style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: DSColors.charcoal,
+                ),
               ),
               const SizedBox(height: 12),
               if (transactions.isEmpty)
@@ -1610,26 +2152,56 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                     border: Border.all(color: DSColors.softBorder),
                   ),
                   child: Center(
-                    child: Text('No completed settlements recorded yet.', style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted)),
+                    child: Text(
+                      'No completed settlements recorded yet.',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: DSColors.textMuted,
+                      ),
+                    ),
                   ),
                 )
               else
                 ...transactions.map((tx) {
                   return Card(
                     margin: const EdgeInsets.only(bottom: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     elevation: 0,
                     color: Colors.white,
                     child: ListTile(
                       leading: CircleAvatar(
                         backgroundColor: const Color(0xFFE8F5E9),
-                        child: Text('₹', style: GoogleFonts.inter(fontWeight: FontWeight.bold, color: DSColors.success)),
+                        child: Text(
+                          '₹',
+                          style: GoogleFonts.inter(
+                            fontWeight: FontWeight.bold,
+                            color: DSColors.success,
+                          ),
+                        ),
                       ),
-                      title: Text(tx['book_title'] ?? 'Archive Transaction', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold, fontSize: 14)),
-                      subtitle: Text('${tx['date']} • ${tx['type']} to ${tx['customer']}', style: GoogleFonts.inter(fontSize: 11, color: DSColors.textMuted)),
+                      title: Text(
+                        tx['book_title'] ?? 'Archive Transaction',
+                        style: GoogleFonts.playfairDisplay(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${tx['date']} • ${tx['type']} to ${tx['customer']}',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: DSColors.textMuted,
+                        ),
+                      ),
                       trailing: Text(
                         '₹${(tx['amount'] ?? 0).toInt()}',
-                        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14, color: DSColors.deepForestGreen),
+                        style: GoogleFonts.inter(
+                          fontWeight: FontWeight.bold,
+                          fontSize: 14,
+                          color: DSColors.deepForestGreen,
+                        ),
                       ),
                     ),
                   );
@@ -1673,12 +2245,18 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   children: [
                     Text(
                       'Verified Safe Exchange Hub Spot',
-                      style: GoogleFonts.playfairDisplay(fontSize: 15, fontWeight: FontWeight.bold),
+                      style: GoogleFonts.playfairDisplay(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 4),
                     Text(
                       'Location: Indiranagar Central Library Hub #4 (Safe Verified Community Point)',
-                      style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: DSColors.textMuted,
+                      ),
                     ),
                     const Divider(height: 24),
                     Text(
@@ -1692,45 +2270,103 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                     const SizedBox(height: 8),
                     Text(
                       'Book Condition Guarantee: 100% verified with AI vision inspector upon physical handoff.',
-                      style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        color: DSColors.textMuted,
+                      ),
                     ),
                     const Divider(height: 32),
                     Text(
                       'Seller Notification Preferences',
-                      style: GoogleFonts.playfairDisplay(fontSize: 15, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                      style: GoogleFonts.playfairDisplay(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: DSColors.charcoal,
+                      ),
                     ),
                     const SizedBox(height: 12),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text('Instant Alerts for Buy Orders', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Receive notifications when a reader purchases your book', style: GoogleFonts.inter(fontSize: 11, color: DSColors.textMuted)),
+                      title: Text(
+                        'Instant Alerts for Buy Orders',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Receive notifications when a reader purchases your book',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: DSColors.textMuted,
+                        ),
+                      ),
                       value: _notifBuyOrders,
                       activeThumbColor: DSColors.deepForestGreen,
                       onChanged: (val) => setState(() => _notifBuyOrders = val),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text('Rental Return Due Reminders', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Alerts 2 days prior to scheduled book return dates', style: GoogleFonts.inter(fontSize: 11, color: DSColors.textMuted)),
+                      title: Text(
+                        'Rental Return Due Reminders',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Alerts 2 days prior to scheduled book return dates',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: DSColors.textMuted,
+                        ),
+                      ),
                       value: _notifRentalReminders,
                       activeThumbColor: DSColors.deepForestGreen,
-                      onChanged: (val) => setState(() => _notifRentalReminders = val),
+                      onChanged: (val) =>
+                          setState(() => _notifRentalReminders = val),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text('Digital QR Verification Alerts', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Instant verification prompt when reader scans exchange code', style: GoogleFonts.inter(fontSize: 11, color: DSColors.textMuted)),
+                      title: Text(
+                        'Digital QR Verification Alerts',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Instant verification prompt when reader scans exchange code',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: DSColors.textMuted,
+                        ),
+                      ),
                       value: _notifQrHandover,
                       activeThumbColor: DSColors.deepForestGreen,
-                      onChanged: (val) => setState(() => _notifQrHandover = val),
+                      onChanged: (val) =>
+                          setState(() => _notifQrHandover = val),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: Text('Weekend Exchange Hub Presence', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600)),
-                      subtitle: Text('Accept in-person weekend handovers at Indiranagar Hub', style: GoogleFonts.inter(fontSize: 11, color: DSColors.textMuted)),
+                      title: Text(
+                        'Weekend Exchange Hub Presence',
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      subtitle: Text(
+                        'Accept in-person weekend handovers at Indiranagar Hub',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: DSColors.textMuted,
+                        ),
+                      ),
                       value: _weekendHubPresence,
                       activeThumbColor: DSColors.deepForestGreen,
-                      onChanged: (val) => setState(() => _weekendHubPresence = val),
+                      onChanged: (val) =>
+                          setState(() => _weekendHubPresence = val),
                     ),
                     const Divider(height: 32),
                     Row(
@@ -1742,29 +2378,46 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                             label: const Text('Account Settings'),
                             style: OutlinedButton.styleFrom(
                               foregroundColor: DSColors.charcoal,
-                              side: const BorderSide(color: DSColors.softBorder),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+                              side: const BorderSide(
+                                color: DSColors.softBorder,
+                              ),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.sm,
+                                ),
+                              ),
                             ),
                           ),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: () async {
-                              await ApiService.logout();
-                              if (mounted) {
-                                context.go('/');
-                              }
-                            },
-                            icon: const Icon(Icons.logout, color: Color(0xFFDC2626), size: 16),
+                            key: const ValueKey(
+                              'provider_settings_sign_out_button',
+                            ),
+                            onPressed: () =>
+                                AccountSessionActions.signOut(context),
+                            icon: const Icon(
+                              Icons.logout,
+                              color: Color(0xFFDC2626),
+                              size: 16,
+                            ),
                             label: Text(
-                              'Log Out of Provider',
-                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: DSColors.error),
+                              'Sign Out',
+                              style: GoogleFonts.inter(
+                                fontSize: 13,
+                                fontWeight: FontWeight.bold,
+                                color: DSColors.error,
+                              ),
                             ),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: Color(0xFFFEB2B2)),
                               backgroundColor: const Color(0xFFFFF5F5),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.sm)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.sm,
+                                ),
+                              ),
                             ),
                           ),
                         ),
@@ -1795,11 +2448,21 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
   }
 
   void _showEditListingDialog(Map<String, dynamic> book) {
-    final titleCtrl = TextEditingController(text: book['title']?.toString() ?? '');
-    final authorCtrl = TextEditingController(text: book['author']?.toString() ?? '');
-    final priceCtrl = TextEditingController(text: (book['price'] ?? 0.0).toString());
-    final stockCtrl = TextEditingController(text: (book['stock'] ?? 1).toString());
-    final descCtrl = TextEditingController(text: book['description']?.toString() ?? '');
+    final titleCtrl = TextEditingController(
+      text: book['title']?.toString() ?? '',
+    );
+    final authorCtrl = TextEditingController(
+      text: book['author']?.toString() ?? '',
+    );
+    final priceCtrl = TextEditingController(
+      text: (book['price'] ?? 0.0).toString(),
+    );
+    final stockCtrl = TextEditingController(
+      text: (book['stock'] ?? 1).toString(),
+    );
+    final descCtrl = TextEditingController(
+      text: book['description']?.toString() ?? '',
+    );
     String condition = book['condition']?.toString() ?? 'Good';
     final bookId = book['id'];
 
@@ -1807,10 +2470,15 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DSRadius.card),
+          ),
           title: Text(
             'Edit Listing Details',
-            style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold, fontSize: 18),
+            style: GoogleFonts.playfairDisplay(
+              fontWeight: FontWeight.bold,
+              fontSize: 18,
+            ),
           ),
           content: SingleChildScrollView(
             child: SizedBox(
@@ -1821,12 +2489,18 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                 children: [
                   TextField(
                     controller: titleCtrl,
-                    decoration: const InputDecoration(labelText: 'Book Title', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Book Title',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   TextField(
                     controller: authorCtrl,
-                    decoration: const InputDecoration(labelText: 'Author', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Author',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                   const SizedBox(height: 12),
                   Row(
@@ -1834,8 +2508,14 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                       Expanded(
                         child: TextField(
                           controller: priceCtrl,
-                          keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                          decoration: const InputDecoration(labelText: 'Selling Price (₹)', prefixText: '₹ ', border: OutlineInputBorder()),
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: const InputDecoration(
+                            labelText: 'Selling Price (₹)',
+                            prefixText: '₹ ',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -1843,20 +2523,41 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                         child: TextField(
                           controller: stockCtrl,
                           keyboardType: TextInputType.number,
-                          decoration: const InputDecoration(labelText: 'Available Copies', border: OutlineInputBorder()),
+                          decoration: const InputDecoration(
+                            labelText: 'Available Copies',
+                            border: OutlineInputBorder(),
+                          ),
                         ),
                       ),
                     ],
                   ),
                   const SizedBox(height: 12),
                   DropdownButtonFormField<String>(
-                    initialValue: ['Like New', 'Good', 'Fair', 'Poor'].contains(condition) ? condition : 'Good',
-                    decoration: const InputDecoration(labelText: 'Physical Condition', border: OutlineInputBorder()),
+                    initialValue:
+                        ['Like New', 'Good', 'Fair', 'Poor'].contains(condition)
+                        ? condition
+                        : 'Good',
+                    decoration: const InputDecoration(
+                      labelText: 'Physical Condition',
+                      border: OutlineInputBorder(),
+                    ),
                     items: const [
-                      DropdownMenuItem(value: 'Like New', child: Text('Like New (Pristine)')),
-                      DropdownMenuItem(value: 'Good', child: Text('Good (Minor wear)')),
-                      DropdownMenuItem(value: 'Fair', child: Text('Fair (Readable, worn)')),
-                      DropdownMenuItem(value: 'Poor', child: Text('Poor (Archival rescue)')),
+                      DropdownMenuItem(
+                        value: 'Like New',
+                        child: Text('Like New (Pristine)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Good',
+                        child: Text('Good (Minor wear)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Fair',
+                        child: Text('Fair (Readable, worn)'),
+                      ),
+                      DropdownMenuItem(
+                        value: 'Poor',
+                        child: Text('Poor (Archival rescue)'),
+                      ),
                     ],
                     onChanged: (val) {
                       if (val != null) setDialogState(() => condition = val);
@@ -1866,7 +2567,10 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   TextField(
                     controller: descCtrl,
                     maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Description / Notes', border: OutlineInputBorder()),
+                    decoration: const InputDecoration(
+                      labelText: 'Description / Notes',
+                      border: OutlineInputBorder(),
+                    ),
                   ),
                 ],
               ),
@@ -1898,12 +2602,18 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                   );
                   if (res.statusCode == 200) {
                     messenger.showSnackBar(
-                      const SnackBar(content: Text('Listing updated successfully!')),
+                      const SnackBar(
+                        content: Text('Listing updated successfully!'),
+                      ),
                     );
                     _fetchProviderData();
                   } else {
                     messenger.showSnackBar(
-                      SnackBar(content: Text('Failed to update listing: ${res.message ?? "Error"}')),
+                      SnackBar(
+                        content: Text(
+                          'Failed to update listing: ${res.message ?? "Error"}',
+                        ),
+                      ),
                     );
                   }
                 } catch (e) {
@@ -1928,10 +2638,18 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('Delete Listing', style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold)),
-        content: Text('Are you sure you want to delete "$title" from your seller inventory? This cannot be undone.'),
+        title: Text(
+          'Delete Listing',
+          style: GoogleFonts.playfairDisplay(fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Are you sure you want to delete "$title" from your seller inventory? This cannot be undone.',
+        ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           ElevatedButton(
             onPressed: () async {
               final messenger = ScaffoldMessenger.of(context);
@@ -1948,7 +2666,10 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                 );
               }
             },
-            style: ElevatedButton.styleFrom(backgroundColor: DSColors.error, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: DSColors.error,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Delete'),
           ),
         ],
@@ -1964,12 +2685,24 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DSRadius.card),
+        ),
         title: Row(
           children: [
-            const Icon(Icons.qr_code_2, color: DSColors.deepForestGreen, size: 28),
+            const Icon(
+              Icons.qr_code_2,
+              color: DSColors.deepForestGreen,
+              size: 28,
+            ),
             const SizedBox(width: 10),
-            Text('Exchange Verification QR', style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.bold)),
+            Text(
+              'Exchange Verification QR',
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
           ],
         ),
         content: Column(
@@ -1989,20 +2722,37 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    const Icon(Icons.qr_code_scanner, size: 80, color: Color(0xFF0D3B2E)),
+                    const Icon(
+                      Icons.qr_code_scanner,
+                      size: 80,
+                      color: Color(0xFF0D3B2E),
+                    ),
                     const SizedBox(height: 8),
                     Text(
                       handoverCode,
-                      style: GoogleFonts.spaceMono(fontSize: 13, fontWeight: FontWeight.bold, letterSpacing: 1.2),
+                      style: GoogleFonts.spaceMono(
+                        fontSize: 13,
+                        fontWeight: FontWeight.bold,
+                        letterSpacing: 1.2,
+                      ),
                     ),
                   ],
                 ),
               ),
             ),
             const SizedBox(height: 16),
-            Text('Recipient: $requester', style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14)),
+            Text(
+              'Recipient: $requester',
+              style: GoogleFonts.inter(
+                fontWeight: FontWeight.bold,
+                fontSize: 14,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text('Book: $bookTitle', style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal)),
+            Text(
+              'Book: $bookTitle',
+              style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal),
+            ),
             const SizedBox(height: 8),
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
@@ -2013,12 +2763,19 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.verified_outlined, size: 16, color: Color(0xFF16A34A)),
+                  const Icon(
+                    Icons.verified_outlined,
+                    size: 16,
+                    color: Color(0xFF16A34A),
+                  ),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Present this QR at Indiranagar Hub #4 or have courier scan on physical delivery.',
-                      style: GoogleFonts.inter(fontSize: 11, color: DSColors.success),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        color: DSColors.success,
+                      ),
                     ),
                   ),
                 ],
@@ -2027,15 +2784,25 @@ class _ProviderDashboardPageState extends State<ProviderDashboardPage> with Sing
           ],
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Close'),
+          ),
           ElevatedButton(
             onPressed: () {
               Navigator.pop(ctx);
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(content: Text('Handover confirmed! Order status marked as in-transit.')),
+                const SnackBar(
+                  content: Text(
+                    'Handover confirmed! Order status marked as in-transit.',
+                  ),
+                ),
               );
             },
-            style: ElevatedButton.styleFrom(backgroundColor: DSColors.deepForestGreen, foregroundColor: Colors.white),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: DSColors.deepForestGreen,
+              foregroundColor: Colors.white,
+            ),
             child: const Text('Confirm Handover Complete'),
           ),
         ],

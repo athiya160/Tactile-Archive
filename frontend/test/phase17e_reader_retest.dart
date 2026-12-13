@@ -7,32 +7,39 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   group('PHASE 17E — READER SESSION RETEST (14-STEP VERIFICATION)', () {
-    test('1. Fresh app starts unauthenticated and routes to marketplace HomePage', () async {
-      SharedPreferences.setMockInitialValues({});
-      ApiService.token = null;
-      ApiService.role = UserRole.none;
-      ApiService.userType = UserType.reader;
-      ApiService.authState.value = false;
-      ApiService.roleState.value = UserRole.none;
-      ApiService.userTypeState.value = UserType.reader;
-      ApiService.onboardingCompleted = false;
+    test(
+      '1. Fresh app starts unauthenticated and routes to marketplace HomePage',
+      () async {
+        SharedPreferences.setMockInitialValues({});
+        ApiService.token = null;
+        ApiService.role = UserRole.none;
+        ApiService.userType = UserType.customer;
+        ApiService.authState.value = false;
+        ApiService.roleState.value = UserRole.none;
+        ApiService.userTypeState.value = UserType.customer;
+        ApiService.onboardingCompleted = false;
 
-      await ApiService.loadToken();
+        await ApiService.loadToken();
 
-      expect(ApiService.isLoggedIn, isFalse);
-      expect(ApiService.role, equals(UserRole.none));
-      expect(ApiService.userType, equals(UserType.reader));
+        expect(ApiService.isLoggedIn, isFalse);
+        expect(ApiService.role, equals(UserRole.none));
+        expect(ApiService.userType, equals(UserType.customer));
 
-      final decision = AppRouter.handleRedirect(
-        loc: '/',
-        isAuth: ApiService.isLoggedIn,
-        isGuest: false,
-        userType: ApiService.persona,
-        role: ApiService.role,
-        onboardingCompleted: ApiService.onboardingCompleted,
-      );
-      expect(decision, isNull, reason: 'Fresh app on / must stay on marketplace HomePage');
-    });
+        final decision = AppRouter.handleRedirect(
+          loc: '/',
+          isAuth: ApiService.isLoggedIn,
+          isGuest: false,
+          userType: ApiService.persona,
+          role: ApiService.role,
+          onboardingCompleted: ApiService.onboardingCompleted,
+        );
+        expect(
+          decision,
+          isNull,
+          reason: 'Fresh app on / must stay on marketplace HomePage',
+        );
+      },
+    );
 
     test('2 & 3. Register Customer -> Reader & Login', () async {
       SharedPreferences.setMockInitialValues({
@@ -48,60 +55,80 @@ void main() {
 
       expect(ApiService.isLoggedIn, isTrue);
       expect(ApiService.role, equals(UserRole.customer));
-      expect(ApiService.userType, equals(UserType.reader));
+      expect(ApiService.userType, equals(UserType.customer));
       expect(ApiService.userName, equals('Sarah Reader'));
     });
 
-    test('4. Verify Reader dashboard on login', () async {
-      final loginRedirect = AppRouter.handleRedirect(
-        loc: '/login',
-        isAuth: ApiService.isLoggedIn,
-        isGuest: false,
-        userType: ApiService.persona,
-        role: ApiService.role,
-        onboardingCompleted: ApiService.onboardingCompleted,
-      );
-      expect(loginRedirect, equals('/reader'), reason: 'Reader on /login must redirect to /reader');
+    test(
+      '4. Verify Reader stays on shared marketplace homepage on login',
+      () async {
+        final loginRedirect = AppRouter.handleRedirect(
+          loc: '/login',
+          isAuth: ApiService.isLoggedIn,
+          isGuest: false,
+          userType: ApiService.persona,
+          role: ApiService.role,
+          onboardingCompleted: ApiService.onboardingCompleted,
+        );
+        expect(
+          loginRedirect,
+          equals('/'),
+          reason:
+              'Reader on /login must redirect to shared marketplace homepage /',
+        );
 
-      final homeDecision = AppRouter.handleRedirect(
-        loc: '/',
-        isAuth: ApiService.isLoggedIn,
-        isGuest: false,
-        userType: ApiService.persona,
-        role: ApiService.role,
-        onboardingCompleted: ApiService.onboardingCompleted,
-      );
-      expect(homeDecision, equals('/reader'), reason: 'Reader on / must redirect to /reader dashboard');
-    });
+        final homeDecision = AppRouter.handleRedirect(
+          loc: '/',
+          isAuth: ApiService.isLoggedIn,
+          isGuest: false,
+          userType: ApiService.persona,
+          role: ApiService.role,
+          onboardingCompleted: ApiService.onboardingCompleted,
+        );
+        expect(
+          homeDecision,
+          isNull,
+          reason: 'Reader on / stays on shared marketplace homepage',
+        );
+      },
+    );
 
-    test('5, 6, 7. Kill application, reopen, and verify marketplace HomePage again', () async {
-      // Step 5: Simulate OS process termination (clear all in-memory static state)
-      ApiService.token = null;
-      ApiService.role = UserRole.none;
-      ApiService.userType = UserType.reader;
-      ApiService.userName = null;
-      ApiService.authState.value = false;
-      ApiService.roleState.value = UserRole.none;
+    test(
+      '5, 6, 7. Kill application, reopen, and verify marketplace HomePage again',
+      () async {
+        // Step 5: Simulate OS process termination (clear all in-memory static state)
+        ApiService.token = null;
+        ApiService.role = UserRole.none;
+        ApiService.userType = UserType.customer;
+        ApiService.userName = null;
+        ApiService.authState.value = false;
+        ApiService.roleState.value = UserRole.none;
 
-      // Step 6: Reopen application (load persisted token & role from SharedPreferences)
-      await ApiService.loadToken();
+        // Step 6: Reopen application (load persisted token & role from SharedPreferences)
+        await ApiService.loadToken();
 
-      // Step 7: Verify marketplace HomePage again
-      expect(ApiService.isLoggedIn, isTrue);
-      expect(ApiService.role, equals(UserRole.customer));
-      expect(ApiService.userType, equals(UserType.reader));
-      expect(ApiService.userName, equals('Sarah Reader'));
+        // Step 7: Verify marketplace HomePage again (legacy reader maps cleanly to customer)
+        expect(ApiService.isLoggedIn, isTrue);
+        expect(ApiService.role, equals(UserRole.customer));
+        expect(ApiService.userType, equals(UserType.customer));
+        expect(ApiService.userName, equals('Sarah Reader'));
 
-      final homeAfterReopen = AppRouter.handleRedirect(
-        loc: '/',
-        isAuth: ApiService.isLoggedIn,
-        isGuest: false,
-        userType: ApiService.persona,
-        role: ApiService.role,
-        onboardingCompleted: ApiService.onboardingCompleted,
-      );
-      expect(homeAfterReopen, equals('/reader'), reason: 'Reopened Reader app on / must redirect to /reader dashboard');
-    });
+        final homeAfterReopen = AppRouter.handleRedirect(
+          loc: '/',
+          isAuth: ApiService.isLoggedIn,
+          isGuest: false,
+          userType: ApiService.persona,
+          role: ApiService.role,
+          onboardingCompleted: ApiService.onboardingCompleted,
+        );
+        expect(
+          homeAfterReopen,
+          isNull,
+          reason:
+              'Reopened Reader app on / stays on shared marketplace HomePage',
+        );
+      },
+    );
 
     test('8. Navigate Browse', () async {
       final browseDecision = AppRouter.handleRedirect(
@@ -112,7 +139,11 @@ void main() {
         role: ApiService.role,
         onboardingCompleted: ApiService.onboardingCompleted,
       );
-      expect(browseDecision, isNull, reason: 'Reader can browse catalog freely');
+      expect(
+        browseDecision,
+        isNull,
+        reason: 'Reader can browse catalog freely',
+      );
     });
 
     test('9. Navigate Book Details', () async {
@@ -124,7 +155,11 @@ void main() {
         role: ApiService.role,
         onboardingCompleted: ApiService.onboardingCompleted,
       );
-      expect(bookDetailsDecision, isNull, reason: 'Reader can view book details');
+      expect(
+        bookDetailsDecision,
+        isNull,
+        reason: 'Reader can view book details',
+      );
     });
 
     test('10. Navigate Favorites', () async {
@@ -157,33 +192,40 @@ void main() {
       expect(ApiService.isLoggedIn, isFalse);
       expect(ApiService.token, isNull);
       expect(ApiService.role, equals(UserRole.none));
-      expect(ApiService.userType, equals(UserType.reader));
+      expect(ApiService.userType, equals(UserType.customer));
       expect(ApiService.userName, isNull);
     });
 
-    test('13 & 14. Restart application and verify public marketplace HomePage', () async {
-      // Step 13: Restart application (wipe in-memory state and reload SharedPreferences)
-      ApiService.token = null;
-      ApiService.role = UserRole.none;
-      ApiService.userType = UserType.reader;
-      ApiService.authState.value = false;
-      ApiService.roleState.value = UserRole.none;
+    test(
+      '13 & 14. Restart application and verify public marketplace HomePage',
+      () async {
+        // Step 13: Restart application (wipe in-memory state and reload SharedPreferences)
+        ApiService.token = null;
+        ApiService.role = UserRole.none;
+        ApiService.userType = UserType.customer;
+        ApiService.authState.value = false;
+        ApiService.roleState.value = UserRole.none;
 
-      await ApiService.loadToken();
+        await ApiService.loadToken();
 
-      // Step 14: Verify public marketplace HomePage
-      expect(ApiService.isLoggedIn, isFalse);
-      expect(ApiService.role, equals(UserRole.none));
+        // Step 14: Verify public marketplace HomePage
+        expect(ApiService.isLoggedIn, isFalse);
+        expect(ApiService.role, equals(UserRole.none));
 
-      final publicHome = AppRouter.handleRedirect(
-        loc: '/',
-        isAuth: ApiService.isLoggedIn,
-        isGuest: false,
-        userType: ApiService.persona,
-        role: ApiService.role,
-        onboardingCompleted: ApiService.onboardingCompleted,
-      );
-      expect(publicHome, isNull, reason: 'Logged-out user on / stays on public marketplace HomePage');
-    });
+        final publicHome = AppRouter.handleRedirect(
+          loc: '/',
+          isAuth: ApiService.isLoggedIn,
+          isGuest: false,
+          userType: ApiService.persona,
+          role: ApiService.role,
+          onboardingCompleted: ApiService.onboardingCompleted,
+        );
+        expect(
+          publicHome,
+          isNull,
+          reason: 'Logged-out user on / stays on public marketplace HomePage',
+        );
+      },
+    );
   });
 }

@@ -11,15 +11,21 @@ import '../bloc/home_bloc.dart';
 /// Showcases books using the luxury EditorialBookCard with 3D tactile depth,
 /// spine lighting, and interactive controls.
 class HomeBookCarousel extends StatefulWidget {
+  final String eyebrow;
   final String title;
   final String subtitle;
   final List<Book> books;
+  final String? viewAllRoute;
+  final String viewAllLabel;
 
   const HomeBookCarousel({
     super.key,
+    this.eyebrow = 'CURATED SELECTION',
     required this.title,
     required this.subtitle,
     required this.books,
+    this.viewAllRoute,
+    this.viewAllLabel = 'View all',
   });
 
   @override
@@ -72,7 +78,8 @@ class _HomeBookCarouselState extends State<HomeBookCarousel> {
                   scrollDirection: Axis.horizontal,
                   physics: const BouncingScrollPhysics(),
                   itemCount: widget.books.length,
-                  separatorBuilder: (context, index) => SizedBox(width: isNarrow ? 12 : 16),
+                  separatorBuilder: (context, index) =>
+                      SizedBox(width: isNarrow ? 12 : 16),
                   itemBuilder: (context, index) {
                     final book = widget.books[index];
                     final availability = book.listingType == ListingType.forRent
@@ -86,7 +93,9 @@ class _HomeBookCarouselState extends State<HomeBookCarousel> {
                       imageUrl: book.coverUrl,
                       condition: book.conditionVerification,
                       availability: availability,
-                      providerName: book.publisher.isNotEmpty ? book.publisher : 'The Tactile Archive',
+                      providerName: book.publisher.isNotEmpty
+                          ? book.publisher
+                          : 'The Tactile Archive',
                       rating: book.rating,
                       reviewCount: book.totalReviews,
                       isFavorite: book.isFavorite,
@@ -94,7 +103,9 @@ class _HomeBookCarouselState extends State<HomeBookCarousel> {
                       imageHeight: isNarrow ? 155 : 175,
                       onTap: () => context.go('/book/${book.id}'),
                       onFavoriteToggle: () {
-                        context.read<HomeBloc>().add(HomeFavoriteToggled(book.id));
+                        context.read<HomeBloc>().add(
+                          HomeFavoriteToggled(book.id),
+                        );
                       },
                     );
                   },
@@ -108,67 +119,102 @@ class _HomeBookCarouselState extends State<HomeBookCarousel> {
   }
 
   Widget _buildHeader() {
+    final isNarrow = MediaQuery.of(context).size.width < 600;
+    final headerText = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Container(width: 8, height: 2, color: DSColors.mutedTerracotta),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                widget.eyebrow,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.inter(
+                  fontSize: 10,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 1.2,
+                  color: DSColors.mutedTerracotta,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(
+          widget.title,
+          style: GoogleFonts.playfairDisplay(
+            fontSize: isNarrow ? 20 : 24,
+            fontWeight: FontWeight.w700,
+            color: DSColors.charcoal,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          widget.subtitle,
+          style: GoogleFonts.inter(fontSize: 13, color: DSColors.textMuted),
+        ),
+      ],
+    );
+
+    final controls = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (widget.viewAllRoute != null) ...[
+          TextButton(
+            onPressed: () => context.go(widget.viewAllRoute!),
+            style: TextButton.styleFrom(
+              foregroundColor: DSColors.deepForestGreen,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  widget.viewAllLabel,
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                const SizedBox(width: 4),
+                const Icon(Icons.arrow_forward_rounded, size: 15),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+        ],
+        _CarouselButton(
+          icon: FontAwesomeIcons.chevronLeft,
+          onTap: () => _scroll(-1),
+        ),
+        const SizedBox(width: 8),
+        _CarouselButton(
+          icon: FontAwesomeIcons.chevronRight,
+          onTap: () => _scroll(1),
+        ),
+      ],
+    );
+
+    if (isNarrow) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          headerText,
+          const SizedBox(height: 12),
+          Align(alignment: Alignment.centerRight, child: controls),
+        ],
+      );
+    }
+
     return Row(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 8,
-                    height: 2,
-                    color: DSColors.mutedTerracotta,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    'CURATED SELECTION',
-                    style: GoogleFonts.inter(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w700,
-                      letterSpacing: 1.2,
-                      color: DSColors.mutedTerracotta,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              Text(
-                widget.title,
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: DSColors.charcoal,
-                ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                widget.subtitle,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: DSColors.textMuted,
-                ),
-              ),
-            ],
-          ),
-        ),
+        Expanded(child: headerText),
         const SizedBox(width: 16),
-        Row(
-          children: [
-            _CarouselButton(
-              icon: FontAwesomeIcons.chevronLeft,
-              onTap: () => _scroll(-1),
-            ),
-            const SizedBox(width: 8),
-            _CarouselButton(
-              icon: FontAwesomeIcons.chevronRight,
-              onTap: () => _scroll(1),
-            ),
-          ],
-        ),
+        controls,
       ],
     );
   }
@@ -203,7 +249,9 @@ class _CarouselButtonState extends State<_CarouselButton> {
             shape: BoxShape.circle,
             color: _isHovered ? DSColors.deepForestGreen : DSColors.paperWhite,
             border: Border.all(
-              color: _isHovered ? DSColors.deepForestGreen : DSColors.softBorder,
+              color: _isHovered
+                  ? DSColors.deepForestGreen
+                  : DSColors.softBorder,
             ),
             boxShadow: [
               BoxShadow(

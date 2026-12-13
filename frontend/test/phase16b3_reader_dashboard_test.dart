@@ -15,7 +15,7 @@ void main() {
       'user_name': 'Clara Oswald',
     });
     ApiService.token = 'mock_reader_jwt_token';
-    ApiService.userType = UserType.reader;
+    ApiService.userType = UserType.customer;
   });
 
   group('Phase 16B.3 — BookshelfItemModel Unit & Edge Case Tests', () {
@@ -198,8 +198,8 @@ void main() {
       expect(json.containsKey('is_lagging'), isFalse);
     });
 
-    test('Reader persona session defaults cleanly and does not trigger student onboarding', () {
-      expect(ApiService.userType, equals(UserType.reader));
+    test('Legacy reader persona session defaults cleanly to customer and does not trigger student onboarding', () {
+      expect(ApiService.userType, equals(UserType.customer));
       expect(ApiService.isLoggedIn, isTrue);
     });
   });

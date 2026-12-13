@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 
@@ -10,8 +9,6 @@ import '../../../../core/design_system/components/ds_buttons.dart';
 import '../../../../core/design_system/components/ds_inputs.dart';
 import '../../../../core/design_system/components/ds_feedback.dart';
 import '../../../../core/services/api_service.dart';
-import '../../presentation/bloc/home_bloc.dart';
-import '../../../home/domain/entities/book.dart';
 import '../../../../core/widgets/tactile_footer.dart';
 
 import '../../../student/data/models/student_subject_model.dart';
@@ -27,7 +24,8 @@ class StudentDashboardPage extends StatefulWidget {
 }
 
 class _StudentDashboardPageState extends State<StudentDashboardPage> {
-  String _selectedTab = 'Overview'; // Overview, Planner, Subjects, Assignments, Goals
+  String _selectedTab =
+      'Overview'; // Overview, Planner, Subjects, Assignments, Goals
   bool _isLoading = true;
   String? _errorMessage;
 
@@ -38,6 +36,22 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
   List<StudentGoalModel> _goals = [];
   Map<String, dynamic>? _dashboardSummary;
 
+  // Real Persona-Aware Student Discovery State
+  List<Map<String, dynamic>> _studentRecommendations = [];
+  List<Map<String, dynamic>> _academicCatalogBooks = [];
+  List<String> _academicCategories = const [
+    'All Academic',
+    'Academic & Textbooks',
+    'Textbooks',
+    'Computer Science',
+    'Engineering',
+    'Mathematics',
+    'Science',
+    'Tech & Programming',
+  ];
+  String _selectedAcademicCategory = 'All Academic';
+  bool _isLoadingDiscovery = false;
+
   // Filters
   String _assignmentFilter = 'All'; // All, High Priority, Pending, Completed
 
@@ -45,6 +59,83 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
   void initState() {
     super.initState();
     _loadAllData();
+    _loadStudentDiscovery();
+  }
+
+  Future<void> _loadStudentDiscovery({String? categoryOverride}) async {
+    final targetCat = categoryOverride ?? _selectedAcademicCategory;
+    if (mounted) {
+      setState(() => _isLoadingDiscovery = true);
+    }
+    try {
+      final recsFuture = ApiService.getPersonalizedRecommendations(
+        limit: 10,
+        persona: 'student',
+      );
+      final booksFuture = ApiService.getBooks(
+        page: 1,
+        limit: 12,
+        category: targetCat == 'All Academic' ? null : targetCat,
+        persona: 'student',
+        exploreAll: false,
+      );
+      final catsFuture = ApiService.getCategories(
+        persona: 'student',
+        exploreAll: false,
+      );
+
+      final recs = await recsFuture.catchError((_) => <Map<String, dynamic>>[]);
+      final booksRes = await booksFuture.catchError(
+        (_) => <String, dynamic>{'data': []},
+      );
+      final catsRes = await catsFuture.catchError((_) => <String>[]);
+
+      final rawBooks = booksRes['data'];
+      final parsedBooks = <Map<String, dynamic>>[];
+      if (rawBooks is List) {
+        for (final item in rawBooks) {
+          if (item is Map) {
+            parsedBooks.add(Map<String, dynamic>.from(item));
+          }
+        }
+      }
+
+      final mergedCats = <String>[
+        'All Academic',
+        'Academic & Textbooks',
+        'Textbooks',
+        'Computer Science',
+        'Engineering',
+        'Mathematics',
+        'Science',
+        'Tech & Programming',
+      ];
+      final seen = mergedCats.map((e) => e.toLowerCase()).toSet();
+      for (final c in catsRes) {
+        final clean = c.trim();
+        if (clean.isEmpty ||
+            clean.toLowerCase() == 'all' ||
+            clean.toLowerCase() == 'all books' ||
+            clean.toLowerCase() == 'all academic') {
+          continue;
+        }
+        if (seen.add(clean.toLowerCase())) {
+          mergedCats.add(clean);
+        }
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _studentRecommendations = recs;
+        _academicCatalogBooks = parsedBooks;
+        _academicCategories = mergedCats;
+        _isLoadingDiscovery = false;
+      });
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoadingDiscovery = false);
+      }
+    }
   }
 
   Future<void> _loadAllData({bool showSpinner = true}) async {
@@ -78,7 +169,7 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
 
       setState(() {
         _dashboardSummary = results[0] as Map<String, dynamic>;
-        
+
         final rawSubjects = results[1] as List<dynamic>;
         _subjects = rawSubjects
             .map((e) => StudentSubjectModel.fromJson(e as Map<String, dynamic>))
@@ -86,12 +177,16 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
 
         final rawSchedule = results[2] as List<dynamic>;
         _schedule = rawSchedule
-            .map((e) => StudentScheduleModel.fromJson(e as Map<String, dynamic>))
+            .map(
+              (e) => StudentScheduleModel.fromJson(e as Map<String, dynamic>),
+            )
             .toList();
 
         final rawAssignments = results[3] as List<dynamic>;
         _assignments = rawAssignments
-            .map((e) => StudentAssignmentModel.fromJson(e as Map<String, dynamic>))
+            .map(
+              (e) => StudentAssignmentModel.fromJson(e as Map<String, dynamic>),
+            )
             .toList();
 
         final rawGoals = results[4] as List<dynamic>;
@@ -107,7 +202,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       debugPrint('[StudentDashboardPage] Error loading student data: $e');
       setState(() {
         _isLoading = false;
-        _errorMessage = 'Unable to connect to academic services. Please check your backend connection.';
+        _errorMessage =
+            'Unable to connect to academic services. Please check your backend connection.';
       });
     }
   }
@@ -124,11 +220,19 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
     final isEdit = existing != null;
     final nameCtrl = TextEditingController(text: existing?.name ?? '');
     final codeCtrl = TextEditingController(text: existing?.code ?? '');
-    final instructorCtrl = TextEditingController(text: existing?.instructor ?? '');
-    final creditsCtrl = TextEditingController(text: existing?.credits.toString() ?? '4');
-    final hoursCtrl = TextEditingController(text: existing?.hoursPerWeek.toString() ?? '6');
+    final instructorCtrl = TextEditingController(
+      text: existing?.instructor ?? '',
+    );
+    final creditsCtrl = TextEditingController(
+      text: existing?.credits.toString() ?? '4',
+    );
+    final hoursCtrl = TextEditingController(
+      text: existing?.hoursPerWeek.toString() ?? '6',
+    );
     final targetCtrl = TextEditingController(
-      text: existing != null ? (existing.target * 100).round().toString() : '80',
+      text: existing != null
+          ? (existing.target * 100).round().toString()
+          : '80',
     );
     final syllabusCtrl = TextEditingController(text: existing?.syllabus ?? '');
     String selectedColor = existing?.color ?? '#183D32';
@@ -147,7 +251,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           backgroundColor: DSColors.paperWhite,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DSRadius.card),
+          ),
           title: Text(
             isEdit ? 'Edit Academic Subject' : 'Add Academic Subject',
             style: GoogleFonts.playfairDisplay(
@@ -221,20 +327,28 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   const SizedBox(height: 14),
                   DSTextField(
                     labelText: 'Syllabus Topics & Key Concepts',
-                    hintText: 'e.g. Raft Consensus, Paxos, Vector Clocks, Byzantine Fault Tolerance',
+                    hintText:
+                        'e.g. Raft Consensus, Paxos, Vector Clocks, Byzantine Fault Tolerance',
                     maxLines: 3,
                     controller: syllabusCtrl,
                   ),
                   const SizedBox(height: 16),
                   Text(
                     'Subject Accent Color',
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: DSColors.charcoal),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: DSColors.charcoal,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Row(
                     children: colorOptions.map((c) {
-                      final colorVal = Color(int.parse(c.replaceFirst('#', '0xFF')));
-                      final isSel = selectedColor.toLowerCase() == c.toLowerCase();
+                      final colorVal = Color(
+                        int.parse(c.replaceFirst('#', '0xFF')),
+                      );
+                      final isSel =
+                          selectedColor.toLowerCase() == c.toLowerCase();
                       return GestureDetector(
                         onTap: () => setDlgState(() => selectedColor = c),
                         child: Container(
@@ -245,13 +359,19 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                             color: colorVal,
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: isSel ? DSColors.charcoal : Colors.transparent,
+                              color: isSel
+                                  ? DSColors.charcoal
+                                  : Colors.transparent,
                               width: 2.5,
                             ),
                             boxShadow: isSel ? DSShadows.sm : null,
                           ),
                           child: isSel
-                              ? const Icon(Icons.check, size: 16, color: Colors.white)
+                              ? const Icon(
+                                  Icons.check,
+                                  size: 16,
+                                  color: Colors.white,
+                                )
                               : null,
                         ),
                       );
@@ -264,30 +384,44 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel', style: GoogleFonts.inter(color: DSColors.charcoal)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(color: DSColors.charcoal),
+              ),
             ),
             DSButton.primary(
               text: isEdit ? 'Save Changes' : 'Add Subject',
               onPressed: () async {
                 final name = nameCtrl.text.trim();
                 if (name.isEmpty) {
-                  DSSnackBar.show(context, message: 'Please enter a subject name', isError: true);
+                  DSSnackBar.show(
+                    context,
+                    message: 'Please enter a subject name',
+                    isError: true,
+                  );
                   return;
                 }
 
-                final targetPercent = double.tryParse(targetCtrl.text.trim()) ?? 80.0;
+                final targetPercent =
+                    double.tryParse(targetCtrl.text.trim()) ?? 80.0;
                 final targetVal = (targetPercent / 100.0).clamp(0.0, 1.0);
                 final credits = int.tryParse(creditsCtrl.text.trim()) ?? 4;
                 final hours = int.tryParse(hoursCtrl.text.trim()) ?? 6;
 
                 final payload = {
                   'name': name,
-                  'code': codeCtrl.text.trim().isEmpty ? null : codeCtrl.text.trim(),
-                  'instructor': instructorCtrl.text.trim().isEmpty ? null : instructorCtrl.text.trim(),
+                  'code': codeCtrl.text.trim().isEmpty
+                      ? null
+                      : codeCtrl.text.trim(),
+                  'instructor': instructorCtrl.text.trim().isEmpty
+                      ? null
+                      : instructorCtrl.text.trim(),
                   'credits': credits,
                   'hours_per_week': hours,
                   'target': targetVal,
-                  'syllabus': syllabusCtrl.text.trim().isEmpty ? null : syllabusCtrl.text.trim(),
+                  'syllabus': syllabusCtrl.text.trim().isEmpty
+                      ? null
+                      : syllabusCtrl.text.trim(),
                   'color': selectedColor,
                 };
 
@@ -295,14 +429,24 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   Navigator.of(ctx).pop();
                   if (isEdit) {
                     await ApiService.updateStudentSubject(existing.id, payload);
-                    DSSnackBar.show(context, message: 'Subject "$name" updated successfully!');
+                    DSSnackBar.show(
+                      context,
+                      message: 'Subject "$name" updated successfully!',
+                    );
                   } else {
                     await ApiService.createStudentSubject(payload);
-                    DSSnackBar.show(context, message: 'Subject "$name" added to your curriculum!');
+                    DSSnackBar.show(
+                      context,
+                      message: 'Subject "$name" added to your curriculum!',
+                    );
                   }
                   await _loadAllData(showSpinner: false);
                 } catch (e) {
-                  DSSnackBar.show(context, message: 'Error saving subject: $e', isError: true);
+                  DSSnackBar.show(
+                    context,
+                    message: 'Error saving subject: $e',
+                    isError: true,
+                  );
                 }
               },
             ),
@@ -317,7 +461,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: DSColors.paperWhite,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(DSRadius.card),
+        ),
         title: Text(
           'Delete Subject',
           style: GoogleFonts.playfairDisplay(
@@ -332,7 +478,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: GoogleFonts.inter(color: DSColors.charcoal)),
+            child: Text(
+              'Cancel',
+              style: GoogleFonts.inter(color: DSColors.charcoal),
+            ),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -352,18 +501,32 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
         DSSnackBar.show(context, message: 'Subject "${subject.name}" removed');
         await _loadAllData(showSpinner: false);
       } catch (e) {
-        DSSnackBar.show(context, message: 'Failed to delete subject: $e', isError: true);
+        DSSnackBar.show(
+          context,
+          message: 'Failed to delete subject: $e',
+          isError: true,
+        );
       }
     }
   }
 
-  Future<void> _showScheduleSessionDialog([StudentScheduleModel? existing]) async {
+  Future<void> _showScheduleSessionDialog([
+    StudentScheduleModel? existing,
+  ]) async {
     final isEdit = existing != null;
-    int? selectedSubjectId = existing?.subjectId ?? (_subjects.isNotEmpty ? _subjects.first.id : null);
-    String subjectName = existing?.subjectName ?? (_subjects.isNotEmpty ? _subjects.first.name : 'General Study');
+    int? selectedSubjectId =
+        existing?.subjectId ??
+        (_subjects.isNotEmpty ? _subjects.first.id : null);
+    String subjectName =
+        existing?.subjectName ??
+        (_subjects.isNotEmpty ? _subjects.first.name : 'General Study');
     final topicCtrl = TextEditingController(text: existing?.topic ?? '');
-    final timeSlotCtrl = TextEditingController(text: existing?.timeSlot ?? '09:00 AM - 10:30 AM');
-    final durationCtrl = TextEditingController(text: existing?.durationMinutes.toString() ?? '90');
+    final timeSlotCtrl = TextEditingController(
+      text: existing?.timeSlot ?? '09:00 AM - 10:30 AM',
+    );
+    final durationCtrl = TextEditingController(
+      text: existing?.durationMinutes.toString() ?? '90',
+    );
     final dateCtrl = TextEditingController(
       text: existing?.date ?? DateTime.now().toIso8601String().substring(0, 10),
     );
@@ -374,7 +537,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           backgroundColor: DSColors.paperWhite,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DSRadius.card),
+          ),
           title: Text(
             isEdit ? 'Edit Study Session' : 'Schedule Study Session',
             style: GoogleFonts.playfairDisplay(
@@ -394,7 +559,11 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   if (_subjects.isNotEmpty) ...[
                     Text(
                       'Subject',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: DSColors.charcoal),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: DSColors.charcoal,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Container(
@@ -413,13 +582,18 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                               value: s.id,
                               child: Text(
                                 '${s.name} ${s.code != null ? "(${s.code})" : ""}',
-                                style: GoogleFonts.inter(fontSize: 14, color: DSColors.charcoal),
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  color: DSColors.charcoal,
+                                ),
                               ),
                             );
                           }).toList(),
                           onChanged: (val) {
                             if (val != null) {
-                              final found = _subjects.firstWhere((s) => s.id == val);
+                              final found = _subjects.firstWhere(
+                                (s) => s.id == val,
+                              );
                               setDlgState(() {
                                 selectedSubjectId = val;
                                 subjectName = found.name;
@@ -469,11 +643,15 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                       Checkbox(
                         value: isBoosted,
                         activeColor: DSColors.deepForestGreen,
-                        onChanged: (val) => setDlgState(() => isBoosted = val ?? false),
+                        onChanged: (val) =>
+                            setDlgState(() => isBoosted = val ?? false),
                       ),
                       Text(
                         'Apply AI Study Boost (Extra focus session)',
-                        style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal),
+                        style: GoogleFonts.inter(
+                          fontSize: 13,
+                          color: DSColors.charcoal,
+                        ),
                       ),
                     ],
                   ),
@@ -484,14 +662,21 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel', style: GoogleFonts.inter(color: DSColors.charcoal)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(color: DSColors.charcoal),
+              ),
             ),
             DSButton.primary(
               text: isEdit ? 'Save Changes' : 'Schedule Session',
               onPressed: () async {
                 final topic = topicCtrl.text.trim();
                 if (topic.isEmpty) {
-                  DSSnackBar.show(context, message: 'Please specify a study topic', isError: true);
+                  DSSnackBar.show(
+                    context,
+                    message: 'Please specify a study topic',
+                    isError: true,
+                  );
                   return;
                 }
 
@@ -499,9 +684,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   'subject_id': selectedSubjectId,
                   'subject_name': subjectName,
                   'topic': topic,
-                  'time_slot': timeSlotCtrl.text.trim().isEmpty ? '09:00 AM - 10:30 AM' : timeSlotCtrl.text.trim(),
-                  'duration_minutes': int.tryParse(durationCtrl.text.trim()) ?? 90,
-                  'date': dateCtrl.text.trim().isEmpty ? null : dateCtrl.text.trim(),
+                  'time_slot': timeSlotCtrl.text.trim().isEmpty
+                      ? '09:00 AM - 10:30 AM'
+                      : timeSlotCtrl.text.trim(),
+                  'duration_minutes':
+                      int.tryParse(durationCtrl.text.trim()) ?? 90,
+                  'date': dateCtrl.text.trim().isEmpty
+                      ? null
+                      : dateCtrl.text.trim(),
                   'is_boosted': isBoosted,
                   'status': existing?.status ?? 'Pending',
                 };
@@ -509,15 +699,25 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                 try {
                   Navigator.of(ctx).pop();
                   if (isEdit) {
-                    await ApiService.updateStudentScheduleItem(existing.id, payload);
+                    await ApiService.updateStudentScheduleItem(
+                      existing.id,
+                      payload,
+                    );
                     DSSnackBar.show(context, message: 'Study session updated!');
                   } else {
                     await ApiService.createStudentScheduleItem(payload);
-                    DSSnackBar.show(context, message: 'Study session scheduled for "$topic"!');
+                    DSSnackBar.show(
+                      context,
+                      message: 'Study session scheduled for "$topic"!',
+                    );
                   }
                   await _loadAllData(showSpinner: false);
                 } catch (e) {
-                  DSSnackBar.show(context, message: 'Failed to save session: $e', isError: true);
+                  DSSnackBar.show(
+                    context,
+                    message: 'Failed to save session: $e',
+                    isError: true,
+                  );
                 }
               },
             ),
@@ -530,7 +730,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
   Future<void> _toggleScheduleStatus(StudentScheduleModel item) async {
     final nextStatus = item.isCompleted ? 'Pending' : 'Completed';
     try {
-      await ApiService.updateStudentScheduleItem(item.id, {'status': nextStatus});
+      await ApiService.updateStudentScheduleItem(item.id, {
+        'status': nextStatus,
+      });
       DSSnackBar.show(
         context,
         message: nextStatus == 'Completed'
@@ -539,7 +741,11 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       );
       await _loadAllData(showSpinner: false);
     } catch (e) {
-      DSSnackBar.show(context, message: 'Failed to update session: $e', isError: true);
+      DSSnackBar.show(
+        context,
+        message: 'Failed to update session: $e',
+        isError: true,
+      );
     }
   }
 
@@ -549,17 +755,30 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       DSSnackBar.show(context, message: 'Session deleted');
       await _loadAllData(showSpinner: false);
     } catch (e) {
-      DSSnackBar.show(context, message: 'Failed to delete session: $e', isError: true);
+      DSSnackBar.show(
+        context,
+        message: 'Failed to delete session: $e',
+        isError: true,
+      );
     }
   }
 
-  Future<void> _showAddAssignmentDialog([StudentAssignmentModel? existing]) async {
+  Future<void> _showAddAssignmentDialog([
+    StudentAssignmentModel? existing,
+  ]) async {
     final isEdit = existing != null;
-    int? selectedSubjectId = existing?.subjectId ?? (_subjects.isNotEmpty ? _subjects.first.id : null);
+    int? selectedSubjectId =
+        existing?.subjectId ??
+        (_subjects.isNotEmpty ? _subjects.first.id : null);
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final descCtrl = TextEditingController(text: existing?.description ?? '');
     final dueCtrl = TextEditingController(
-      text: existing?.dueDate ?? DateTime.now().add(const Duration(days: 7)).toIso8601String().substring(0, 10),
+      text:
+          existing?.dueDate ??
+          DateTime.now()
+              .add(const Duration(days: 7))
+              .toIso8601String()
+              .substring(0, 10),
     );
     String priority = existing?.priority ?? 'Medium';
 
@@ -568,7 +787,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           backgroundColor: DSColors.paperWhite,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DSRadius.card),
+          ),
           title: Text(
             isEdit ? 'Edit Assignment' : 'Add Assignment & Deadline',
             style: GoogleFonts.playfairDisplay(
@@ -587,14 +808,19 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                 children: [
                   DSTextField(
                     labelText: 'Assignment Title *',
-                    hintText: 'e.g. Implement Scaled Dot-Product Attention in PyTorch',
+                    hintText:
+                        'e.g. Implement Scaled Dot-Product Attention in PyTorch',
                     controller: titleCtrl,
                   ),
                   const SizedBox(height: 14),
                   if (_subjects.isNotEmpty) ...[
                     Text(
                       'Associated Subject',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: DSColors.charcoal),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: DSColors.charcoal,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Container(
@@ -611,10 +837,17 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                           items: _subjects.map((s) {
                             return DropdownMenuItem<int>(
                               value: s.id,
-                              child: Text(s.name, style: GoogleFonts.inter(fontSize: 14, color: DSColors.charcoal)),
+                              child: Text(
+                                s.name,
+                                style: GoogleFonts.inter(
+                                  fontSize: 14,
+                                  color: DSColors.charcoal,
+                                ),
+                              ),
                             );
                           }).toList(),
-                          onChanged: (val) => setDlgState(() => selectedSubjectId = val),
+                          onChanged: (val) =>
+                              setDlgState(() => selectedSubjectId = val),
                         ),
                       ),
                     ),
@@ -636,14 +869,22 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                           children: [
                             Text(
                               'Priority',
-                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: DSColors.charcoal),
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: DSColors.charcoal,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
                               decoration: BoxDecoration(
                                 color: DSColors.warmIvory,
-                                borderRadius: BorderRadius.circular(DSRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.md,
+                                ),
                                 border: Border.all(color: DSColors.softBorder),
                               ),
                               child: DropdownButtonHideUnderline(
@@ -653,11 +894,18 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                                   items: ['Low', 'Medium', 'High'].map((p) {
                                     return DropdownMenuItem<String>(
                                       value: p,
-                                      child: Text(p, style: GoogleFonts.inter(fontSize: 14, color: DSColors.charcoal)),
+                                      child: Text(
+                                        p,
+                                        style: GoogleFonts.inter(
+                                          fontSize: 14,
+                                          color: DSColors.charcoal,
+                                        ),
+                                      ),
                                     );
                                   }).toList(),
                                   onChanged: (val) {
-                                    if (val != null) setDlgState(() => priority = val);
+                                    if (val != null)
+                                      setDlgState(() => priority = val);
                                   },
                                 ),
                               ),
@@ -670,7 +918,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   const SizedBox(height: 14),
                   DSTextField(
                     labelText: 'Description / Problem Set Notes',
-                    hintText: 'e.g. Read chapter 4, complete questions 1-5, include unit test outputs',
+                    hintText:
+                        'e.g. Read chapter 4, complete questions 1-5, include unit test outputs',
                     maxLines: 2,
                     controller: descCtrl,
                   ),
@@ -681,22 +930,33 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel', style: GoogleFonts.inter(color: DSColors.charcoal)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(color: DSColors.charcoal),
+              ),
             ),
             DSButton.primary(
               text: isEdit ? 'Save Changes' : 'Add Assignment',
               onPressed: () async {
                 final title = titleCtrl.text.trim();
                 if (title.isEmpty) {
-                  DSSnackBar.show(context, message: 'Please enter assignment title', isError: true);
+                  DSSnackBar.show(
+                    context,
+                    message: 'Please enter assignment title',
+                    isError: true,
+                  );
                   return;
                 }
 
                 final payload = {
                   'subject_id': selectedSubjectId,
                   'title': title,
-                  'description': descCtrl.text.trim().isEmpty ? null : descCtrl.text.trim(),
-                  'due_date': dueCtrl.text.trim().isEmpty ? null : dueCtrl.text.trim(),
+                  'description': descCtrl.text.trim().isEmpty
+                      ? null
+                      : descCtrl.text.trim(),
+                  'due_date': dueCtrl.text.trim().isEmpty
+                      ? null
+                      : dueCtrl.text.trim(),
                   'priority': priority,
                   'status': existing?.status ?? 'Pending',
                 };
@@ -704,15 +964,25 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                 try {
                   Navigator.of(ctx).pop();
                   if (isEdit) {
-                    await ApiService.updateStudentAssignment(existing.id, payload);
+                    await ApiService.updateStudentAssignment(
+                      existing.id,
+                      payload,
+                    );
                     DSSnackBar.show(context, message: 'Assignment updated!');
                   } else {
                     await ApiService.createStudentAssignment(payload);
-                    DSSnackBar.show(context, message: 'Assignment "$title" added to schedule!');
+                    DSSnackBar.show(
+                      context,
+                      message: 'Assignment "$title" added to schedule!',
+                    );
                   }
                   await _loadAllData(showSpinner: false);
                 } catch (e) {
-                  DSSnackBar.show(context, message: 'Failed to save assignment: $e', isError: true);
+                  DSSnackBar.show(
+                    context,
+                    message: 'Failed to save assignment: $e',
+                    isError: true,
+                  );
                 }
               },
             ),
@@ -722,10 +992,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
     );
   }
 
-  Future<void> _toggleAssignmentStatus(StudentAssignmentModel assignment) async {
+  Future<void> _toggleAssignmentStatus(
+    StudentAssignmentModel assignment,
+  ) async {
     final nextStatus = assignment.isCompleted ? 'Pending' : 'Completed';
     try {
-      await ApiService.updateStudentAssignment(assignment.id, {'status': nextStatus});
+      await ApiService.updateStudentAssignment(assignment.id, {
+        'status': nextStatus,
+      });
       DSSnackBar.show(
         context,
         message: nextStatus == 'Completed'
@@ -734,7 +1008,11 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       );
       await _loadAllData(showSpinner: false);
     } catch (e) {
-      DSSnackBar.show(context, message: 'Failed to update assignment: $e', isError: true);
+      DSSnackBar.show(
+        context,
+        message: 'Failed to update assignment: $e',
+        isError: true,
+      );
     }
   }
 
@@ -744,7 +1022,11 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       DSSnackBar.show(context, message: 'Assignment removed');
       await _loadAllData(showSpinner: false);
     } catch (e) {
-      DSSnackBar.show(context, message: 'Failed to delete assignment: $e', isError: true);
+      DSSnackBar.show(
+        context,
+        message: 'Failed to delete assignment: $e',
+        isError: true,
+      );
     }
   }
 
@@ -752,10 +1034,17 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
     final isEdit = existing != null;
     final titleCtrl = TextEditingController(text: existing?.title ?? '');
     final dateCtrl = TextEditingController(
-      text: existing?.targetDate ?? DateTime.now().add(const Duration(days: 60)).toIso8601String().substring(0, 10),
+      text:
+          existing?.targetDate ??
+          DateTime.now()
+              .add(const Duration(days: 60))
+              .toIso8601String()
+              .substring(0, 10),
     );
     final progressCtrl = TextEditingController(
-      text: existing != null ? (existing.progress * 100).round().toString() : '50',
+      text: existing != null
+          ? (existing.progress * 100).round().toString()
+          : '50',
     );
     String category = existing?.category ?? 'Academic';
 
@@ -764,7 +1053,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           backgroundColor: DSColors.paperWhite,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.card)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(DSRadius.card),
+          ),
           title: Text(
             isEdit ? 'Edit Academic Goal' : 'Add Academic Goal',
             style: GoogleFonts.playfairDisplay(
@@ -795,28 +1086,49 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                           children: [
                             Text(
                               'Category',
-                              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: DSColors.charcoal),
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: DSColors.charcoal,
+                              ),
                             ),
                             const SizedBox(height: 6),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                              ),
                               decoration: BoxDecoration(
                                 color: DSColors.warmIvory,
-                                borderRadius: BorderRadius.circular(DSRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.md,
+                                ),
                                 border: Border.all(color: DSColors.softBorder),
                               ),
                               child: DropdownButtonHideUnderline(
                                 child: DropdownButton<String>(
                                   value: category,
                                   isExpanded: true,
-                                  items: ['Academic', 'Exam', 'Skill', 'Project'].map((c) {
-                                    return DropdownMenuItem<String>(
-                                      value: c,
-                                      child: Text(c, style: GoogleFonts.inter(fontSize: 14, color: DSColors.charcoal)),
-                                    );
-                                  }).toList(),
+                                  items:
+                                      [
+                                        'Academic',
+                                        'Exam',
+                                        'Skill',
+                                        'Project',
+                                      ].map((c) {
+                                        return DropdownMenuItem<String>(
+                                          value: c,
+                                          child: Text(
+                                            c,
+                                            style: GoogleFonts.inter(
+                                              fontSize: 14,
+                                              color: DSColors.charcoal,
+                                            ),
+                                          ),
+                                        );
+                                      }).toList(),
                                   onChanged: (val) {
-                                    if (val != null) setDlgState(() => category = val);
+                                    if (val != null)
+                                      setDlgState(() => category = val);
                                   },
                                 ),
                               ),
@@ -848,24 +1160,34 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel', style: GoogleFonts.inter(color: DSColors.charcoal)),
+              child: Text(
+                'Cancel',
+                style: GoogleFonts.inter(color: DSColors.charcoal),
+              ),
             ),
             DSButton.primary(
               text: isEdit ? 'Save Changes' : 'Create Goal',
               onPressed: () async {
                 final title = titleCtrl.text.trim();
                 if (title.isEmpty) {
-                  DSSnackBar.show(context, message: 'Please enter goal title', isError: true);
+                  DSSnackBar.show(
+                    context,
+                    message: 'Please enter goal title',
+                    isError: true,
+                  );
                   return;
                 }
 
-                final percent = double.tryParse(progressCtrl.text.trim()) ?? 0.0;
+                final percent =
+                    double.tryParse(progressCtrl.text.trim()) ?? 0.0;
                 final progressVal = (percent / 100.0).clamp(0.0, 1.0);
 
                 final payload = {
                   'title': title,
                   'category': category,
-                  'target_date': dateCtrl.text.trim().isEmpty ? null : dateCtrl.text.trim(),
+                  'target_date': dateCtrl.text.trim().isEmpty
+                      ? null
+                      : dateCtrl.text.trim(),
                   'progress': progressVal,
                   'status': progressVal >= 1.0 ? 'Completed' : 'Active',
                 };
@@ -877,11 +1199,18 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                     DSSnackBar.show(context, message: 'Goal updated!');
                   } else {
                     await ApiService.createStudentGoal(payload);
-                    DSSnackBar.show(context, message: 'New academic goal created!');
+                    DSSnackBar.show(
+                      context,
+                      message: 'New academic goal created!',
+                    );
                   }
                   await _loadAllData(showSpinner: false);
                 } catch (e) {
-                  DSSnackBar.show(context, message: 'Failed to save goal: $e', isError: true);
+                  DSSnackBar.show(
+                    context,
+                    message: 'Failed to save goal: $e',
+                    isError: true,
+                  );
                 }
               },
             ),
@@ -897,12 +1226,18 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
       DSSnackBar.show(context, message: 'Goal deleted');
       await _loadAllData(showSpinner: false);
     } catch (e) {
-      DSSnackBar.show(context, message: 'Failed to delete goal: $e', isError: true);
+      DSSnackBar.show(
+        context,
+        message: 'Failed to delete goal: $e',
+        isError: true,
+      );
     }
   }
 
   Future<void> _applyAIScheduleRebalance() async {
-    final lagging = _subjects.where((s) => s.isLagging || s.progress < 0.6).toList();
+    final lagging = _subjects
+        .where((s) => s.isLagging || s.progress < 0.6)
+        .toList();
     final targetSubject = lagging.isNotEmpty
         ? lagging.first
         : (_subjects.isNotEmpty ? _subjects.first : null);
@@ -924,16 +1259,22 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
         'is_boosted': true,
         'status': 'Pending',
         'color': '#C47C62',
-        'notes': 'Auto-scheduled by AI Academic Companion to reinforce high-impact syllabus concepts.',
+        'notes':
+            'Auto-scheduled by AI Academic Companion to reinforce high-impact syllabus concepts.',
       });
 
       DSSnackBar.show(
         context,
-        message: 'AI Optimizer added a 90-minute boosted session for "$subjectName"!',
+        message:
+            'AI Optimizer added a 90-minute boosted session for "$subjectName"!',
       );
       await _loadAllData(showSpinner: false);
     } catch (e) {
-      DSSnackBar.show(context, message: 'Failed to apply AI rebalance: $e', isError: true);
+      DSSnackBar.show(
+        context,
+        message: 'Failed to apply AI rebalance: $e',
+        isError: true,
+      );
     }
   }
 
@@ -953,7 +1294,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
               _buildAcademicHeroHeader(),
               _buildSectionTabs(),
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 20,
+                  vertical: 24,
+                ),
                 child: _buildMainContent(),
               ),
               const TactileFooter(),
@@ -966,9 +1310,18 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
 
   Widget _buildAcademicHeroHeader() {
     final studentName = ApiService.userName ?? 'Scholar';
-    final course = ApiService.studentDegree ?? _dashboardSummary?['course'] ?? 'Computer Science & Engineering';
-    final semester = ApiService.studentSemester ?? _dashboardSummary?['semester'] ?? 'Semester 5';
-    final college = ApiService.studentCollege ?? _dashboardSummary?['college'] ?? 'Academic Library Archive';
+    final course =
+        ApiService.studentDegree ??
+        _dashboardSummary?['course'] ??
+        'Computer Science & Engineering';
+    final semester =
+        ApiService.studentSemester ??
+        _dashboardSummary?['semester'] ??
+        'Semester 5';
+    final college =
+        ApiService.studentCollege ??
+        _dashboardSummary?['college'] ??
+        'Academic Library Archive';
 
     return Container(
       width: double.infinity,
@@ -998,16 +1351,25 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   children: [
                     Expanded(
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 6,
+                        ),
                         decoration: BoxDecoration(
                           color: Colors.white.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(DSRadius.pill),
-                          border: Border.all(color: Colors.white.withValues(alpha: 0.2)),
+                          border: Border.all(
+                            color: Colors.white.withValues(alpha: 0.2),
+                          ),
                         ),
                         child: Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.school, size: 14, color: DSColors.paperWhite),
+                            const Icon(
+                              Icons.school,
+                              size: 14,
+                              color: DSColors.paperWhite,
+                            ),
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
@@ -1028,7 +1390,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                     ),
                     const SizedBox(width: 8),
                     IconButton(
-                      icon: const Icon(Icons.refresh, color: DSColors.paperWhite),
+                      icon: const Icon(
+                        Icons.refresh,
+                        color: DSColors.paperWhite,
+                      ),
                       tooltip: 'Refresh Academic Data',
                       onPressed: () => _loadAllData(),
                     ),
@@ -1093,7 +1458,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           _buildMetricCard(
             title: 'Enrolled Subjects',
             value: '${_subjects.length}',
-            subtitle: '${_subjects.where((s) => s.isLagging).length} Need Attention',
+            subtitle:
+                '${_subjects.where((s) => s.isLagging).length} Need Attention',
             icon: Icons.menu_book,
             accentColor: DSColors.info,
           ),
@@ -1126,7 +1492,16 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
         }
 
         return Row(
-          children: tiles.map((t) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 6), child: t))).toList(),
+          children: tiles
+              .map(
+                (t) => Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: t,
+                  ),
+                ),
+              )
+              .toList(),
         );
       },
     );
@@ -1208,9 +1583,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             backgroundColor: DSColors.paperWhite,
             foregroundColor: DSColors.deepForestGreen,
             elevation: 0,
-            textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+            textStyle: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DSRadius.md),
+            ),
           ),
         ),
         ElevatedButton.icon(
@@ -1221,7 +1601,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             backgroundColor: Colors.white.withValues(alpha: 0.15),
             foregroundColor: DSColors.paperWhite,
             elevation: 0,
-            textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+            textStyle: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(DSRadius.md),
@@ -1237,7 +1620,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             backgroundColor: Colors.white.withValues(alpha: 0.15),
             foregroundColor: DSColors.paperWhite,
             elevation: 0,
-            textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+            textStyle: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              fontSize: 13,
+            ),
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(DSRadius.md),
@@ -1247,52 +1633,112 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
         ),
         OutlinedButton.icon(
           onPressed: _applyAIScheduleRebalance,
-          icon: const Icon(Icons.auto_awesome, size: 15, color: DSColors.mutedTerracotta),
-          label: Text('AI Rebalance', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          icon: const Icon(
+            Icons.auto_awesome,
+            size: 15,
+            color: DSColors.mutedTerracotta,
+          ),
+          label: Text(
+            'AI Rebalance',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: DSColors.paperWhite,
+            ),
+          ),
           style: OutlinedButton.styleFrom(
             side: const BorderSide(color: DSColors.mutedTerracotta),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DSRadius.md),
+            ),
           ),
         ),
         OutlinedButton.icon(
           onPressed: () => context.go('/browse'),
-          icon: const Icon(Icons.storefront_outlined, size: 15, color: DSColors.paperWhite),
-          label: Text('Marketplace', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          icon: const Icon(
+            Icons.storefront_outlined,
+            size: 15,
+            color: DSColors.paperWhite,
+          ),
+          label: Text(
+            'Marketplace',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: DSColors.paperWhite,
+            ),
+          ),
           style: OutlinedButton.styleFrom(
             side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DSRadius.md),
+            ),
           ),
         ),
         OutlinedButton.icon(
           onPressed: () => context.go('/categories'),
-          icon: const Icon(Icons.category_outlined, size: 15, color: DSColors.paperWhite),
-          label: Text('Categories', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          icon: const Icon(
+            Icons.category_outlined,
+            size: 15,
+            color: DSColors.paperWhite,
+          ),
+          label: Text(
+            'Categories',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: DSColors.paperWhite,
+            ),
+          ),
           style: OutlinedButton.styleFrom(
             side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DSRadius.md),
+            ),
           ),
         ),
         OutlinedButton.icon(
           onPressed: () => context.push('/cart'),
-          icon: const Icon(Icons.shopping_bag_outlined, size: 15, color: DSColors.paperWhite),
-          label: Text('Cart', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          icon: const Icon(
+            Icons.shopping_bag_outlined,
+            size: 15,
+            color: DSColors.paperWhite,
+          ),
+          label: Text(
+            'Cart',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: DSColors.paperWhite,
+            ),
+          ),
           style: OutlinedButton.styleFrom(
             side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DSRadius.md),
+            ),
           ),
         ),
         OutlinedButton.icon(
           onPressed: () => context.push('/order-history'),
-          icon: const Icon(Icons.receipt_long_outlined, size: 15, color: DSColors.paperWhite),
-          label: Text('Orders', style: GoogleFonts.inter(fontWeight: FontWeight.w600, color: DSColors.paperWhite)),
+          icon: const Icon(
+            Icons.receipt_long_outlined,
+            size: 15,
+            color: DSColors.paperWhite,
+          ),
+          label: Text(
+            'Orders',
+            style: GoogleFonts.inter(
+              fontWeight: FontWeight.w600,
+              color: DSColors.paperWhite,
+            ),
+          ),
           style: OutlinedButton.styleFrom(
             side: BorderSide(color: Colors.white.withValues(alpha: 0.35)),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(DSRadius.md),
+            ),
           ),
         ),
       ],
@@ -1328,7 +1774,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                       fontWeight: isSel ? FontWeight.w600 : FontWeight.w500,
                       color: isSel ? DSColors.paperWhite : DSColors.charcoal,
                     ),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
                   ),
                 );
               }).toList(),
@@ -1350,7 +1798,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
               const SizedBox(height: 20),
               Text(
                 'Synchronizing Academic Records...',
-                style: GoogleFonts.inter(fontSize: 14, color: DSColors.charcoal),
+                style: GoogleFonts.inter(
+                  fontSize: 14,
+                  color: DSColors.charcoal,
+                ),
               ),
             ],
           ),
@@ -1466,19 +1917,28 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.today, size: 20, color: DSColors.deepForestGreen),
-                  const SizedBox(width: 10),
-                  Text(
-                    'Daily Study Schedule',
-                    style: GoogleFonts.playfairDisplay(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.today,
+                      size: 20,
                       color: DSColors.deepForestGreen,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 10),
+                    Flexible(
+                      child: Text(
+                        'Daily Study Schedule',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 20,
+                          fontWeight: FontWeight.bold,
+                          color: DSColors.deepForestGreen,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               TextButton.icon(
                 onPressed: () => setState(() => _selectedTab = 'Planner'),
@@ -1486,7 +1946,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                 label: const Text('Full Planner'),
                 style: TextButton.styleFrom(
                   foregroundColor: DSColors.deepForestGreen,
-                  textStyle: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                  textStyle: GoogleFonts.inter(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
@@ -1496,7 +1959,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             DSEmptyState(
               icon: Icons.event_available,
               title: 'No Sessions Scheduled for Today',
-              description: 'Schedule a study block to stay ahead of your semester coursework.',
+              description:
+                  'Schedule a study block to stay ahead of your semester coursework.',
               actionLabel: 'Schedule Session',
               onAction: () => _showScheduleSessionDialog(),
             )
@@ -1524,10 +1988,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
     return Container(
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: item.isCompleted ? DSColors.warmIvory.withValues(alpha: 0.6) : DSColors.warmIvory,
+        color: item.isCompleted
+            ? DSColors.warmIvory.withValues(alpha: 0.6)
+            : DSColors.warmIvory,
         borderRadius: BorderRadius.circular(DSRadius.card),
         border: Border.all(
-          color: item.isCompleted ? DSColors.softBorder : itemColor.withValues(alpha: 0.3),
+          color: item.isCompleted
+              ? DSColors.softBorder
+              : itemColor.withValues(alpha: 0.3),
         ),
       ),
       child: Row(
@@ -1535,8 +2003,12 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
         children: [
           IconButton(
             icon: Icon(
-              item.isCompleted ? Icons.check_circle : Icons.radio_button_unchecked,
-              color: item.isCompleted ? DSColors.deepForestGreen : DSColors.charcoal.withValues(alpha: 0.4),
+              item.isCompleted
+                  ? Icons.check_circle
+                  : Icons.radio_button_unchecked,
+              color: item.isCompleted
+                  ? DSColors.deepForestGreen
+                  : DSColors.charcoal.withValues(alpha: 0.4),
             ),
             onPressed: () => _toggleScheduleStatus(item),
             tooltip: item.isCompleted ? 'Mark Pending' : 'Mark Completed',
@@ -1559,14 +2031,23 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                     const SizedBox(width: 8),
                     if (item.isBoosted)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
-                          color: DSColors.mutedTerracotta.withValues(alpha: 0.15),
+                          color: DSColors.mutedTerracotta.withValues(
+                            alpha: 0.15,
+                          ),
                           borderRadius: BorderRadius.circular(4),
                         ),
                         child: Text(
                           '⚡ AI Boost',
-                          style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: DSColors.mutedTerracotta),
+                          style: GoogleFonts.inter(
+                            fontSize: 10,
+                            fontWeight: FontWeight.bold,
+                            color: DSColors.mutedTerracotta,
+                          ),
                         ),
                       ),
                   ],
@@ -1577,14 +2058,21 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   style: GoogleFonts.inter(
                     fontSize: 14,
                     fontWeight: FontWeight.w600,
-                    color: item.isCompleted ? DSColors.charcoal.withValues(alpha: 0.5) : DSColors.charcoal,
-                    decoration: item.isCompleted ? TextDecoration.lineThrough : null,
+                    color: item.isCompleted
+                        ? DSColors.charcoal.withValues(alpha: 0.5)
+                        : DSColors.charcoal,
+                    decoration: item.isCompleted
+                        ? TextDecoration.lineThrough
+                        : null,
                   ),
                 ),
                 const SizedBox(height: 2),
                 Text(
                   '${item.subjectName} • ${item.durationMinutes} mins',
-                  style: GoogleFonts.inter(fontSize: 12, color: DSColors.charcoal.withValues(alpha: 0.6)),
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: DSColors.charcoal.withValues(alpha: 0.6),
+                  ),
                 ),
               ],
             ),
@@ -1623,12 +2111,15 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Enrolled Curriculum & Progress',
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: DSColors.deepForestGreen,
+              Expanded(
+                child: Text(
+                  'Enrolled Curriculum & Progress',
+                  overflow: TextOverflow.ellipsis,
+                  style: GoogleFonts.playfairDisplay(
+                    fontSize: 20,
+                    fontWeight: FontWeight.bold,
+                    color: DSColors.deepForestGreen,
+                  ),
                 ),
               ),
               IconButton(
@@ -1643,7 +2134,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             DSEmptyState(
               icon: Icons.library_books,
               title: 'No Subjects Registered',
-              description: 'Register your current semester courses to track progress and study schedules.',
+              description:
+                  'Register your current semester courses to track progress and study schedules.',
               actionLabel: 'Add First Subject',
               onAction: () => _showAddSubjectDialog(),
             )
@@ -1664,7 +2156,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
     Color subjectColor = DSColors.deepForestGreen;
     if (subject.color.startsWith('#')) {
       try {
-        subjectColor = Color(int.parse(subject.color.replaceFirst('#', '0xFF')));
+        subjectColor = Color(
+          int.parse(subject.color.replaceFirst('#', '0xFF')),
+        );
       } catch (_) {}
     }
 
@@ -1692,7 +2186,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                       children: [
                         if (subject.code != null)
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
                             margin: const EdgeInsets.only(right: 8),
                             decoration: BoxDecoration(
                               color: subjectColor.withValues(alpha: 0.12),
@@ -1709,7 +2206,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                           ),
                         Text(
                           '${subject.credits} Credits • ${subject.hoursPerWeek} hrs/wk',
-                          style: GoogleFonts.inter(fontSize: 12, color: DSColors.charcoal.withValues(alpha: 0.6)),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: DSColors.charcoal.withValues(alpha: 0.6),
+                          ),
                         ),
                       ],
                     ),
@@ -1725,7 +2225,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                     if (subject.instructor != null)
                       Text(
                         'Instructor: ${subject.instructor}',
-                        style: GoogleFonts.inter(fontSize: 12, color: DSColors.charcoal.withValues(alpha: 0.65)),
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: DSColors.charcoal.withValues(alpha: 0.65),
+                        ),
                       ),
                   ],
                 ),
@@ -1740,8 +2243,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   }
                 },
                 itemBuilder: (ctx) => [
-                  const PopupMenuItem(value: 'edit', child: Text('Edit Subject')),
-                  const PopupMenuItem(value: 'delete', child: Text('Delete Subject')),
+                  const PopupMenuItem(
+                    value: 'edit',
+                    child: Text('Edit Subject'),
+                  ),
+                  const PopupMenuItem(
+                    value: 'delete',
+                    child: Text('Delete Subject'),
+                  ),
                 ],
               ),
             ],
@@ -1752,11 +2261,18 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             children: [
               Text(
                 'Syllabus Mastery: $progressPct%',
-                style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: DSColors.charcoal),
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: DSColors.charcoal,
+                ),
               ),
               Text(
                 'Target: $targetPct%',
-                style: GoogleFonts.inter(fontSize: 12, color: DSColors.charcoal.withValues(alpha: 0.6)),
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: DSColors.charcoal.withValues(alpha: 0.6),
+                ),
               ),
             ],
           ),
@@ -1776,7 +2292,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
               'Key Topics: ${subject.syllabus}',
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(fontSize: 11, color: DSColors.charcoal.withValues(alpha: 0.65)),
+              style: GoogleFonts.inter(
+                fontSize: 11,
+                color: DSColors.charcoal.withValues(alpha: 0.65),
+              ),
             ),
           ],
         ],
@@ -1799,19 +2318,28 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.assignment, size: 18, color: DSColors.deepForestGreen),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Upcoming Deadlines',
-                    style: GoogleFonts.playfairDisplay(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.assignment,
+                      size: 18,
                       color: DSColors.deepForestGreen,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Upcoming Deadlines',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: DSColors.deepForestGreen,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.add, size: 20),
@@ -1826,7 +2354,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
               child: Center(
                 child: Text(
                   'No assignments due. All caught up!',
-                  style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal.withValues(alpha: 0.6)),
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: DSColors.charcoal.withValues(alpha: 0.6),
+                  ),
                 ),
               ),
             )
@@ -1835,7 +2366,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               itemCount: _assignments.take(5).length,
-              separatorBuilder: (_, __) => const Divider(height: 18, color: DSColors.softBorder),
+              separatorBuilder: (_, __) =>
+                  const Divider(height: 18, color: DSColors.softBorder),
               itemBuilder: (ctx, i) {
                 final a = _assignments[i];
                 return Row(
@@ -1855,8 +2387,12 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                             style: GoogleFonts.inter(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: a.isCompleted ? DSColors.charcoal.withValues(alpha: 0.4) : DSColors.charcoal,
-                              decoration: a.isCompleted ? TextDecoration.lineThrough : null,
+                              color: a.isCompleted
+                                  ? DSColors.charcoal.withValues(alpha: 0.4)
+                                  : DSColors.charcoal,
+                              decoration: a.isCompleted
+                                  ? TextDecoration.lineThrough
+                                  : null,
                             ),
                           ),
                           const SizedBox(height: 2),
@@ -1867,13 +2403,22 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                                   'Due: ${a.dueDate}',
                                   style: GoogleFonts.inter(
                                     fontSize: 11,
-                                    color: a.priority == 'High' ? Colors.red.shade700 : DSColors.charcoal.withValues(alpha: 0.6),
-                                    fontWeight: a.priority == 'High' ? FontWeight.w600 : FontWeight.normal,
+                                    color: a.priority == 'High'
+                                        ? Colors.red.shade700
+                                        : DSColors.charcoal.withValues(
+                                            alpha: 0.6,
+                                          ),
+                                    fontWeight: a.priority == 'High'
+                                        ? FontWeight.w600
+                                        : FontWeight.normal,
                                   ),
                                 ),
                               const SizedBox(width: 8),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
                                   color: a.priority == 'High'
                                       ? Colors.red.shade50
@@ -1884,7 +2429,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                                   a.priority,
                                   style: GoogleFonts.inter(
                                     fontSize: 10,
-                                    color: a.priority == 'High' ? Colors.red.shade800 : DSColors.charcoal,
+                                    color: a.priority == 'High'
+                                        ? Colors.red.shade800
+                                        : DSColors.charcoal,
                                   ),
                                 ),
                               ),
@@ -1917,19 +2464,28 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                children: [
-                  const Icon(Icons.flag_outlined, size: 18, color: DSColors.deepForestGreen),
-                  const SizedBox(width: 8),
-                  Text(
-                    'Academic & Exam Goals',
-                    style: GoogleFonts.playfairDisplay(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
+              Expanded(
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.flag_outlined,
+                      size: 18,
                       color: DSColors.deepForestGreen,
                     ),
-                  ),
-                ],
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        'Academic & Exam Goals',
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: DSColors.deepForestGreen,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.add, size: 20),
@@ -1944,7 +2500,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
               child: Center(
                 child: Text(
                   'Set target GPAs, exam scores, or research milestones.',
-                  style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal.withValues(alpha: 0.6)),
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    color: DSColors.charcoal.withValues(alpha: 0.6),
+                  ),
                 ),
               ),
             )
@@ -1965,12 +2524,20 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                         Expanded(
                           child: Text(
                             g.title,
-                            style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: DSColors.charcoal),
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: DSColors.charcoal,
+                            ),
                           ),
                         ),
                         Text(
                           '${g.percent}%',
-                          style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                            color: DSColors.deepForestGreen,
+                          ),
                         ),
                       ],
                     ),
@@ -1981,7 +2548,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                         value: g.progress,
                         minHeight: 6,
                         backgroundColor: DSColors.warmIvory,
-                        valueColor: const AlwaysStoppedAnimation<Color>(DSColors.deepForestGreen),
+                        valueColor: const AlwaysStoppedAnimation<Color>(
+                          DSColors.deepForestGreen,
+                        ),
                       ),
                     ),
                   ],
@@ -1993,193 +2562,374 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
     );
   }
 
-  Widget _buildRecommendedTextbooksSection() {
-    return BlocBuilder<HomeBloc, HomeState>(
-      builder: (context, state) {
-        List<Book> books = [];
-        if (state is HomeLoaded) {
-          books = state.catalogBooks.isNotEmpty
-              ? state.catalogBooks
-              : state.featuredBooks;
-        }
+  List<Map<String, dynamic>> _mergeStudentDiscoveryBooks() {
+    final merged = <Map<String, dynamic>>[];
+    final seenIds = <String>{};
+    final useRecsFirst = _selectedAcademicCategory == 'All Academic';
 
-        return Container(
-          padding: const EdgeInsets.all(24),
-          decoration: BoxDecoration(
-            color: DSColors.paperWhite,
-            borderRadius: BorderRadius.circular(DSRadius.card),
-            border: Border.all(color: DSColors.softBorder),
-            boxShadow: DSShadows.sm,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    if (useRecsFirst) {
+      for (final r in _studentRecommendations) {
+        final id = r['id']?.toString() ?? '';
+        if (id.isNotEmpty && seenIds.add(id)) {
+          merged.add(r);
+        }
+      }
+    }
+    for (final b in _academicCatalogBooks) {
+      final id = b['id']?.toString() ?? '';
+      if (id.isNotEmpty && seenIds.add(id)) {
+        merged.add(b);
+      }
+    }
+    return merged;
+  }
+
+  String _resolveStudentBookActionLabel(Map<String, dynamic> b) {
+    if (b['can_borrow'] == true) return 'Borrow';
+    if (b['can_rent'] == true) return 'Rent';
+    if (b['can_buy'] == true) return 'Buy';
+    final price = double.tryParse(b['price']?.toString() ?? '0') ?? 0.0;
+    if (price <= 0) return 'Borrow';
+    return 'View';
+  }
+
+  Widget _buildRecommendedTextbooksSection() {
+    final books = _mergeStudentDiscoveryBooks();
+    final courseLabel =
+        ApiService.studentDegree ?? _dashboardSummary?['course']?.toString();
+    final semesterLabel =
+        ApiService.studentSemester ??
+        _dashboardSummary?['semester']?.toString();
+    final subtitleParts = <String>[
+      if (courseLabel != null && courseLabel.isNotEmpty) courseLabel,
+      if (semesterLabel != null && semesterLabel.isNotEmpty) semesterLabel,
+    ];
+
+    return Container(
+      padding: const EdgeInsets.all(24),
+      decoration: BoxDecoration(
+        color: DSColors.paperWhite,
+        borderRadius: BorderRadius.circular(DSRadius.card),
+        border: Border.all(color: DSColors.softBorder),
+        boxShadow: DSShadows.sm,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.auto_stories, size: 20, color: DSColors.deepForestGreen),
-                      const SizedBox(width: 10),
-                      Text(
-                        'Recommended Textbooks & Editions',
-                        style: GoogleFonts.playfairDisplay(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        const Icon(
+                          Icons.auto_stories,
+                          size: 20,
                           color: DSColors.deepForestGreen,
+                        ),
+                        const SizedBox(width: 10),
+                        Flexible(
+                          child: Text(
+                            'Recommended Textbooks & Study Resources',
+                            style: GoogleFonts.playfairDisplay(
+                              fontSize: 20,
+                              fontWeight: FontWeight.bold,
+                              color: DSColors.deepForestGreen,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (subtitleParts.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Tailored for ${subtitleParts.join(" • ")} and your enrolled syllabus subjects',
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          color: DSColors.textMuted,
                         ),
                       ),
                     ],
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () => context.go('/browse?scope=all'),
+                child: Text(
+                  'Explore All',
+                  style: GoogleFonts.inter(
+                    color: DSColors.deepForestGreen,
+                    fontWeight: FontWeight.w700,
                   ),
-                  TextButton(
-                    onPressed: () => context.go('/browse'),
-                    child: Text('Explore All', style: GoogleFonts.inter(color: DSColors.deepForestGreen, fontWeight: FontWeight.w600)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          // Academic Category Filter Chips
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: _academicCategories.map((cat) {
+                final isSelected = _selectedAcademicCategory == cat;
+                return Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: FilterChip(
+                    label: Text(cat),
+                    selected: isSelected,
+                    onSelected: (_) {
+                      setState(() => _selectedAcademicCategory = cat);
+                      _loadStudentDiscovery(categoryOverride: cat);
+                    },
+                    selectedColor: DSColors.deepForestGreen.withValues(
+                      alpha: 0.14,
+                    ),
+                    backgroundColor: DSColors.warmIvory,
+                    labelStyle: GoogleFonts.inter(
+                      fontSize: 11.5,
+                      fontWeight: isSelected
+                          ? FontWeight.w700
+                          : FontWeight.w500,
+                      color: isSelected
+                          ? DSColors.deepForestGreen
+                          : DSColors.charcoal,
+                    ),
+                    side: BorderSide(
+                      color: isSelected
+                          ? DSColors.deepForestGreen
+                          : DSColors.softBorder,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(20),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ),
+          const SizedBox(height: 14),
+          if (_isLoadingDiscovery)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 28),
+              child: Center(
+                child: CircularProgressIndicator(
+                  color: DSColors.deepForestGreen,
+                  strokeWidth: 2,
+                ),
+              ),
+            )
+          else if (books.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                color: DSColors.warmIvory,
+                borderRadius: BorderRadius.circular(DSRadius.md),
+                border: Border.all(color: DSColors.softBorder),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'No approved academic books matched "$_selectedAcademicCategory" yet.',
+                    style: GoogleFonts.inter(
+                      fontSize: 13.5,
+                      fontWeight: FontWeight.w600,
+                      color: DSColors.charcoal,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Reset to All Academic or browse the full shared library catalog across every category.',
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DSColors.textMuted,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 8,
+                    children: [
+                      if (_selectedAcademicCategory != 'All Academic')
+                        OutlinedButton(
+                          onPressed: () {
+                            setState(
+                              () => _selectedAcademicCategory = 'All Academic',
+                            );
+                            _loadStudentDiscovery(
+                              categoryOverride: 'All Academic',
+                            );
+                          },
+                          child: const Text('Show All Academic'),
+                        ),
+                      ElevatedButton(
+                        onPressed: () => context.go('/browse?scope=all'),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: DSColors.deepForestGreen,
+                          foregroundColor: Colors.white,
+                        ),
+                        child: const Text('Explore All Categories'),
+                      ),
+                    ],
                   ),
                 ],
               ),
-              const SizedBox(height: 14),
-              if (books.isEmpty)
-                _buildStaticTextbookRow()
-              else
-                SizedBox(
-                  height: 240,
-                  child: ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: books.take(6).length,
-                    separatorBuilder: (_, __) => const SizedBox(width: 16),
-                    itemBuilder: (ctx, i) {
-                      final b = books[i];
-                      return Container(
-                        width: 170,
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: DSColors.warmIvory,
-                          borderRadius: BorderRadius.circular(DSRadius.card),
-                          border: Border.all(color: DSColors.softBorder),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Expanded(
+            )
+          else
+            SizedBox(
+              height: 256,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: books.take(10).length,
+                separatorBuilder: (_, __) => const SizedBox(width: 16),
+                itemBuilder: (ctx, i) {
+                  final b = books[i];
+                  final id = b['id']?.toString() ?? '';
+                  final rawCover =
+                      (b['cover_url'] ??
+                              b['image_url'] ??
+                              b['coverUrl'] ??
+                              b['image'] ??
+                              '')
+                          .toString();
+                  final coverUrl = ApiService.resolveImageUrl(rawCover);
+                  final price =
+                      double.tryParse(b['price']?.toString() ?? '0') ?? 0.0;
+                  final actionLabel = _resolveStudentBookActionLabel(b);
+                  final reasons = b['match_reasons'] is List
+                      ? (b['match_reasons'] as List)
+                            .map((e) => e.toString())
+                            .toList()
+                      : <String>[];
+                  final badgeText = reasons.isNotEmpty
+                      ? reasons.first
+                      : (b['category']?.toString() ?? 'Academic');
+
+                  return InkWell(
+                    onTap: id.isNotEmpty
+                        ? () => context.push('/book/$id')
+                        : null,
+                    borderRadius: BorderRadius.circular(DSRadius.card),
+                    child: Container(
+                      width: 185,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: DSColors.warmIvory,
+                        borderRadius: BorderRadius.circular(DSRadius.card),
+                        border: Border.all(color: DSColors.softBorder),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
                               child: Container(
-                                decoration: BoxDecoration(
-                                  color: Colors.black12,
-                                  borderRadius: BorderRadius.circular(8),
-                                  image: b.coverUrl.isNotEmpty
-                                      ? DecorationImage(
-                                          image: NetworkImage(b.coverUrl),
-                                          fit: BoxFit.cover,
-                                        )
-                                      : null,
-                                ),
-                                child: b.coverUrl.isEmpty
-                                    ? const Center(child: Icon(Icons.book, size: 36, color: DSColors.deepForestGreen))
-                                    : null,
+                                width: double.infinity,
+                                color: Colors.black12,
+                                child: coverUrl.isNotEmpty
+                                    ? Image.network(
+                                        coverUrl,
+                                        fit: BoxFit.cover,
+                                        errorBuilder: (_, __, ___) =>
+                                            const Center(
+                                              child: Icon(
+                                                Icons.book,
+                                                size: 36,
+                                                color: DSColors.deepForestGreen,
+                                              ),
+                                            ),
+                                      )
+                                    : const Center(
+                                        child: Icon(
+                                          Icons.book,
+                                          size: 36,
+                                          color: DSColors.deepForestGreen,
+                                        ),
+                                      ),
                               ),
                             ),
-                            const SizedBox(height: 10),
-                            Text(
-                              b.title,
+                          ),
+                          const SizedBox(height: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 6,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: DSColors.deepForestGreen.withValues(
+                                alpha: 0.10,
+                              ),
+                              borderRadius: BorderRadius.circular(4),
+                            ),
+                            child: Text(
+                              badgeText,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                              style: GoogleFonts.inter(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w700,
+                                color: DSColors.deepForestGreen,
+                              ),
                             ),
-                            Text(
-                              b.author,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: GoogleFonts.inter(fontSize: 11, color: DSColors.charcoal.withValues(alpha: 0.65)),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            b['title']?.toString() ?? 'Academic Resource',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 13,
+                              fontWeight: FontWeight.bold,
+                              color: DSColors.charcoal,
                             ),
-                            const SizedBox(height: 6),
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Text(
-                                  '₹${b.price.toStringAsFixed(0)}',
-                                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen),
+                          ),
+                          Text(
+                            b['author']?.toString() ?? 'Unknown Author',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.inter(
+                              fontSize: 11,
+                              color: DSColors.charcoal.withValues(alpha: 0.65),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                price > 0
+                                    ? '₹${price.toStringAsFixed(0)}'
+                                    : 'Free Borrow',
+                                style: GoogleFonts.inter(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.bold,
+                                  color: DSColors.deepForestGreen,
                                 ),
-                                GestureDetector(
-                                  onTap: () => context.push('/book/${b.id}'),
-                                  child: const Text('Rent', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: DSColors.mutedTerracotta)),
+                              ),
+                              Text(
+                                actionLabel,
+                                style: GoogleFonts.inter(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.bold,
+                                  color: DSColors.mutedTerracotta,
                                 ),
-                              ],
-                            ),
-                          ],
-                        ),
-                      );
-                    },
-                  ),
-                ),
-            ],
-          ),
-        );
-      },
-    );
-  }
-
-  Widget _buildStaticTextbookRow() {
-    final defaultBooks = [
-      {'title': 'Designing Data-Intensive Applications', 'author': 'Martin Kleppmann', 'tag': 'CS501 Core'},
-      {'title': 'Deep Learning with PyTorch', 'author': 'Eli Stevens', 'tag': 'CS502 Match'},
-      {'title': 'Compilers: Principles & Techniques', 'author': 'Aho, Ullman (Dragon Book)', 'tag': 'CS504 Essential'},
-    ];
-
-    return Row(
-      children: defaultBooks.map((b) {
-        return Expanded(
-          child: Container(
-            margin: const EdgeInsets.symmetric(horizontal: 6),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: DSColors.warmIvory,
-              borderRadius: BorderRadius.circular(DSRadius.card),
-              border: Border.all(color: DSColors.softBorder),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: DSColors.deepForestGreen.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    b['tag']!,
-                    style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen),
-                  ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  b['title']!,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: GoogleFonts.playfairDisplay(fontSize: 14, fontWeight: FontWeight.bold, color: DSColors.charcoal),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  b['author']!,
-                  style: GoogleFonts.inter(fontSize: 11, color: DSColors.charcoal.withValues(alpha: 0.65)),
-                ),
-                const SizedBox(height: 10),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton(
-                    onPressed: () => context.go('/browse'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: DSColors.deepForestGreen,
-                      foregroundColor: Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 8),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                    child: const Text('Search in Library', style: TextStyle(fontSize: 11)),
-                  ),
-                ),
-              ],
+                  );
+                },
+              ),
             ),
-          ),
-        );
-      }).toList(),
+        ],
+      ),
     );
   }
 
@@ -2214,7 +2964,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   const SizedBox(height: 4),
                   Text(
                     'Time-blocked revision sessions synchronized with your semester curriculum.',
-                    style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal.withValues(alpha: 0.7)),
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      color: DSColors.charcoal.withValues(alpha: 0.7),
+                    ),
                   ),
                 ],
               ),
@@ -2230,7 +2983,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             DSEmptyState(
               icon: Icons.event_note,
               title: 'Your Planner Is Clean',
-              description: 'Create time-blocked study blocks to master complex topics before exams.',
+              description:
+                  'Create time-blocked study blocks to master complex topics before exams.',
               actionLabel: 'Schedule First Session',
               onAction: () => _showScheduleSessionDialog(),
             )
@@ -2278,7 +3032,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   const SizedBox(height: 4),
                   Text(
                     'Track individual subject targets, credits, and key syllabus concepts.',
-                    style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal.withValues(alpha: 0.7)),
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      color: DSColors.charcoal.withValues(alpha: 0.7),
+                    ),
                   ),
                 ],
               ),
@@ -2294,7 +3051,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             DSEmptyState(
               icon: Icons.library_books,
               title: 'No Subjects Configured',
-              description: 'Add your semester subjects to start tracking topic mastery.',
+              description:
+                  'Add your semester subjects to start tracking topic mastery.',
               actionLabel: 'Add Subject',
               onAction: () => _showAddSubjectDialog(),
             )
@@ -2349,7 +3107,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   const SizedBox(height: 4),
                   Text(
                     'Stay ahead of submission dates, problem sets, and lab evaluations.',
-                    style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal.withValues(alpha: 0.7)),
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      color: DSColors.charcoal.withValues(alpha: 0.7),
+                    ),
                   ),
                 ],
               ),
@@ -2364,7 +3125,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: ['All', 'Pending', 'High Priority', 'Completed'].map((f) {
+              children: ['All', 'Pending', 'High Priority', 'Completed'].map((
+                f,
+              ) {
                 final isSel = _assignmentFilter == f;
                 return Padding(
                   padding: const EdgeInsets.only(right: 8),
@@ -2376,7 +3139,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                     },
                     selectedColor: DSColors.deepForestGreen,
                     backgroundColor: DSColors.warmIvory,
-                    labelStyle: TextStyle(color: isSel ? Colors.white : DSColors.charcoal),
+                    labelStyle: TextStyle(
+                      color: isSel ? Colors.white : DSColors.charcoal,
+                    ),
                   ),
                 );
               }).toList(),
@@ -2402,7 +3167,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                 return Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    color: a.isCompleted ? DSColors.warmIvory.withValues(alpha: 0.6) : DSColors.warmIvory,
+                    color: a.isCompleted
+                        ? DSColors.warmIvory.withValues(alpha: 0.6)
+                        : DSColors.warmIvory,
                     borderRadius: BorderRadius.circular(DSRadius.card),
                     border: Border.all(color: DSColors.softBorder),
                   ),
@@ -2423,15 +3190,24 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                               style: GoogleFonts.inter(
                                 fontSize: 14,
                                 fontWeight: FontWeight.bold,
-                                color: a.isCompleted ? DSColors.charcoal.withValues(alpha: 0.5) : DSColors.charcoal,
-                                decoration: a.isCompleted ? TextDecoration.lineThrough : null,
+                                color: a.isCompleted
+                                    ? DSColors.charcoal.withValues(alpha: 0.5)
+                                    : DSColors.charcoal,
+                                decoration: a.isCompleted
+                                    ? TextDecoration.lineThrough
+                                    : null,
                               ),
                             ),
                             if (a.description != null) ...[
                               const SizedBox(height: 4),
                               Text(
                                 a.description!,
-                                style: GoogleFonts.inter(fontSize: 12, color: DSColors.charcoal.withValues(alpha: 0.65)),
+                                style: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: DSColors.charcoal.withValues(
+                                    alpha: 0.65,
+                                  ),
+                                ),
                               ),
                             ],
                             const SizedBox(height: 6),
@@ -2442,24 +3218,39 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                                     'Due: ${a.dueDate}',
                                     style: GoogleFonts.inter(
                                       fontSize: 11,
-                                      color: a.priority == 'High' ? Colors.red.shade700 : DSColors.charcoal.withValues(alpha: 0.6),
-                                      fontWeight: a.priority == 'High' ? FontWeight.w600 : FontWeight.normal,
+                                      color: a.priority == 'High'
+                                          ? Colors.red.shade700
+                                          : DSColors.charcoal.withValues(
+                                              alpha: 0.6,
+                                            ),
+                                      fontWeight: a.priority == 'High'
+                                          ? FontWeight.w600
+                                          : FontWeight.normal,
                                     ),
                                   ),
                                 const SizedBox(width: 10),
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color: a.priority == 'High' ? Colors.red.shade50 : Colors.white,
+                                    color: a.priority == 'High'
+                                        ? Colors.red.shade50
+                                        : Colors.white,
                                     borderRadius: BorderRadius.circular(4),
-                                    border: Border.all(color: DSColors.softBorder),
+                                    border: Border.all(
+                                      color: DSColors.softBorder,
+                                    ),
                                   ),
                                   child: Text(
                                     a.priority,
                                     style: GoogleFonts.inter(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
-                                      color: a.priority == 'High' ? Colors.red.shade800 : DSColors.charcoal,
+                                      color: a.priority == 'High'
+                                          ? Colors.red.shade800
+                                          : DSColors.charcoal,
                                     ),
                                   ),
                                 ),
@@ -2478,8 +3269,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                           }
                         },
                         itemBuilder: (ctx) => [
-                          const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                          const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                          const PopupMenuItem(
+                            value: 'edit',
+                            child: Text('Edit'),
+                          ),
+                          const PopupMenuItem(
+                            value: 'delete',
+                            child: Text('Delete'),
+                          ),
                         ],
                       ),
                     ],
@@ -2523,7 +3320,10 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                   const SizedBox(height: 4),
                   Text(
                     'Set and track major milestones, target GPAs, and competitive exam preparation.',
-                    style: GoogleFonts.inter(fontSize: 13, color: DSColors.charcoal.withValues(alpha: 0.7)),
+                    style: GoogleFonts.inter(
+                      fontSize: 13,
+                      color: DSColors.charcoal.withValues(alpha: 0.7),
+                    ),
                   ),
                 ],
               ),
@@ -2539,7 +3339,8 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
             DSEmptyState(
               icon: Icons.flag,
               title: 'No Academic Goals Recorded',
-              description: 'Create long-term targets to stay inspired throughout the academic year.',
+              description:
+                  'Create long-term targets to stay inspired throughout the academic year.',
               actionLabel: 'Create Goal',
               onAction: () => _showAddGoalDialog(),
             )
@@ -2567,10 +3368,17 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                           Row(
                             children: [
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: DSColors.deepForestGreen.withValues(alpha: 0.1),
-                                  borderRadius: BorderRadius.circular(DSRadius.sm),
+                                  color: DSColors.deepForestGreen.withValues(
+                                    alpha: 0.1,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    DSRadius.sm,
+                                  ),
                                 ),
                                 child: Text(
                                   g.category.toUpperCase(),
@@ -2585,7 +3393,12 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                                 const SizedBox(width: 8),
                                 Text(
                                   'Target: ${g.targetDate}',
-                                  style: GoogleFonts.inter(fontSize: 11, color: DSColors.charcoal.withValues(alpha: 0.6)),
+                                  style: GoogleFonts.inter(
+                                    fontSize: 11,
+                                    color: DSColors.charcoal.withValues(
+                                      alpha: 0.6,
+                                    ),
+                                  ),
                                 ),
                               ],
                             ],
@@ -2600,8 +3413,14 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                               }
                             },
                             itemBuilder: (ctx) => [
-                              const PopupMenuItem(value: 'edit', child: Text('Edit')),
-                              const PopupMenuItem(value: 'delete', child: Text('Delete')),
+                              const PopupMenuItem(
+                                value: 'edit',
+                                child: Text('Edit'),
+                              ),
+                              const PopupMenuItem(
+                                value: 'delete',
+                                child: Text('Delete'),
+                              ),
                             ],
                           ),
                         ],
@@ -2609,14 +3428,31 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                       const SizedBox(height: 8),
                       Text(
                         g.title,
-                        style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: DSColors.charcoal,
+                        ),
                       ),
                       const SizedBox(height: 12),
                       Row(
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Text('Progress: ${g.percent}%', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600)),
-                          Text(g.status, style: GoogleFonts.inter(fontSize: 12, color: DSColors.deepForestGreen, fontWeight: FontWeight.bold)),
+                          Text(
+                            'Progress: ${g.percent}%',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            g.status,
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: DSColors.deepForestGreen,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 6),
@@ -2626,7 +3462,9 @@ class _StudentDashboardPageState extends State<StudentDashboardPage> {
                           value: g.progress,
                           minHeight: 8,
                           backgroundColor: Colors.black12,
-                          valueColor: const AlwaysStoppedAnimation<Color>(DSColors.deepForestGreen),
+                          valueColor: const AlwaysStoppedAnimation<Color>(
+                            DSColors.deepForestGreen,
+                          ),
                         ),
                       ),
                     ],

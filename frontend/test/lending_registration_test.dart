@@ -104,34 +104,34 @@ void main() {
       await tester.pumpWidget(wrapWithApp(const RegisterPage(), testSize));
       await tester.pumpAndSettle();
 
-      // Verify all 4 role options are displayed on Step 1
+      // Verify only 3 account types (Customer, Student, Provider) are displayed on Step 1
       expect(find.text("I'm a Customer"), findsOneWidget);
       expect(find.text("I'm a Student"), findsOneWidget);
-      expect(find.text("I'm a Reader"), findsOneWidget);
-      expect(find.text('I want to sell or lend books'), findsOneWidget);
+      expect(find.text("I'm a Reader"), findsNothing);
+      expect(find.text("I'm a Provider"), findsOneWidget);
 
       // Initially customer marketplace experience is default
       expect(find.text('Continue to Customer Signup'), findsOneWidget);
 
-      // Ensure visible and tap "I want to sell or lend books"
-      final providerFinder = find.text('I want to sell or lend books');
+      // Ensure visible and tap "I'm a Provider"
+      final providerFinder = find.text("I'm a Provider");
       await tester.ensureVisible(providerFinder);
       await tester.pumpAndSettle();
       await tester.tap(providerFinder);
       await tester.pumpAndSettle();
 
-      // Verify button now reflects Lender signup
-      expect(find.text('Continue to Lender Signup'), findsOneWidget);
+      // Verify button reflects Provider signup (no Lender wording)
+      expect(find.text('Continue to Provider Signup'), findsOneWidget);
 
-      // Ensure button visible and tap "Continue to Lender Signup" to transition to Step 2
-      final continueBtnFinder = find.text('Continue to Lender Signup');
+      // Ensure button visible and tap "Continue to Provider Signup" to transition to Step 2
+      final continueBtnFinder = find.text('Continue to Provider Signup');
       await tester.ensureVisible(continueBtnFinder);
       await tester.pumpAndSettle();
       await tester.tap(continueBtnFinder);
       await tester.pumpAndSettle();
 
       // Verify Step 2 shows Provider branding and fields
-      expect(find.text('Experience: Book Provider (Lender / Seller)'), findsOneWidget);
+      expect(find.text('Account Type: Provider'), findsOneWidget);
       expect(find.text('Create Provider Account'), findsNWidgets(2)); // Title & button
       expect(tester.takeException(), isNull);
     });
@@ -145,7 +145,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Verify it opens directly into Step 2 with Provider branding
-      expect(find.text('Experience: Book Provider (Lender / Seller)'), findsOneWidget);
+      expect(find.text('Account Type: Provider'), findsOneWidget);
       expect(find.text('Create Provider Account'), findsNWidgets(2));
       expect(tester.takeException(), isNull);
     });

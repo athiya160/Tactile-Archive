@@ -27,20 +27,100 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
   String _selectedCategory = 'All';
   String _activeTab = 'all'; // all, buy, rent, borrow
 
+  List<Map<String, dynamic>> _customerRecommendations = [];
+  List<Map<String, dynamic>> _popularBooks = [];
+  List<Map<String, dynamic>> _newArrivals = [];
+
   final List<String> _categories = [
     'All',
-    'Fiction & Literature',
-    'Business & Finance',
-    'Self-Improvement',
-    'Science & Tech',
-    'Academic & College',
-    'History & Philosophy',
+    'Fiction',
+    'Romance',
+    'Classic Literature',
+    'Computer Science',
+    'Non-Fiction',
+    'Philosophy',
+    'Poetry',
+    'History & Maps',
+    'Rare Finds',
+    'Academic & Textbooks',
   ];
 
   @override
   void initState() {
     super.initState();
-    context.read<HomeBloc>().add(HomeStarted());
+    context.read<HomeBloc>().add(HomeStarted(persona: 'customer'));
+    _loadCustomerDiscoveryHighlights();
+  }
+
+  Future<void> _loadCustomerDiscoveryHighlights() async {
+    try {
+      final recsFuture = ApiService.getPersonalizedRecommendations(
+        limit: 8,
+        persona: 'customer',
+      );
+      final popularFuture = ApiService.getBooks(
+        page: 1,
+        limit: 8,
+        sortBy: 'rating',
+        persona: 'customer',
+      );
+      final newestFuture = ApiService.getBooks(
+        page: 1,
+        limit: 8,
+        sortBy: 'newest',
+        persona: 'customer',
+      );
+
+      final recs = await recsFuture.catchError((_) => <Map<String, dynamic>>[]);
+      final popRes = await popularFuture.catchError(
+        (_) => <String, dynamic>{'data': []},
+      );
+      final newRes = await newestFuture.catchError(
+        (_) => <String, dynamic>{'data': []},
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _customerRecommendations = recs;
+        _popularBooks =
+            (popRes['data'] as List?)
+                ?.whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList() ??
+            [];
+        _newArrivals =
+            (newRes['data'] as List?)
+                ?.whereType<Map>()
+                .map((e) => Map<String, dynamic>.from(e))
+                .toList() ??
+            [];
+      });
+    } catch (_) {}
+  }
+
+  bool _matchesCategory(Book book, String selected) {
+    if (selected == 'All') return true;
+    final sel = selected.toLowerCase();
+    final cats = <String>[
+      book.category.toLowerCase(),
+      ...book.categories.map((c) => c.toLowerCase()),
+    ];
+    if (cats.any((c) => c == sel || c.contains(sel))) return true;
+    if (sel == 'computer science') {
+      return cats.any(
+        (c) =>
+            c.contains('tech') ||
+            c.contains('programming') ||
+            c.contains('computer'),
+      );
+    }
+    if (sel == 'classic literature') {
+      return cats.any((c) => c.contains('classic') || c.contains('literature'));
+    }
+    if (sel == 'academic & textbooks') {
+      return cats.any((c) => c.contains('textbook') || c.contains('academic'));
+    }
+    return false;
   }
 
   @override
@@ -55,7 +135,8 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
       backgroundColor: DSColors.warmIvory,
       body: BlocBuilder<HomeBloc, HomeState>(
         builder: (context, state) {
-          if (state is HomeInitial || (state is HomeLoading && state is! HomeLoaded)) {
+          if (state is HomeInitial ||
+              (state is HomeLoading && state is! HomeLoaded)) {
             return const DSLoadingWidget();
           }
 
@@ -64,15 +145,23 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const Icon(Icons.error_outline, size: 48, color: DSColors.error),
+                  const Icon(
+                    Icons.error_outline,
+                    size: 48,
+                    color: DSColors.error,
+                  ),
                   const SizedBox(height: 12),
                   Text(
                     state.message,
-                    style: GoogleFonts.inter(color: DSColors.error, fontSize: 14),
+                    style: GoogleFonts.inter(
+                      color: DSColors.error,
+                      fontSize: 14,
+                    ),
                   ),
                   const SizedBox(height: 16),
                   ElevatedButton(
-                    onPressed: () => context.read<HomeBloc>().add(HomeStarted()),
+                    onPressed: () =>
+                        context.read<HomeBloc>().add(HomeStarted()),
                     style: ElevatedButton.styleFrom(
                       backgroundColor: DSColors.deepForestGreen,
                       foregroundColor: Colors.white,
@@ -88,7 +177,8 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
             return RefreshIndicator(
               color: DSColors.deepForestGreen,
               onRefresh: () async {
-                context.read<HomeBloc>().add(HomeStarted());
+                context.read<HomeBloc>().add(HomeStarted(persona: 'customer'));
+                await _loadCustomerDiscoveryHighlights();
               },
               child: _buildDashboardContent(context, state),
             );
@@ -104,14 +194,16 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
     final userName = ApiService.userName ?? 'Book Collector';
     final allBooks = state.catalogBooks;
 
-    // Filter books based on search and category
+    // Filter books based on search, category, and Buy/Rent/Borrow tab
     final filteredBooks = allBooks.where((book) {
-      final matchesSearch = _searchCtrl.text.isEmpty ||
+      final matchesSearch =
+          _searchCtrl.text.isEmpty ||
           book.title.toLowerCase().contains(_searchCtrl.text.toLowerCase()) ||
-          book.author.toLowerCase().contains(_searchCtrl.text.toLowerCase());
-      final matchesCategory = _selectedCategory == 'All' ||
-          book.categories.any((c) => c.toLowerCase().contains(_selectedCategory.toLowerCase()));
-      final matchesTab = _activeTab == 'all' ||
+          book.author.toLowerCase().contains(_searchCtrl.text.toLowerCase()) ||
+          book.category.toLowerCase().contains(_searchCtrl.text.toLowerCase());
+      final matchesCategory = _matchesCategory(book, _selectedCategory);
+      final matchesTab =
+          _activeTab == 'all' ||
           (_activeTab == 'buy' && book.canBuy) ||
           (_activeTab == 'rent' && book.canRent) ||
           (_activeTab == 'borrow' && book.canBorrow);
@@ -129,7 +221,12 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               // 1. HERO CUSTOMER WELCOME BANNER
-              _buildCustomerHero(context, userName, isDesktop, horizontalPadding),
+              _buildCustomerHero(
+                context,
+                userName,
+                isDesktop,
+                horizontalPadding,
+              ),
 
               const SizedBox(height: 24),
 
@@ -189,13 +286,21 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                         ),
                         if (filteredBooks.isNotEmpty)
                           TextButton.icon(
-                            onPressed: () => context.go('/browse'),
-                            icon: const Icon(Icons.arrow_forward_rounded, size: 16),
-                            label: Text(
-                              'View All',
-                              style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 13),
+                            onPressed: () => context.go('/browse?scope=all'),
+                            icon: const Icon(
+                              Icons.arrow_forward_rounded,
+                              size: 16,
                             ),
-                            style: TextButton.styleFrom(foregroundColor: DSColors.deepForestGreen),
+                            label: Text(
+                              'Explore All',
+                              style: GoogleFonts.inter(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 13,
+                              ),
+                            ),
+                            style: TextButton.styleFrom(
+                              foregroundColor: DSColors.deepForestGreen,
+                            ),
                           ),
                       ],
                     ),
@@ -207,6 +312,47 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                   ],
                 ),
               ),
+
+              if (_customerRecommendations.isNotEmpty) ...[
+                const SizedBox(height: 32),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  child: _buildHighlightCarousel(
+                    context,
+                    title: 'Recommended For You',
+                    subtitle:
+                        'Curated general-reading picks across Fiction, Classics, Romance, and Tech',
+                    books: _customerRecommendations,
+                  ),
+                ),
+              ],
+
+              if (_popularBooks.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  child: _buildHighlightCarousel(
+                    context,
+                    title: 'Popular Books',
+                    subtitle: 'Highest-rated approved community listings',
+                    books: _popularBooks,
+                  ),
+                ),
+              ],
+
+              if (_newArrivals.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
+                  child: _buildHighlightCarousel(
+                    context,
+                    title: 'New Arrivals',
+                    subtitle:
+                        'Recently approved additions to The Tactile Archive',
+                    books: _newArrivals,
+                  ),
+                ),
+              ],
 
               const SizedBox(height: 48),
 
@@ -240,10 +386,18 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
     }
   }
 
-  Widget _buildCustomerHero(BuildContext context, String userName, bool isDesktop, double padding) {
+  Widget _buildCustomerHero(
+    BuildContext context,
+    String userName,
+    bool isDesktop,
+    double padding,
+  ) {
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(horizontal: padding, vertical: isDesktop ? 36 : 24),
+      padding: EdgeInsets.symmetric(
+        horizontal: padding,
+        vertical: isDesktop ? 36 : 24,
+      ),
       decoration: BoxDecoration(
         color: DSColors.deepForestGreen,
         borderRadius: const BorderRadius.only(
@@ -270,16 +424,25 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFD4AF37).withValues(alpha: 0.22),
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFD4AF37).withValues(alpha: 0.6)),
+                      border: Border.all(
+                        color: const Color(0xFFD4AF37).withValues(alpha: 0.6),
+                      ),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.verified, size: 13, color: Color(0xFFD4AF37)),
+                        const Icon(
+                          Icons.verified,
+                          size: 13,
+                          color: Color(0xFFD4AF37),
+                        ),
                         const SizedBox(width: 5),
                         Text(
                           'CUSTOMER MARKETPLACE',
@@ -294,7 +457,10 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(20),
@@ -313,7 +479,11 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
               IconButton(
                 tooltip: 'My Account Settings',
                 onPressed: () => context.go('/account-settings'),
-                icon: const Icon(Icons.settings_outlined, color: Colors.white70, size: 22),
+                icon: const Icon(
+                  Icons.settings_outlined,
+                  color: Colors.white70,
+                  size: 22,
+                ),
               ),
             ],
           ),
@@ -343,12 +513,42 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
 
   Widget _buildQuickActionPills(BuildContext context, bool isDesktop) {
     final actions = [
-      {'label': 'Cart', 'icon': Icons.shopping_bag_outlined, 'path': '/cart', 'badge': null},
-      {'label': 'My Orders', 'icon': Icons.receipt_long_outlined, 'path': '/order-history', 'badge': null},
-      {'label': 'Living Bookshelf', 'icon': Icons.auto_stories_outlined, 'path': '/library', 'badge': null},
-      {'label': 'Saved Wishlist', 'icon': Icons.favorite_border, 'path': '/favorites', 'badge': null},
-      {'label': 'Exchange Hubs', 'icon': Icons.map_outlined, 'path': '/exchange-map', 'badge': '₹0 SWAPS'},
-      {'label': 'Lender Portal', 'icon': Icons.storefront_outlined, 'path': '/lender', 'badge': 'EARN'},
+      {
+        'label': 'Cart',
+        'icon': Icons.shopping_bag_outlined,
+        'path': '/cart',
+        'badge': null,
+      },
+      {
+        'label': 'My Orders',
+        'icon': Icons.receipt_long_outlined,
+        'path': '/order-history',
+        'badge': null,
+      },
+      {
+        'label': 'Living Bookshelf',
+        'icon': Icons.auto_stories_outlined,
+        'path': '/library',
+        'badge': null,
+      },
+      {
+        'label': 'Saved Wishlist',
+        'icon': Icons.favorite_border,
+        'path': '/favorites',
+        'badge': null,
+      },
+      {
+        'label': 'Exchange Hubs',
+        'icon': Icons.map_outlined,
+        'path': '/exchange-map',
+        'badge': '₹0 SWAPS',
+      },
+      {
+        'label': ApiService.isProvider ? 'Manage Store' : 'Become a Provider',
+        'icon': Icons.storefront_outlined,
+        'path': ApiService.isProvider ? '/provider' : '/profile',
+        'badge': ApiService.isProvider ? 'STORE' : 'EARN',
+      },
     ];
 
     return SingleChildScrollView(
@@ -362,7 +562,10 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
               onTap: () => context.go(act['path'] as String),
               borderRadius: BorderRadius.circular(12),
               child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 10,
+                ),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(12),
@@ -378,7 +581,11 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(act['icon'] as IconData, size: 18, color: DSColors.deepForestGreen),
+                    Icon(
+                      act['icon'] as IconData,
+                      size: 18,
+                      color: DSColors.deepForestGreen,
+                    ),
                     const SizedBox(width: 8),
                     Text(
                       act['label'] as String,
@@ -391,9 +598,14 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                     if (badge != null) ...[
                       const SizedBox(width: 6),
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 5,
+                          vertical: 1.5,
+                        ),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFD4AF37).withValues(alpha: 0.15),
+                          color: const Color(
+                            0xFFD4AF37,
+                          ).withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
@@ -446,7 +658,10 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(
                     hintText: 'Search titles, authors, genres, or ISBN...',
-                    hintStyle: GoogleFonts.inter(fontSize: 13, color: const Color(0xFFA0AEC0)),
+                    hintStyle: GoogleFonts.inter(
+                      fontSize: 13,
+                      color: const Color(0xFFA0AEC0),
+                    ),
                     border: InputBorder.none,
                     isDense: true,
                     contentPadding: const EdgeInsets.symmetric(vertical: 12),
@@ -455,7 +670,11 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
               ),
               if (_searchCtrl.text.isNotEmpty)
                 IconButton(
-                  icon: const Icon(Icons.clear, size: 18, color: Color(0xFF718096)),
+                  icon: const Icon(
+                    Icons.clear,
+                    size: 18,
+                    color: Color(0xFF718096),
+                  ),
                   onPressed: () => setState(() => _searchCtrl.clear()),
                 ),
             ],
@@ -468,11 +687,19 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
               children: [
                 _buildTabPill('all', 'All Books', Icons.auto_awesome),
                 const SizedBox(width: 6),
-                _buildTabPill('buy', 'Buy New & Used', Icons.shopping_bag_outlined),
+                _buildTabPill(
+                  'buy',
+                  'Buy New & Used',
+                  Icons.shopping_bag_outlined,
+                ),
                 const SizedBox(width: 6),
                 _buildTabPill('rent', 'Rent Books', Icons.access_time_outlined),
                 const SizedBox(width: 6),
-                _buildTabPill('borrow', 'Borrow Free', Icons.volunteer_activism_outlined),
+                _buildTabPill(
+                  'borrow',
+                  'Borrow Free',
+                  Icons.volunteer_activism_outlined,
+                ),
               ],
             ),
           ),
@@ -538,12 +765,16 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
               labelStyle: GoogleFonts.inter(
                 fontSize: 12,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-                color: isSelected ? DSColors.deepForestGreen : DSColors.charcoal,
+                color: isSelected
+                    ? DSColors.deepForestGreen
+                    : DSColors.charcoal,
               ),
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(20),
                 side: BorderSide(
-                  color: isSelected ? DSColors.deepForestGreen : DSColors.softBorder,
+                  color: isSelected
+                      ? DSColors.deepForestGreen
+                      : DSColors.softBorder,
                 ),
               ),
             ),
@@ -600,14 +831,20 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                 fit: StackFit.expand,
                 children: [
                   ClipRRect(
-                    borderRadius: const BorderRadius.vertical(top: Radius.circular(15)),
+                    borderRadius: const BorderRadius.vertical(
+                      top: Radius.circular(15),
+                    ),
                     child: Image.network(
                       book.coverUrl,
                       fit: BoxFit.cover,
                       errorBuilder: (_, __, ___) => Container(
                         color: const Color(0xFFF1F5F9),
                         child: const Center(
-                          child: Icon(Icons.book_rounded, color: Color(0xFFCBD5E1), size: 40),
+                          child: Icon(
+                            Icons.book_rounded,
+                            color: Color(0xFFCBD5E1),
+                            size: 40,
+                          ),
                         ),
                       ),
                     ),
@@ -617,7 +854,10 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                       top: 8,
                       left: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2.5,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFF1E3A2F),
                           borderRadius: BorderRadius.circular(6),
@@ -637,7 +877,10 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                       top: 8,
                       right: 8,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2.5),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 2.5,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFD4AF37),
                           borderRadius: BorderRadius.circular(6),
@@ -704,7 +947,9 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
                         Container(
                           padding: const EdgeInsets.all(5),
                           decoration: BoxDecoration(
-                            color: DSColors.deepForestGreen.withValues(alpha: 0.08),
+                            color: DSColors.deepForestGreen.withValues(
+                              alpha: 0.08,
+                            ),
                             shape: BoxShape.circle,
                           ),
                           child: const Icon(
@@ -725,22 +970,200 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
     );
   }
 
+  Widget _buildHighlightCarousel(
+    BuildContext context, {
+    required String title,
+    required String subtitle,
+    required List<Map<String, dynamic>> books,
+  }) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold,
+                      color: DSColors.deepForestGreen,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    subtitle,
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      color: DSColors.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            TextButton(
+              onPressed: () => context.go('/browse?scope=all'),
+              child: Text(
+                'Explore All',
+                style: GoogleFonts.inter(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.bold,
+                  color: DSColors.deepForestGreen,
+                ),
+              ),
+            ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SizedBox(
+          height: 235,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: books.take(8).length,
+            separatorBuilder: (_, __) => const SizedBox(width: 14),
+            itemBuilder: (ctx, i) {
+              final b = books[i];
+              final id = b['id']?.toString() ?? '';
+              final cover = ApiService.resolveImageUrl(
+                (b['cover_url'] ??
+                        b['image_url'] ??
+                        b['coverUrl'] ??
+                        b['image'] ??
+                        '')
+                    .toString(),
+              );
+              final price =
+                  double.tryParse(b['price']?.toString() ?? '0') ?? 0.0;
+              final actionLabel = b['can_borrow'] == true
+                  ? 'Borrow'
+                  : (b['can_rent'] == true ? 'Rent' : 'Buy');
+
+              return InkWell(
+                onTap: id.isNotEmpty ? () => context.push('/book/$id') : null,
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 165,
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: DSColors.softBorder),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Container(
+                            width: double.infinity,
+                            color: const Color(0xFFF1F5F9),
+                            child: cover.isNotEmpty
+                                ? Image.network(
+                                    cover,
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => const Center(
+                                      child: Icon(
+                                        Icons.book_rounded,
+                                        color: Color(0xFFCBD5E1),
+                                        size: 32,
+                                      ),
+                                    ),
+                                  )
+                                : const Center(
+                                    child: Icon(
+                                      Icons.book_rounded,
+                                      color: Color(0xFFCBD5E1),
+                                      size: 32,
+                                    ),
+                                  ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        b['title']?.toString() ?? 'Book',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 13,
+                          fontWeight: FontWeight.bold,
+                          color: DSColors.charcoal,
+                        ),
+                      ),
+                      Text(
+                        b['author']?.toString() ?? '',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: DSColors.textMuted,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                            price > 0 ? '₹${price.toInt()}' : 'Free',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.bold,
+                              color: DSColors.deepForestGreen,
+                            ),
+                          ),
+                          Text(
+                            actionLabel,
+                            style: GoogleFonts.inter(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w700,
+                              color: DSColors.mutedTerracotta,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
   Widget _buildEmptyState() {
     return Center(
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 40),
         child: Column(
           children: [
-            const Icon(Icons.search_off_rounded, size: 48, color: Color(0xFFCBD5E1)),
+            const Icon(
+              Icons.search_off_rounded,
+              size: 48,
+              color: Color(0xFFCBD5E1),
+            ),
             const SizedBox(height: 12),
             Text(
               'No books matched your filter',
-              style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: DSColors.charcoal,
+              ),
             ),
             const SizedBox(height: 6),
             Text(
               'Try adjusting your search terms or clearing selected category filters.',
-              style: GoogleFonts.inter(fontSize: 12.5, color: DSColors.textMuted),
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                color: DSColors.textMuted,
+              ),
             ),
             const SizedBox(height: 16),
             OutlinedButton(
@@ -769,21 +1192,53 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
         builder: (context, constraints) {
           final isNarrow = constraints.maxWidth < 600;
           final items = [
-            _buildTrustItem(Icons.verified_user_outlined, '100% Escrow Protection', 'Funds held safely until you receive & inspect the book.'),
-            _buildTrustItem(Icons.handshake_outlined, 'Zero-Deposit Borrowing', 'Borrow books from verified community lenders without hefty deposits.'),
-            _buildTrustItem(Icons.local_shipping_outlined, 'Fast Local Delivery', 'Campus exchange lockers & rapid doorstep dispatch in under 48h.'),
-            _buildTrustItem(Icons.support_agent_outlined, '24/7 AI Concierge', 'Personalized reading assistant & dispute resolution anytime.'),
+            _buildTrustItem(
+              Icons.verified_user_outlined,
+              '100% Escrow Protection',
+              'Funds held safely until you receive & inspect the book.',
+            ),
+            _buildTrustItem(
+              Icons.handshake_outlined,
+              'Zero-Deposit Borrowing',
+              'Borrow books from verified community lenders without hefty deposits.',
+            ),
+            _buildTrustItem(
+              Icons.local_shipping_outlined,
+              'Fast Local Delivery',
+              'Campus exchange lockers & rapid doorstep dispatch in under 48h.',
+            ),
+            _buildTrustItem(
+              Icons.support_agent_outlined,
+              '24/7 AI Concierge',
+              'Personalized reading assistant & dispute resolution anytime.',
+            ),
           ];
 
           if (isNarrow) {
             return Column(
-              children: items.map((i) => Padding(padding: const EdgeInsets.only(bottom: 16), child: i)).toList(),
+              children: items
+                  .map(
+                    (i) => Padding(
+                      padding: const EdgeInsets.only(bottom: 16),
+                      child: i,
+                    ),
+                  )
+                  .toList(),
             );
           }
 
           return Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: items.map((i) => Expanded(child: Padding(padding: const EdgeInsets.symmetric(horizontal: 8), child: i))).toList(),
+            children: items
+                .map(
+                  (i) => Expanded(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: i,
+                    ),
+                  ),
+                )
+                .toList(),
           );
         },
       ),
@@ -805,12 +1260,20 @@ class _CustomerDashboardPageState extends State<CustomerDashboardPage> {
         const SizedBox(height: 8),
         Text(
           title,
-          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen),
+          style: GoogleFonts.inter(
+            fontSize: 13,
+            fontWeight: FontWeight.bold,
+            color: DSColors.deepForestGreen,
+          ),
         ),
         const SizedBox(height: 4),
         Text(
           subtitle,
-          style: GoogleFonts.inter(fontSize: 11.5, color: DSColors.textMuted, height: 1.35),
+          style: GoogleFonts.inter(
+            fontSize: 11.5,
+            color: DSColors.textMuted,
+            height: 1.35,
+          ),
         ),
       ],
     );

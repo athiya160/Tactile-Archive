@@ -72,10 +72,27 @@ class ProfileAvatarUpload extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: DSColors.borderLight,
                   ),
-                  child: CircleAvatar(
-                    radius: 56,
-                    backgroundImage: NetworkImage(avatarUrl),
-                    backgroundColor: DSColors.borderLight,
+                  child: Builder(
+                    builder: (context) {
+                      final trimmedAvatar = avatarUrl.trim();
+                      final hasNetworkAvatar =
+                          trimmedAvatar.startsWith('http://') ||
+                          trimmedAvatar.startsWith('https://');
+                      return CircleAvatar(
+                        radius: 56,
+                        backgroundImage: hasNetworkAvatar
+                            ? NetworkImage(trimmedAvatar)
+                            : null,
+                        backgroundColor: DSColors.borderLight,
+                        child: hasNetworkAvatar
+                            ? null
+                            : const Icon(
+                                Icons.person,
+                                size: 48,
+                                color: DSColors.textSecondary,
+                              ),
+                      );
+                    },
                   ),
                 ),
               ),

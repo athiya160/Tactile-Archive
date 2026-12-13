@@ -4,9 +4,8 @@ from typing import Optional, Dict
 from datetime import datetime
 
 class PersonaEnum(str, Enum):
-    student = "student"
-    reader = "reader"
     customer = "customer"
+    student = "student"
 
 # Backwards compatibility alias
 UserTypeEnum = PersonaEnum
@@ -18,8 +17,8 @@ class UserCreate(BaseModel):
     phone: Optional[str] = None
     role: Optional[str] = "customer"
     customer_type: Optional[str] = None
-    user_type: Optional[UserTypeEnum] = None
-    persona: Optional[PersonaEnum] = None
+    user_type: Optional[str] = None
+    persona: Optional[str] = None
     active_experience: Optional[str] = None
     # Optional academic details during signup for students
     college: Optional[str] = None
@@ -37,9 +36,9 @@ class UserResponse(BaseModel):
     role: str = "customer"
     is_admin: bool = False
     customer_type: Optional[str] = None
-    user_type: Optional[str] = "reader"
-    persona: Optional[str] = "reader"
-    active_experience: Optional[str] = "reader"
+    user_type: Optional[str] = "customer"
+    persona: Optional[str] = "customer"
+    active_experience: Optional[str] = "customer"
     provider_enabled: bool = False
     provider_status: str = "not_enrolled"
     onboarding_completed: bool = False
@@ -49,7 +48,7 @@ class UserResponse(BaseModel):
         from_attributes = True
 
 class ExperienceUpdatePayload(BaseModel):
-    active_experience: Optional[str] = None # "student" or "reader"
+    active_experience: Optional[str] = None # "student" or "customer"
     experience: Optional[str] = None
     persona: Optional[str] = None
 
@@ -63,16 +62,16 @@ class ProviderActivationPayload(BaseModel):
     business_name: Optional[str] = None
 
 class PersonaUpdatePayload(BaseModel):
-    user_type: Optional[UserTypeEnum] = None
-    persona: Optional[PersonaEnum] = None
+    user_type: Optional[str] = None
+    persona: Optional[str] = None
     active_experience: Optional[str] = None
 
 class PersonaResponse(BaseModel):
     id: int
     email: str
-    user_type: str = "reader"
-    persona: str = "reader"
-    active_experience: str = "reader"
+    user_type: str = "customer"
+    persona: str = "customer"
+    active_experience: str = "customer"
     provider_enabled: bool = False
     provider_status: str = "not_enrolled"
     onboarding_completed: bool
@@ -86,7 +85,7 @@ class SettingsResponse(BaseModel):
     bio: str
     avatarUrl: str
     notifications: Dict[str, bool]
-    active_experience: Optional[str] = "reader"
+    active_experience: Optional[str] = "customer"
     provider_enabled: Optional[bool] = False
     provider_status: Optional[str] = "not_enrolled"
 
@@ -102,7 +101,7 @@ class SettingsUpdate(BaseModel):
 
 class GoogleAuthRequest(BaseModel):
     credential: str
-    persona_hint: Optional[str] = "reader"
+    persona_hint: Optional[str] = "customer"
     client_id: Optional[str] = None
 
 class AccountDeletionStatusUpdate(BaseModel):

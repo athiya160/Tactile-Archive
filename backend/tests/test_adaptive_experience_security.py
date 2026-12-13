@@ -65,22 +65,45 @@ def test_adaptive_experience_lifecycle():
         assert student_user.student_profile.college == "Oxford Technical Institute"
         assert student_user.student_profile.semester == "Semester 5"
 
-        # ─── 2. READER REGISTRATION ───
-        reader_create = UserCreate(
-            name="Rachel Reader",
+        # ─── 2. ONLY 3 ACCOUNT TYPES ON REGISTER & LEGACY READER NORMALIZATION ───
+        # Explicit 'reader' registration must be rejected (400)
+        with pytest.raises(HTTPException) as reader_reg_exc:
+            register(
+                dummy_req,
+                UserCreate(
+                    name="Legacy Reject",
+                    email="test_reject_reader_adaptive@example.com",
+                    password="StrongReaderPass123!",
+                    user_type="reader",
+                    active_experience="reader",
+                ),
+                dummy_bg,
+                db,
+            )
+        assert reader_reg_exc.value.status_code == 400
+
+        # Customer registration succeeds and merges Reader capabilities
+        customer_create = UserCreate(
+            name="Rachel Customer",
             email="test_reader_adaptive@example.com",
             password="StrongReaderPass123!",
-            user_type="reader",
-            active_experience="reader"
+            user_type="customer",
+            active_experience="customer"
         )
-        r_res = register(dummy_req, reader_create, dummy_bg, db)
-        assert r_res["user_type"] == "reader"
-        assert r_res["active_experience"] == "reader"
+        r_res = register(dummy_req, customer_create, dummy_bg, db)
+        assert r_res["user_type"] == "customer"
+        assert r_res["active_experience"] == "customer"
         assert r_res["provider_enabled"] is False
 
         reader_user = db.query(User).filter(User.email == "test_reader_adaptive@example.com").first()
         assert reader_user is not None
-        assert reader_user.student_profile is None  # Reader must NOT have student profile automatically created
+        assert reader_user.student_profile is None  # Customer must NOT have student profile automatically created
+
+        # Legacy DB reader row normalizes safely to customer without modifying user_id
+        reader_user.user_type = "reader"
+        reader_user.active_experience = "reader"
+        db.commit()
+        db.refresh(reader_user)
 
         # ─── 3. DASHBOARD COMPOSITE PROFILES ───
         student_comp = get_user_composite_profile(user=student_user, db=db)
@@ -89,11 +112,12 @@ def test_adaptive_experience_lifecycle():
         assert student_comp["student_profile"]["college"] == "Oxford Technical Institute"
 
         reader_comp = get_user_composite_profile(user=reader_user, db=db)
-        assert reader_comp["active_experience"] == "reader"
+        assert reader_comp["user_type"] == "customer"
+        assert reader_comp["active_experience"] == "customer"
         assert reader_comp["student_profile"] is None
 
         # ─── 4. EXPERIENCE SWITCHING & ISOLATION ───
-        # Non-student (Reader) CANNOT self-switch into Student mode
+        # Non-student (Customer / legacy Reader) CANNOT self-switch into Student mode
         with pytest.raises(HTTPException) as switch_exc:
             update_user_experience(
                 payload=ExperienceUpdatePayload(active_experience="student"),
@@ -101,19 +125,20 @@ def test_adaptive_experience_lifecycle():
             )
         assert switch_exc.value.status_code == 403
 
-        # Reader CAN switch to Customer marketplace and back to Reader
+        # Legacy reader payload normalizes safely to customer
         switch_to_cust = update_user_experience(
             payload=ExperienceUpdatePayload(active_experience="customer"),
             user=reader_user
         )
         assert switch_to_cust["active_experience"] == "customer"
+        assert switch_to_cust["user_type"] == "customer"
 
-        switch_to_reader = update_user_experience(
+        switch_legacy_reader = update_user_experience(
             payload=ExperienceUpdatePayload(active_experience="reader"),
             user=reader_user
         )
-        assert switch_to_reader["active_experience"] == "reader"
-        assert reader_user.active_experience == "reader"
+        assert switch_legacy_reader["active_experience"] == "customer"
+        assert reader_user.active_experience == "customer"
 
         # Student CAN view Customer marketplace and return to Student mode
         stud_to_cust = update_user_experience(

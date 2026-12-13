@@ -13,6 +13,7 @@ class BrowseBooksPage extends StatefulWidget {
   final String? initialSearchQuery;
   final String? initialListingType;
   final String? from;
+  final String? initialScope;
 
   const BrowseBooksPage({
     super.key,
@@ -20,6 +21,7 @@ class BrowseBooksPage extends StatefulWidget {
     this.initialSearchQuery,
     this.initialListingType,
     this.from,
+    this.initialScope,
   });
 
   @override
@@ -37,6 +39,8 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
   String _selectedCondition = 'All';
   String _selectedPriceRange = 'All';
   String _sortBy = 'relevance';
+  bool _exploreAll = false;
+  String? _activePersona;
 
   // Catalog Pagination & Data
   int _currentPage = 1;
@@ -56,17 +60,33 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
   final Set<int> _favoriteBookIds = {};
 
   // Preset Filters
-  static const List<String> _categories = [
+  static const List<String> _defaultCategories = [
     'All',
     'Academic & Textbooks',
     'Tech & Programming',
     'Fiction',
+    'Romance',
+    'Classic Literature',
+    'Computer Science',
     'Science & Nature',
     'Business & Finance',
     'History & Biography',
     'Self Development',
     'Rare Finds',
   ];
+
+  static const List<String> _studentAcademicCategories = [
+    'All Academic',
+    'Academic & Textbooks',
+    'Textbooks',
+    'Computer Science',
+    'Engineering',
+    'Mathematics',
+    'Science',
+    'Tech & Programming',
+  ];
+
+  List<String> _categories = List<String>.from(_defaultCategories);
 
   static const List<Map<String, String>> _listingTypes = [
     {'label': 'All Types', 'value': 'All'},
@@ -104,10 +124,35 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
     _searchQuery = widget.initialSearchQuery?.trim() ?? '';
     _searchController = TextEditingController(text: _searchQuery);
 
-    if (widget.initialCategory != null && widget.initialCategory!.isNotEmpty) {
-      _selectedCategory = widget.initialCategory!;
+    _activePersona = ApiService.effectiveDiscoveryPersona;
+    final hasExplicitCategory =
+        widget.initialCategory != null && widget.initialCategory!.isNotEmpty;
+    final hasExplicitSearch = _searchQuery.isNotEmpty;
+
+    if (widget.initialScope?.toLowerCase() == 'all' ||
+        hasExplicitCategory ||
+        hasExplicitSearch) {
+      _exploreAll = true;
     }
-    if (widget.initialListingType != null && widget.initialListingType!.isNotEmpty) {
+
+    if (_activePersona == 'student' && !_exploreAll) {
+      _categories = List<String>.from(_studentAcademicCategories);
+      _selectedCategory = 'All Academic';
+    } else {
+      _categories = List<String>.from(_defaultCategories);
+      _selectedCategory = 'All';
+    }
+
+    if (hasExplicitCategory) {
+      _selectedCategory = widget.initialCategory!;
+      if (!_categories.any(
+        (c) => c.toLowerCase() == _selectedCategory.toLowerCase(),
+      )) {
+        _categories.insert(1, _selectedCategory);
+      }
+    }
+    if (widget.initialListingType != null &&
+        widget.initialListingType!.isNotEmpty) {
       _selectedListingType = widget.initialListingType!;
     }
 
@@ -123,8 +168,41 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
 
   Future<void> _loadInitialData() async {
     _loadFavorites();
+    _loadDynamicCategories();
     _loadRecommendations();
     _fetchBooks(reset: true);
+  }
+
+  Future<void> _loadDynamicCategories() async {
+    try {
+      final fetched = await ApiService.getCategories(
+        persona: _exploreAll ? null : _activePersona,
+        exploreAll: _exploreAll,
+      );
+      if (!mounted || fetched.isEmpty) return;
+      final baseList = (_activePersona == 'student' && !_exploreAll)
+          ? List<String>.from(_studentAcademicCategories)
+          : List<String>.from(_defaultCategories);
+      final seen = baseList.map((e) => e.toLowerCase()).toSet();
+      for (final raw in fetched) {
+        final clean = raw.trim();
+        if (clean.isEmpty ||
+            clean.toLowerCase() == 'all' ||
+            clean.toLowerCase() == 'all books' ||
+            clean.toLowerCase() == 'all academic') {
+          continue;
+        }
+        if (seen.add(clean.toLowerCase())) {
+          baseList.add(clean);
+        }
+      }
+      if (_selectedCategory != 'All' &&
+          _selectedCategory != 'All Academic' &&
+          !seen.contains(_selectedCategory.toLowerCase())) {
+        baseList.insert(1, _selectedCategory);
+      }
+      setState(() => _categories = baseList);
+    } catch (_) {}
   }
 
   Future<void> _loadFavorites() async {
@@ -150,7 +228,10 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
     if (!mounted) return;
     setState(() => _isLoadingRecommendations = true);
     try {
-      final recs = await ApiService.getPersonalizedRecommendations(limit: 8);
+      final recs = await ApiService.getPersonalizedRecommendations(
+        limit: 8,
+        persona: _exploreAll ? 'customer' : _activePersona,
+      );
       if (mounted) {
         setState(() {
           _recommendations = recs;
@@ -160,6 +241,22 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
     } catch (_) {
       if (mounted) setState(() => _isLoadingRecommendations = false);
     }
+  }
+
+  void _toggleExploreAll(bool exploreAll) {
+    setState(() {
+      _exploreAll = exploreAll;
+      if (_activePersona == 'student' && !exploreAll) {
+        _categories = List<String>.from(_studentAcademicCategories);
+        _selectedCategory = 'All Academic';
+      } else {
+        _categories = List<String>.from(_defaultCategories);
+        _selectedCategory = 'All';
+      }
+    });
+    _loadDynamicCategories();
+    _loadRecommendations();
+    _fetchBooks(reset: true);
   }
 
   (double?, double?) _getActivePriceRange() {
@@ -190,12 +287,19 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
         page: _currentPage,
         limit: _pageSize,
         searchQuery: _searchQuery.isNotEmpty ? _searchQuery : null,
-        category: _selectedCategory != 'All' ? _selectedCategory : null,
+        category:
+            (_selectedCategory != 'All' && _selectedCategory != 'All Academic')
+            ? _selectedCategory
+            : null,
         minPrice: minP,
         maxPrice: maxP,
-        listingType: _selectedListingType != 'All' ? _selectedListingType : null,
+        listingType: _selectedListingType != 'All'
+            ? _selectedListingType
+            : null,
         condition: _selectedCondition != 'All' ? _selectedCondition : null,
         sortBy: _sortBy,
+        persona: _exploreAll ? null : _activePersona,
+        exploreAll: _exploreAll,
       );
 
       final rawData = res['data'];
@@ -230,7 +334,8 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
         setState(() {
           _isLoadingCatalog = false;
           _isLoadingMore = false;
-          _catalogError = 'Unable to load catalog volumes. Please check your connection.';
+          _catalogError =
+              'Unable to load catalog volumes. Please check your connection.';
         });
       }
     }
@@ -292,7 +397,9 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
     _searchController.clear();
     setState(() {
       _searchQuery = '';
-      _selectedCategory = 'All';
+      _selectedCategory = (_activePersona == 'student' && !_exploreAll)
+          ? 'All Academic'
+          : 'All';
       _selectedListingType = 'All';
       _selectedCondition = 'All';
       _selectedPriceRange = 'All';
@@ -303,11 +410,22 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
 
   bool get _hasActiveFilters {
     return _searchQuery.isNotEmpty ||
-        _selectedCategory != 'All' ||
+        (_selectedCategory != 'All' && _selectedCategory != 'All Academic') ||
         _selectedListingType != 'All' ||
         _selectedCondition != 'All' ||
         _selectedPriceRange != 'All' ||
         _sortBy != 'relevance';
+  }
+
+  String _resolveAvailabilityLabel(Map<String, dynamic> book) {
+    if (book['can_borrow'] == true) return 'Borrow';
+    if (book['can_rent'] == true && book['can_buy'] != true) return 'Rent';
+    if (book['can_buy'] == true) return 'Buy';
+    final price = double.tryParse(book['price']?.toString() ?? '0.0') ?? 0.0;
+    final listingType = book['listingType']?.toString().toLowerCase() ?? '';
+    if (listingType == 'donate' || price == 0) return 'Borrow';
+    if (listingType == 'forrent' || (price > 0 && price < 5.0)) return 'Rent';
+    return 'Buy';
   }
 
   Future<void> _toggleFavorite(int bookId) async {
@@ -358,34 +476,24 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
       body: CustomScrollView(
         slivers: [
           // 1. Editorial Explore Header & Search Bar
-          SliverToBoxAdapter(
-            child: _buildHeader(),
-          ),
+          SliverToBoxAdapter(child: _buildHeader()),
 
           // 2. Personalized AI Recommendations Carousel
           if (_recommendations.isNotEmpty || _isLoadingRecommendations)
-            SliverToBoxAdapter(
-              child: _buildRecommendationsSection(),
-            ),
+            SliverToBoxAdapter(child: _buildRecommendationsSection()),
 
           // 3. Multi-dimensional Filter Bar & Sort Controls
-          SliverToBoxAdapter(
-            child: _buildFilterSection(),
-          ),
+          SliverToBoxAdapter(child: _buildFilterSection()),
 
           // 4. Catalog Results Grid / Skeleton / Empty / Error
           _buildCatalogContent(),
 
           // 5. Load More Pagination Button
           if (_hasMore && !_isLoadingCatalog && _books.isNotEmpty)
-            SliverToBoxAdapter(
-              child: _buildLoadMoreButton(),
-            ),
+            SliverToBoxAdapter(child: _buildLoadMoreButton()),
 
           // 6. Tactile Archival Footer
-          const SliverToBoxAdapter(
-            child: TactileFooter(),
-          ),
+          const SliverToBoxAdapter(child: TactileFooter()),
         ],
       ),
     );
@@ -409,7 +517,11 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
             children: [
               Row(
                 children: [
-                  Container(width: 10, height: 2, color: DSColors.secondaryGreen),
+                  Container(
+                    width: 10,
+                    height: 2,
+                    color: DSColors.secondaryGreen,
+                  ),
                   const SizedBox(width: 8),
                   Flexible(
                     child: Text(
@@ -481,9 +593,19 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               SectionHeading(
-                eyebrow: ApiService.isLoggedIn ? 'TAILORED FOR YOU' : 'CURATED HIGHLIGHTS',
-                title: ApiService.isLoggedIn ? 'Recommended Volumes' : 'Editor’s Archival Selection',
-                subtitle: 'Ranked candidate titles based on your study subjects and reading preferences.',
+                eyebrow: (_activePersona == 'student' && !_exploreAll)
+                    ? 'ACADEMIC & SYLLABUS PICKS'
+                    : (ApiService.isLoggedIn
+                          ? 'TAILORED FOR YOU'
+                          : 'CURATED HIGHLIGHTS'),
+                title: (_activePersona == 'student' && !_exploreAll)
+                    ? 'Recommended Textbooks & Study Resources'
+                    : (ApiService.isLoggedIn
+                          ? 'Recommended Volumes'
+                          : 'Editor’s Archival Selection'),
+                subtitle: (_activePersona == 'student' && !_exploreAll)
+                    ? 'Prioritized by your course, semester, subjects, and approved academic holdings.'
+                    : 'Ranked candidate titles based on your reading preferences and available catalog.',
               ),
               const SizedBox(height: 16),
 
@@ -494,10 +616,8 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                     scrollDirection: Axis.horizontal,
                     itemCount: 4,
                     separatorBuilder: (_, __) => const SizedBox(width: 16),
-                    itemBuilder: (_, __) => const SizedBox(
-                      width: 190,
-                      child: DSSkeletonBookCard(),
-                    ),
+                    itemBuilder: (_, __) =>
+                        const SizedBox(width: 190, child: DSSkeletonBookCard()),
                   ),
                 )
               else
@@ -509,10 +629,17 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                     separatorBuilder: (_, __) => const SizedBox(width: 16),
                     itemBuilder: (context, index) {
                       final book = _recommendations[index];
-                      final id = int.tryParse(book['id']?.toString() ?? '0') ?? 0;
+                      final id =
+                          int.tryParse(book['id']?.toString() ?? '0') ?? 0;
                       final isFav = _favoriteBookIds.contains(id);
-                      final price = double.tryParse(book['price']?.toString() ?? '0.0') ?? 0.0;
-                      final rating = double.tryParse(book['rating']?.toString() ?? '4.8') ?? 4.8;
+                      final price =
+                          double.tryParse(book['price']?.toString() ?? '0.0') ??
+                          0.0;
+                      final rating =
+                          double.tryParse(
+                            book['rating']?.toString() ?? '0.0',
+                          ) ??
+                          0.0;
 
                       return EditorialBookCard(
                         width: 190,
@@ -520,11 +647,14 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                         title: book['title'] ?? 'Archival Volume',
                         author: book['author'] ?? 'Unknown Author',
                         price: price,
-                        imageUrl: book['image_url'] ?? book['cover_url'] ?? book['image'],
+                        imageUrl:
+                            book['image_url'] ??
+                            book['cover_url'] ??
+                            book['image'],
                         condition: book['condition'] ?? 'Good',
-                        availability: price == 0 ? 'Borrow' : (price < 5 ? 'Rent' : 'Buy'),
+                        availability: _resolveAvailabilityLabel(book),
                         providerName: book['category'] ?? 'Tactile Archive',
-                        rating: rating,
+                        rating: rating > 0 ? rating : null,
                         isFavorite: isFav,
                         onTap: () => context.go('/book/$id'),
                         onFavoriteToggle: () => _toggleFavorite(id),
@@ -561,22 +691,72 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              // Category Filter Chips
+              // Category Filter Chips + Explore All toggle (placed first so always visible)
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 physics: const BouncingScrollPhysics(),
                 child: Row(
-                  children: _categories.map((cat) {
-                    final isSelected = _selectedCategory == cat;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 8),
-                      child: DSChip(
-                        label: cat,
-                        isSelected: isSelected,
-                        onSelected: (_) => _onCategorySelected(cat),
+                  children: [
+                    if (_activePersona == 'student' && !_exploreAll)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ActionChip(
+                          avatar: const Icon(
+                            Icons.explore_outlined,
+                            size: 15,
+                            color: DSColors.deepForestGreen,
+                          ),
+                          label: Text(
+                            'Explore All',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: DSColors.deepForestGreen,
+                            ),
+                          ),
+                          backgroundColor: DSColors.paperWhite,
+                          side: const BorderSide(
+                            color: DSColors.deepForestGreen,
+                          ),
+                          onPressed: () => _toggleExploreAll(true),
+                        ),
+                      )
+                    else if (_activePersona == 'student' && _exploreAll)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ActionChip(
+                          avatar: const Icon(
+                            Icons.school_outlined,
+                            size: 15,
+                            color: DSColors.deepForestGreen,
+                          ),
+                          label: Text(
+                            'Academic Focus',
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: DSColors.deepForestGreen,
+                            ),
+                          ),
+                          backgroundColor: DSColors.paperWhite,
+                          side: const BorderSide(
+                            color: DSColors.deepForestGreen,
+                          ),
+                          onPressed: () => _toggleExploreAll(false),
+                        ),
                       ),
-                    );
-                  }).toList(),
+                    ..._categories.map((cat) {
+                      final isSelected = _selectedCategory == cat;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: DSChip(
+                          label: cat,
+                          isSelected: isSelected,
+                          onSelected: (_) => _onCategorySelected(cat),
+                        ),
+                      );
+                    }),
+                  ],
                 ),
               ),
               const SizedBox(height: 14),
@@ -612,19 +792,30 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                           cond == 'All' ? 'All Conditions' : cond,
                           style: GoogleFonts.inter(
                             fontSize: 13,
-                            fontWeight: _selectedCondition == cond ? FontWeight.w700 : FontWeight.w400,
-                            color: _selectedCondition == cond ? DSColors.deepForestGreen : DSColors.charcoal,
+                            fontWeight: _selectedCondition == cond
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: _selectedCondition == cond
+                                ? DSColors.deepForestGreen
+                                : DSColors.charcoal,
                           ),
                         ),
                       );
                     }).toList(),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
-                        color: _selectedCondition != 'All' ? DSColors.deepForestGreen : DSColors.paperWhite,
+                        color: _selectedCondition != 'All'
+                            ? DSColors.deepForestGreen
+                            : DSColors.paperWhite,
                         borderRadius: BorderRadius.circular(DSRadius.sm),
                         border: Border.all(
-                          color: _selectedCondition != 'All' ? DSColors.deepForestGreen : DSColors.softBorder,
+                          color: _selectedCondition != 'All'
+                              ? DSColors.deepForestGreen
+                              : DSColors.softBorder,
                         ),
                       ),
                       child: Row(
@@ -633,22 +824,30 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                           Icon(
                             Icons.tune_rounded,
                             size: 14,
-                            color: _selectedCondition != 'All' ? Colors.white : DSColors.charcoal,
+                            color: _selectedCondition != 'All'
+                                ? Colors.white
+                                : DSColors.charcoal,
                           ),
                           const SizedBox(width: 6),
                           Text(
-                            _selectedCondition == 'All' ? 'Condition' : _selectedCondition,
+                            _selectedCondition == 'All'
+                                ? 'Condition'
+                                : _selectedCondition,
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: _selectedCondition != 'All' ? Colors.white : DSColors.charcoal,
+                              color: _selectedCondition != 'All'
+                                  ? Colors.white
+                                  : DSColors.charcoal,
                             ),
                           ),
                           const SizedBox(width: 4),
                           Icon(
                             Icons.arrow_drop_down,
                             size: 16,
-                            color: _selectedCondition != 'All' ? Colors.white : DSColors.charcoal,
+                            color: _selectedCondition != 'All'
+                                ? Colors.white
+                                : DSColors.charcoal,
                           ),
                         ],
                       ),
@@ -668,19 +867,30 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                           p['label'] as String,
                           style: GoogleFonts.inter(
                             fontSize: 13,
-                            fontWeight: _selectedPriceRange == p['value'] ? FontWeight.w700 : FontWeight.w400,
-                            color: _selectedPriceRange == p['value'] ? DSColors.deepForestGreen : DSColors.charcoal,
+                            fontWeight: _selectedPriceRange == p['value']
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: _selectedPriceRange == p['value']
+                                ? DSColors.deepForestGreen
+                                : DSColors.charcoal,
                           ),
                         ),
                       );
                     }).toList(),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
-                        color: _selectedPriceRange != 'All' ? DSColors.deepForestGreen : DSColors.paperWhite,
+                        color: _selectedPriceRange != 'All'
+                            ? DSColors.deepForestGreen
+                            : DSColors.paperWhite,
                         borderRadius: BorderRadius.circular(DSRadius.sm),
                         border: Border.all(
-                          color: _selectedPriceRange != 'All' ? DSColors.deepForestGreen : DSColors.softBorder,
+                          color: _selectedPriceRange != 'All'
+                              ? DSColors.deepForestGreen
+                              : DSColors.softBorder,
                         ),
                       ),
                       child: Row(
@@ -689,22 +899,30 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                           Icon(
                             Icons.currency_rupee_rounded,
                             size: 13,
-                            color: _selectedPriceRange != 'All' ? Colors.white : DSColors.charcoal,
+                            color: _selectedPriceRange != 'All'
+                                ? Colors.white
+                                : DSColors.charcoal,
                           ),
                           const SizedBox(width: 4),
                           Text(
-                            _selectedPriceRange == 'All' ? 'Price' : _getPriceLabel(_selectedPriceRange),
+                            _selectedPriceRange == 'All'
+                                ? 'Price'
+                                : _getPriceLabel(_selectedPriceRange),
                             style: GoogleFonts.inter(
                               fontSize: 12,
                               fontWeight: FontWeight.w600,
-                              color: _selectedPriceRange != 'All' ? Colors.white : DSColors.charcoal,
+                              color: _selectedPriceRange != 'All'
+                                  ? Colors.white
+                                  : DSColors.charcoal,
                             ),
                           ),
                           const SizedBox(width: 4),
                           Icon(
                             Icons.arrow_drop_down,
                             size: 16,
-                            color: _selectedPriceRange != 'All' ? Colors.white : DSColors.charcoal,
+                            color: _selectedPriceRange != 'All'
+                                ? Colors.white
+                                : DSColors.charcoal,
                           ),
                         ],
                       ),
@@ -724,14 +942,21 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                           opt['label']!,
                           style: GoogleFonts.inter(
                             fontSize: 13,
-                            fontWeight: _sortBy == opt['value'] ? FontWeight.w700 : FontWeight.w400,
-                            color: _sortBy == opt['value'] ? DSColors.deepForestGreen : DSColors.charcoal,
+                            fontWeight: _sortBy == opt['value']
+                                ? FontWeight.w700
+                                : FontWeight.w400,
+                            color: _sortBy == opt['value']
+                                ? DSColors.deepForestGreen
+                                : DSColors.charcoal,
                           ),
                         ),
                       );
                     }).toList(),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
                       decoration: BoxDecoration(
                         color: DSColors.paperWhite,
                         borderRadius: BorderRadius.circular(DSRadius.sm),
@@ -740,7 +965,11 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.sort_rounded, size: 14, color: DSColors.deepForestGreen),
+                          const Icon(
+                            Icons.sort_rounded,
+                            size: 14,
+                            color: DSColors.deepForestGreen,
+                          ),
                           const SizedBox(width: 6),
                           Text(
                             _getSortLabel(_sortBy),
@@ -751,7 +980,11 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                             ),
                           ),
                           const SizedBox(width: 4),
-                          const Icon(Icons.arrow_drop_down, size: 16, color: DSColors.charcoal),
+                          const Icon(
+                            Icons.arrow_drop_down,
+                            size: 16,
+                            color: DSColors.charcoal,
+                          ),
                         ],
                       ),
                     ),
@@ -761,7 +994,11 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                   if (_hasActiveFilters)
                     TextButton.icon(
                       onPressed: _resetAllFilters,
-                      icon: const Icon(Icons.restart_alt_rounded, size: 15, color: DSColors.mutedTerracotta),
+                      icon: const Icon(
+                        Icons.restart_alt_rounded,
+                        size: 15,
+                        color: DSColors.mutedTerracotta,
+                      ),
                       label: Text(
                         'Reset Filters',
                         style: GoogleFonts.inter(
@@ -851,7 +1088,8 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
             child: DSEmptyState(
               icon: Icons.search_off_rounded,
               title: 'No Matching Volumes Found',
-              description: 'We couldn’t find any catalog volumes matching your current search terms or filter selection.',
+              description:
+                  'We couldn’t find any catalog volumes matching your current search terms or filter selection.',
               actionLabel: 'Clear All Filters',
               onAction: _resetAllFilters,
             ),
@@ -875,17 +1113,13 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
               itemBuilder: (context, index) {
                 final b = _books[index];
                 final id = int.tryParse(b['id']?.toString() ?? '0') ?? 0;
-                final price = double.tryParse(b['price']?.toString() ?? '0.0') ?? 0.0;
-                final rating = double.tryParse(b['rating']?.toString() ?? '0.0') ?? 0.0;
+                final price =
+                    double.tryParse(b['price']?.toString() ?? '0.0') ?? 0.0;
+                final rating =
+                    double.tryParse(b['rating']?.toString() ?? '0.0') ?? 0.0;
                 final isFav = _favoriteBookIds.contains(id);
 
-                String availability = 'Buy';
-                final listingType = b['listingType']?.toString().toLowerCase() ?? '';
-                if (listingType == 'forrent' || (price > 0 && price < 5.0)) {
-                  availability = 'Rent';
-                } else if (listingType == 'donate' || price == 0) {
-                  availability = 'Borrow';
-                }
+                final availability = _resolveAvailabilityLabel(b);
 
                 return EditorialBookCard(
                   width: isMobile ? 165 : 190,
@@ -896,7 +1130,8 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                   imageUrl: b['cover_url'] ?? b['image_url'] ?? b['coverUrl'],
                   condition: b['condition'] ?? 'Good',
                   availability: availability,
-                  providerName: b['publisher'] ?? b['category'] ?? 'The Tactile Archive',
+                  providerName:
+                      b['publisher'] ?? b['category'] ?? 'The Tactile Archive',
                   rating: rating > 0 ? rating : null,
                   reviewCount: b['totalReviews'] as int? ?? 0,
                   isFavorite: isFav,
@@ -928,7 +1163,8 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
         }
 
         final double spacing = width < 600 ? 12 : 16;
-        final double itemWidth = (width - (spacing * (crossAxisCount - 1))) / crossAxisCount;
+        final double itemWidth =
+            (width - (spacing * (crossAxisCount - 1))) / crossAxisCount;
 
         return Wrap(
           spacing: spacing,
@@ -954,7 +1190,9 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                 height: 28,
                 child: CircularProgressIndicator(
                   strokeWidth: 2.5,
-                  valueColor: AlwaysStoppedAnimation<Color>(DSColors.deepForestGreen),
+                  valueColor: AlwaysStoppedAnimation<Color>(
+                    DSColors.deepForestGreen,
+                  ),
                 ),
               )
             : DSButton(
@@ -1010,7 +1248,10 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
               ),
             ],
           ),
-          actionsPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+          actionsPadding: const EdgeInsets.symmetric(
+            horizontal: 20,
+            vertical: 16,
+          ),
           actions: [
             DSButton.secondary(
               text: 'Cancel',

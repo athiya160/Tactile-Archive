@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -14,7 +15,8 @@ class GoogleAuthService {
   /// Pass via `--dart-define=GOOGLE_CLIENT_ID=your_client_id.apps.googleusercontent.com`
   static const String configuredClientId = String.fromEnvironment(
     'GOOGLE_CLIENT_ID',
-    defaultValue: '627667915511-1jlaq8nis9gdjvq2epdvd9l0ildv1ljv.apps.googleusercontent.com',
+    defaultValue:
+        '627667915511-1jlaq8nis9gdjvq2epdvd9l0ildv1ljv.apps.googleusercontent.com',
   );
 
   static GoogleSignIn? _instance;
@@ -26,16 +28,14 @@ class GoogleAuthService {
       return _instance!;
     }
 
-    final effectiveClientId = configuredClientId.isNotEmpty ? configuredClientId : null;
+    final effectiveClientId = configuredClientId.isNotEmpty
+        ? configuredClientId
+        : null;
 
     _instance = GoogleSignIn(
       clientId: kIsWeb ? effectiveClientId : null,
       serverClientId: kIsWeb ? null : effectiveClientId,
-      scopes: const <String>[
-        'email',
-        'profile',
-        'openid',
-      ],
+      scopes: const <String>['email', 'profile', 'openid'],
     );
     return _instance!;
   }
@@ -62,7 +62,9 @@ class GoogleAuthService {
     bool redirectOnSuccess = true,
   }) async {
     if (_isSigningIn) {
-      debugPrint('[GoogleAuthService] Sign-in already in progress. Ignoring duplicate tap.');
+      debugPrint(
+        '[GoogleAuthService] Sign-in already in progress. Ignoring duplicate tap.',
+      );
       return false;
     }
 
@@ -74,7 +76,9 @@ class GoogleAuthService {
       try {
         googleAccount = await googleSignIn.signIn();
       } on PlatformException catch (e) {
-        debugPrint('[GoogleAuthService] PlatformException during signIn: ${e.code} - ${e.message}');
+        debugPrint(
+          '[GoogleAuthService] PlatformException during signIn: ${e.code} - ${e.message}',
+        );
         if (!context.mounted) return false;
 
         String userMsg = 'Google Sign-In failed.';
@@ -83,7 +87,8 @@ class GoogleAuthService {
         } else if (e.code == 'sign_in_canceled') {
           return false; // User cancelled, no error message needed
         } else if (e.code == 'sign_in_failed' || e.code == '10') {
-          userMsg = 'Google OAuth configuration required. Please ensure OAuth Client ID is registered in Google Cloud Console.';
+          userMsg =
+              'Google OAuth configuration required. Please ensure OAuth Client ID is registered in Google Cloud Console.';
         } else {
           userMsg = e.message ?? userMsg;
         }
@@ -91,10 +96,13 @@ class GoogleAuthService {
         _showSnackBar(context, userMsg, isError: true);
         return false;
       } catch (e) {
-        debugPrint('[GoogleAuthService] Unexpected error during Google signIn: $e');
+        debugPrint(
+          '[GoogleAuthService] Unexpected error during Google signIn: $e',
+        );
         if (!context.mounted) return false;
         final errorStr = e.toString();
-        if (errorStr.contains('people.googleapis.com') || errorStr.contains('People API')) {
+        if (errorStr.contains('people.googleapis.com') ||
+            errorStr.contains('People API')) {
           _showSnackBar(
             context,
             'Google People API is disabled. Please enable it in Google Cloud Console (1-click free).',
@@ -102,14 +110,20 @@ class GoogleAuthService {
             duration: const Duration(seconds: 8),
           );
         } else {
-          _showSnackBar(context, 'Unable to launch Google Sign-In ($e).', isError: true);
+          _showSnackBar(
+            context,
+            'Unable to launch Google Sign-In ($e).',
+            isError: true,
+          );
         }
         return false;
       }
 
       // User dismissed or cancelled the Google account picker
       if (googleAccount == null) {
-        debugPrint('[GoogleAuthService] Google account selection cancelled by user.');
+        debugPrint(
+          '[GoogleAuthService] Google account selection cancelled by user.',
+        );
         return false;
       }
 
@@ -123,7 +137,10 @@ class GoogleAuthService {
               const SizedBox(
                 width: 18,
                 height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Colors.white,
+                ),
               ),
               const SizedBox(width: 12),
               Text(
@@ -142,18 +159,28 @@ class GoogleAuthService {
       try {
         auth = await googleAccount.authentication;
       } catch (e) {
-        debugPrint('[GoogleAuthService] Failed to retrieve authentication tokens: $e');
+        debugPrint(
+          '[GoogleAuthService] Failed to retrieve authentication tokens: $e',
+        );
         if (!context.mounted) return false;
-        _showSnackBar(context, 'Failed to retrieve Google identity token: $e', isError: true);
+        _showSnackBar(
+          context,
+          'Failed to retrieve Google identity token: $e',
+          isError: true,
+        );
         return false;
       }
 
       final idToken = auth.idToken;
       final accessToken = auth.accessToken;
-      final effectiveToken = (idToken != null && idToken.isNotEmpty) ? idToken : (accessToken ?? '');
+      final effectiveToken = (idToken != null && idToken.isNotEmpty)
+          ? idToken
+          : (accessToken ?? '');
 
       if (effectiveToken.isEmpty) {
-        debugPrint('[GoogleAuthService] Neither idToken nor accessToken returned.');
+        debugPrint(
+          '[GoogleAuthService] Neither idToken nor accessToken returned.',
+        );
         if (!context.mounted) return false;
         _showSnackBar(
           context,
@@ -177,9 +204,10 @@ class GoogleAuthService {
 
       // 4. Handle backend response
       if (error == null) {
-        final displayName = (ApiService.userName != null && ApiService.userName!.isNotEmpty)
+        final displayName =
+            (ApiService.userName != null && ApiService.userName!.isNotEmpty)
             ? ApiService.userName!
-            : (googleAccount.displayName ?? 'Reader');
+            : (googleAccount.displayName ?? 'Member');
 
         _showSnackBar(
           context,
@@ -189,31 +217,25 @@ class GoogleAuthService {
         );
 
         if (redirectOnSuccess) {
-          if (ApiService.isAdmin) {
-            context.go('/admin');
-          } else if (ApiService.role == UserRole.provider || ApiService.isProvider) {
-            context.go('/provider');
-          } else if (ApiService.activeExperience == UserType.student) {
-            if (!ApiService.onboardingCompleted) {
-              context.go('/onboarding/student-preferences');
-            } else {
-              context.go('/student');
-            }
-          } else if (ApiService.activeExperience == UserType.reader) {
-            context.go('/reader');
-          } else {
-            context.go('/');
-          }
+          context.go(resolvePostAuthRoute());
         }
         return true;
       } else {
-        _showSnackBar(context, 'Google Sign-In failed: $error', isError: true, duration: const Duration(seconds: 5));
+        _showSnackBar(
+          context,
+          'Google Sign-In failed: $error',
+          isError: true,
+          duration: const Duration(seconds: 5),
+        );
         return false;
       }
     } finally {
       _isSigningIn = false;
     }
   }
+
+  /// Resolves post-Google-authentication destination cleanly.
+  static String resolvePostAuthRoute() => ApiService.isAdmin ? '/admin' : '/';
 
   /// Backward-compatible alias for existing screens calling `showGoogleSignInSheet`.
   static Future<bool> showGoogleSignInSheet(
@@ -230,15 +252,33 @@ class GoogleAuthService {
 
   /// Signs out of both Google OAuth and the LibriFlow backend session.
   static Future<void> signOut() async {
-    try {
-      await googleSignIn.signOut();
-    } catch (e) {
-      debugPrint('[GoogleAuthService] Error during Google signOut: $e');
-    }
     await ApiService.logout();
+    final activeGoogleSignIn = _instance;
+    if (activeGoogleSignIn != null) {
+      try {
+        unawaited(
+          activeGoogleSignIn
+              .signOut()
+              .timeout(const Duration(seconds: 2))
+              .catchError((e) {
+                debugPrint(
+                  '[GoogleAuthService] Error during Google signOut: $e',
+                );
+                return null;
+              }),
+        );
+      } catch (e) {
+        debugPrint('[GoogleAuthService] Error scheduling Google signOut: $e');
+      }
+    }
   }
 
-  static void _showSnackBar(BuildContext context, String message, {bool isError = false, Duration duration = const Duration(seconds: 3)}) {
+  static void _showSnackBar(
+    BuildContext context,
+    String message, {
+    bool isError = false,
+    Duration duration = const Duration(seconds: 3),
+  }) {
     if (!context.mounted) return;
     ScaffoldMessenger.of(context).hideCurrentSnackBar();
     ScaffoldMessenger.of(context).showSnackBar(
@@ -251,7 +291,9 @@ class GoogleAuthService {
             fontWeight: isError ? FontWeight.normal : FontWeight.w600,
           ),
         ),
-        backgroundColor: isError ? const Color(0xFF991B1B) : const Color(0xFF166534),
+        backgroundColor: isError
+            ? const Color(0xFF991B1B)
+            : const Color(0xFF166534),
         duration: duration,
       ),
     );
@@ -280,7 +322,9 @@ class GoogleSignInButton extends StatelessWidget {
         onPressed: isLoading ? null : onPressed,
         style: OutlinedButton.styleFrom(
           backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
           side: const BorderSide(color: Color(0xFFD1D5DB), width: 1.2),
           elevation: 0,
         ),
@@ -288,7 +332,10 @@ class GoogleSignInButton extends StatelessWidget {
             ? const SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF0D3B2E)),
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: Color(0xFF0D3B2E),
+                ),
               )
             : FittedBox(
                 fit: BoxFit.scaleDown,
@@ -296,7 +343,11 @@ class GoogleSignInButton extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const FaIcon(FontAwesomeIcons.google, size: 16, color: Color(0xFFEA4335)),
+                    const FaIcon(
+                      FontAwesomeIcons.google,
+                      size: 16,
+                      color: Color(0xFFEA4335),
+                    ),
                     const SizedBox(width: 12),
                     Text(
                       label,

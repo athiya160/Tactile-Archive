@@ -19,10 +19,22 @@ abstract class HomeEvent extends Equatable {
 class HomeStarted extends HomeEvent {
   final String? initialCategory;
   final String? initialSearchQuery;
-  HomeStarted({this.initialCategory, this.initialSearchQuery});
+  final String? persona;
+  final bool exploreAll;
+  HomeStarted({
+    this.initialCategory,
+    this.initialSearchQuery,
+    this.persona,
+    this.exploreAll = false,
+  });
 
   @override
-  List<Object?> get props => [initialCategory, initialSearchQuery];
+  List<Object?> get props => [
+    initialCategory,
+    initialSearchQuery,
+    persona,
+    exploreAll,
+  ];
 }
 
 class HomeCategorySelected extends HomeEvent {
@@ -90,56 +102,71 @@ class HomeLoaded extends HomeState {
   final List<Book> featuredBooks;
   final List<String> categories;
   final List<Book> catalogBooks;
+  final List<Book> newArrivals;
   final String selectedCategory;
   final String? sortBy;
   final String? searchQuery;
   final bool hasReachedMax;
   final int currentPage;
+  final String? persona;
+  final bool exploreAll;
 
   HomeLoaded({
     required this.featuredBooks,
     required this.categories,
     required this.catalogBooks,
+    this.newArrivals = const [],
     required this.selectedCategory,
     this.sortBy,
     this.searchQuery,
     this.hasReachedMax = false,
     this.currentPage = 1,
+    this.persona,
+    this.exploreAll = false,
   });
 
   HomeLoaded copyWith({
     List<Book>? featuredBooks,
     List<String>? categories,
     List<Book>? catalogBooks,
+    List<Book>? newArrivals,
     String? selectedCategory,
     String? sortBy,
     String? searchQuery,
     bool? hasReachedMax,
     int? currentPage,
+    String? persona,
+    bool? exploreAll,
   }) {
     return HomeLoaded(
       featuredBooks: featuredBooks ?? this.featuredBooks,
       categories: categories ?? this.categories,
       catalogBooks: catalogBooks ?? this.catalogBooks,
+      newArrivals: newArrivals ?? this.newArrivals,
       selectedCategory: selectedCategory ?? this.selectedCategory,
       sortBy: sortBy ?? this.sortBy,
       searchQuery: searchQuery ?? this.searchQuery,
       hasReachedMax: hasReachedMax ?? this.hasReachedMax,
       currentPage: currentPage ?? this.currentPage,
+      persona: persona ?? this.persona,
+      exploreAll: exploreAll ?? this.exploreAll,
     );
   }
 
   @override
   List<Object?> get props => [
-        featuredBooks,
-        categories,
-        catalogBooks,
-        selectedCategory,
-        sortBy,
-        searchQuery,
-        hasReachedMax,
-        currentPage,
-      ];
+    featuredBooks,
+    categories,
+    catalogBooks,
+    newArrivals,
+    selectedCategory,
+    sortBy,
+    searchQuery,
+    hasReachedMax,
+    currentPage,
+    persona,
+    exploreAll,
+  ];
 }
 
 // --- Bloc ---
@@ -153,7 +180,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
 
   static final List<Book> _defaultMockBooks = MockCatalogDataSource.books;
 
-  static final List<String> _defaultMockCategories = MockCatalogDataSource.categories;
+  static final List<String> _defaultMockCategories =
+      MockCatalogDataSource.categories;
 
   HomeBloc({
     required this.getFeaturedBooks,
@@ -198,10 +226,15 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         return b.copyWith(isFavorite: event.favoriteIds.contains(b.id));
       }).toList();
 
+      final updatedNewArrivals = currentState.newArrivals.map((b) {
+        return b.copyWith(isFavorite: event.favoriteIds.contains(b.id));
+      }).toList();
+
       emit(
         currentState.copyWith(
           featuredBooks: updatedFeatured,
           catalogBooks: updatedCatalog,
+          newArrivals: updatedNewArrivals,
         ),
       );
     }
@@ -210,36 +243,87 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   Future<void> _onStarted(HomeStarted event, Emitter<HomeState> emit) async {
     emit(HomeLoading());
     final initialCategory = event.initialCategory ?? 'All Books';
-    final hasSearch = event.initialSearchQuery != null && event.initialSearchQuery!.trim().isNotEmpty;
+    final hasSearch =
+        event.initialSearchQuery != null &&
+        event.initialSearchQuery!.trim().isNotEmpty;
 
-    final featuredResult = await getFeaturedBooks(NoParams());
-    final categoriesResult = await getCategories(NoParams());
-    final catalogResult = await getCatalogBooks(
-      GetCatalogBooksParams(
-        category: initialCategory == 'All Books' ? null : initialCategory,
-        searchQuery: hasSearch ? event.initialSearchQuery : null,
+    final results = await Future.wait([
+      getFeaturedBooks(NoParams()),
+      getCategories(NoParams()),
+      getCatalogBooks(
+        GetCatalogBooksParams(
+          category: initialCategory == 'All Books' ? null : initialCategory,
+          limit: hasSearch ? 20 : 24,
+          searchQuery: hasSearch ? event.initialSearchQuery : null,
+          persona: event.persona,
+          exploreAll: event.exploreAll,
+        ),
       ),
-    );
+      if (!hasSearch)
+        getCatalogBooks(
+          GetCatalogBooksParams(
+            sortBy: 'newest',
+            limit: 12,
+            persona: event.persona,
+            exploreAll: event.exploreAll,
+          ),
+        ),
+    ]);
 
-    final featured = (featuredResult.isSuccess && featuredResult.data != null && featuredResult.data!.isNotEmpty)
-        ? featuredResult.data!
+    final featuredResult = results[0] as dynamic;
+    final categoriesResult = results[1] as dynamic;
+    final catalogResult = results[2] as dynamic;
+    final newestResult = !hasSearch && results.length > 3
+        ? results[3] as dynamic
+        : null;
+
+    final featured =
+        (featuredResult.isSuccess &&
+            featuredResult.data != null &&
+            (featuredResult.data as List<Book>).isNotEmpty)
+        ? featuredResult.data as List<Book>
         : _defaultMockBooks;
 
-    final categories = (categoriesResult.isSuccess && categoriesResult.data != null && categoriesResult.data!.isNotEmpty)
-        ? categoriesResult.data!
+    final categories =
+        (categoriesResult.isSuccess &&
+            categoriesResult.data != null &&
+            (categoriesResult.data as List<String>).isNotEmpty)
+        ? categoriesResult.data as List<String>
         : _defaultMockCategories;
 
     final catalog = (catalogResult.isSuccess && catalogResult.data != null)
-        ? catalogResult.data!
+        ? catalogResult.data as List<Book>
         : (hasSearch ? <Book>[] : _defaultMockBooks);
+
+    List<Book> newArrivals;
+    if (newestResult != null &&
+        newestResult.isSuccess &&
+        newestResult.data != null &&
+        (newestResult.data as List<Book>).isNotEmpty) {
+      newArrivals = newestResult.data as List<Book>;
+    } else if (catalog.isNotEmpty) {
+      final sorted = List<Book>.from(catalog);
+      sorted.sort((a, b) {
+        final da = a.createdAt;
+        final db = b.createdAt;
+        if (da != null && db != null) return db.compareTo(da);
+        return 0;
+      });
+      newArrivals = sorted.take(10).toList();
+    } else {
+      newArrivals = const [];
+    }
 
     emit(
       HomeLoaded(
         featuredBooks: featured,
         categories: categories,
         catalogBooks: catalog,
+        newArrivals: newArrivals,
         selectedCategory: initialCategory,
         searchQuery: hasSearch ? event.initialSearchQuery : null,
+        persona: event.persona,
+        exploreAll: event.exploreAll,
       ),
     );
   }
@@ -264,10 +348,18 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         return b;
       }).toList();
 
+      final updatedNewArrivals = currentState.newArrivals.map((b) {
+        if (b.id == event.bookId) {
+          return b.copyWith(isFavorite: !b.isFavorite);
+        }
+        return b;
+      }).toList();
+
       emit(
         currentState.copyWith(
           featuredBooks: updatedFeatured,
           catalogBooks: updatedCatalog,
+          newArrivals: updatedNewArrivals,
         ),
       );
 
@@ -287,10 +379,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           category: event.category,
           sortBy: currentState.sortBy,
           searchQuery: currentState.searchQuery,
+          persona: currentState.persona,
+          exploreAll: currentState.exploreAll,
         ),
       );
 
-      final books = (result.isSuccess && result.data != null) ? result.data! : <Book>[];
+      final books = (result.isSuccess && result.data != null)
+          ? result.data!
+          : <Book>[];
 
       emit(
         currentState.copyWith(
@@ -314,6 +410,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           category: currentState.selectedCategory,
           sortBy: currentState.sortBy,
           searchQuery: event.query,
+          persona: currentState.persona,
+          exploreAll: currentState.exploreAll,
         ),
       );
 
@@ -343,10 +441,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           category: currentState.selectedCategory,
           sortBy: event.sortBy,
           searchQuery: currentState.searchQuery,
+          persona: currentState.persona,
+          exploreAll: currentState.exploreAll,
         ),
       );
 
-      final books = (result.isSuccess && result.data != null) ? result.data! : <Book>[];
+      final books = (result.isSuccess && result.data != null)
+          ? result.data!
+          : <Book>[];
 
       emit(
         currentState.copyWith(
@@ -369,6 +471,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           sortBy: currentState.sortBy,
           searchQuery: currentState.searchQuery,
           page: nextPage,
+          persona: currentState.persona,
+          exploreAll: currentState.exploreAll,
         ),
       );
 
@@ -379,7 +483,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         } else {
           emit(
             currentState.copyWith(
-              catalogBooks: List.of(currentState.catalogBooks)..addAll(newBooks),
+              catalogBooks: List.of(currentState.catalogBooks)
+                ..addAll(newBooks),
               currentPage: nextPage,
             ),
           );
@@ -402,6 +507,8 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
           sortBy: currentState.sortBy,
           searchQuery: currentState.searchQuery,
           page: event.page,
+          persona: currentState.persona,
+          exploreAll: currentState.exploreAll,
         ),
       );
 

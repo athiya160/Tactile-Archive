@@ -10,6 +10,8 @@ abstract class CatalogRepository {
     int page = 1,
     int limit = 10,
     String? searchQuery,
+    String? persona,
+    bool exploreAll = false,
   });
   // watchFavoriteIds() has been moved to FavoritesRepository (C-5 fix).
 }

@@ -18,78 +18,58 @@ class HomeRolesEntrySection extends StatelessWidget {
     return ValueListenableBuilder<bool>(
       valueListenable: ApiService.authState,
       builder: (context, isLoggedIn, _) {
+        final isStudent = isLoggedIn && ApiService.userType == UserType.student;
         final cards = [
           _RoleCardData(
-            badge: 'MARKETPLACE',
+            badge: 'CUSTOMER ACCOUNT',
             title: 'Customer',
             description:
-                'Discover verified new and pre-owned titles, manage orders, and shop with community escrow safety.',
+                'Buy, rent, or borrow books, curate your personal bookshelf, and track reading goals.',
             icon: Icons.shopping_bag_outlined,
             accent: DSColors.deepForestGreen,
-            primaryLabel: isLoggedIn ? 'Open Marketplace' : 'Get Started',
+            primaryLabel: isLoggedIn ? 'Explore Marketplace' : 'Get Started',
             onPrimaryTap: () => isLoggedIn
-                ? context.go('/customer')
+                ? context.go('/')
                 : context.push('/register', extra: UserType.customer),
             secondaryLabel: isLoggedIn ? null : 'Sign In',
             onSecondaryTap: isLoggedIn
                 ? null
                 : () => context.push('/login', extra: UserRole.customer),
           ),
+          if (!isLoggedIn || isStudent)
+            _RoleCardData(
+              badge: 'STUDENT ACCOUNT',
+              title: 'Student',
+              description:
+                  'Access semester textbook matching, organize academic subjects, and plan exams with AI study tools.',
+              icon: Icons.school_outlined,
+              accent: const Color(0xFF2E7D32),
+              primaryLabel: isStudent ? 'Academic Hub' : 'Student Sign Up',
+              onPrimaryTap: () {
+                if (isStudent) {
+                  context.go('/student');
+                } else {
+                  context.push('/register', extra: UserType.student);
+                }
+              },
+              secondaryLabel: isLoggedIn ? null : 'Sign In',
+              onSecondaryTap: isLoggedIn ? null : () => context.push('/login'),
+            ),
           _RoleCardData(
-            badge: 'STUDY MODE',
-            title: 'Student',
+            badge: 'PROVIDER ACCOUNT',
+            title: 'Provider',
             description:
-                'Access semester textbook matching, organize academic subjects, and plan exams with AI study tools.',
-            icon: Icons.school_outlined,
-            accent: const Color(0xFF2E7D32),
-            primaryLabel: isLoggedIn && ApiService.activeExperience == UserType.student
-                ? 'Student Dashboard'
-                : 'Student Sign Up',
-            onPrimaryTap: () {
-              if (isLoggedIn && ApiService.activeExperience == UserType.student) {
-                context.go('/student');
-              } else {
-                context.push('/register', extra: UserType.student);
-              }
-            },
-            secondaryLabel: isLoggedIn ? null : 'Sign In',
-            onSecondaryTap: isLoggedIn ? null : () => context.push('/login'),
-          ),
-          _RoleCardData(
-            badge: 'READING MODE',
-            title: 'Reader',
-            description:
-                'Build your living bookshelf, track annual reading goals, and explore curated reading companion insights.',
-            icon: Icons.auto_stories_outlined,
-            accent: const Color(0xFF2B6CB0),
-            primaryLabel: isLoggedIn && ApiService.activeExperience == UserType.reader
-                ? 'Reading Home'
-                : 'Reader Sign Up',
-            onPrimaryTap: () {
-              if (isLoggedIn && ApiService.activeExperience == UserType.reader) {
-                context.go('/reader');
-              } else {
-                context.push('/register', extra: UserType.reader);
-              }
-            },
-            secondaryLabel: isLoggedIn ? null : 'Sign In',
-            onSecondaryTap: isLoggedIn ? null : () => context.push('/login'),
-          ),
-          _RoleCardData(
-            badge: 'PROVIDER HUB',
-            title: 'Provider / Lender',
-            description:
-                'List physical books for sale, rent, or lending, manage fulfillment requests, and track earnings.',
+                'List physical books for sale, rent, or lending, manage store inventory, and fulfill orders.',
             icon: Icons.storefront_outlined,
             accent: const Color(0xFFB7791F),
             primaryLabel: isLoggedIn && ApiService.isProvider
-                ? 'Provider Hub'
+                ? 'Manage Store'
                 : 'Become a Provider',
             onPrimaryTap: () {
               if (isLoggedIn && ApiService.isProvider) {
                 context.go('/provider');
               } else if (isLoggedIn) {
-                context.go('/provider');
+                context.go('/profile');
               } else {
                 context.push('/register', extra: UserRole.provider);
               }
@@ -133,7 +113,7 @@ class HomeRolesEntrySection extends StatelessWidget {
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'Tailored Access for Every Reader & Provider',
+                              'Three Account Types, One Shared Marketplace',
                               style: GoogleFonts.playfairDisplay(
                                 fontSize: isDesktop ? 30 : 22,
                                 fontWeight: FontWeight.bold,
@@ -156,16 +136,25 @@ class HomeRolesEntrySection extends StatelessWidget {
                         const SizedBox(width: 16),
                         OutlinedButton.icon(
                           onPressed: () => context.push('/welcome'),
-                          icon: const Icon(Icons.door_front_door_outlined, size: 16),
+                          icon: const Icon(
+                            Icons.door_front_door_outlined,
+                            size: 16,
+                          ),
                           label: Text(
                             'All Sign-In Options',
-                            style: GoogleFonts.inter(fontWeight: FontWeight.w600, fontSize: 13),
+                            style: GoogleFonts.inter(
+                              fontWeight: FontWeight.w600,
+                              fontSize: 13,
+                            ),
                           ),
                           style: OutlinedButton.styleFrom(
                             foregroundColor: DSColors.deepForestGreen,
                             side: const BorderSide(color: DSColors.softBorder),
                             backgroundColor: DSColors.paperWhite,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 16,
+                              vertical: 12,
+                            ),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(DSRadius.md),
                             ),
@@ -190,27 +179,23 @@ class HomeRolesEntrySection extends StatelessWidget {
                   else if (isTablet)
                     Column(
                       children: [
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: _RoleEntryCard(data: cards[0])),
-                              const SizedBox(width: 16),
-                              Expanded(child: _RoleEntryCard(data: cards[1])),
-                            ],
+                        for (var i = 0; i < cards.length; i += 2) ...[
+                          if (i > 0) const SizedBox(height: 16),
+                          IntrinsicHeight(
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Expanded(child: _RoleEntryCard(data: cards[i])),
+                                const SizedBox(width: 16),
+                                Expanded(
+                                  child: i + 1 < cards.length
+                                      ? _RoleEntryCard(data: cards[i + 1])
+                                      : const SizedBox.shrink(),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: 16),
-                        IntrinsicHeight(
-                          child: Row(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Expanded(child: _RoleEntryCard(data: cards[2])),
-                              const SizedBox(width: 16),
-                              Expanded(child: _RoleEntryCard(data: cards[3])),
-                            ],
-                          ),
-                        ),
+                        ],
                       ],
                     )
                   else
@@ -280,7 +265,9 @@ class _RoleEntryCardState extends State<_RoleEntryCard> {
           color: DSColors.paperWhite,
           borderRadius: BorderRadius.circular(DSRadius.card),
           border: Border.all(
-            color: _hovered ? d.accent.withValues(alpha: 0.45) : DSColors.softBorder,
+            color: _hovered
+                ? d.accent.withValues(alpha: 0.45)
+                : DSColors.softBorder,
             width: 1.2,
           ),
           boxShadow: [
@@ -311,7 +298,10 @@ class _RoleEntryCardState extends State<_RoleEntryCard> {
                       child: Icon(d.icon, color: d.accent, size: 22),
                     ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 4,
+                      ),
                       decoration: BoxDecoration(
                         color: d.accent.withValues(alpha: 0.08),
                         borderRadius: BorderRadius.circular(6),
@@ -360,14 +350,20 @@ class _RoleEntryCardState extends State<_RoleEntryCard> {
                     backgroundColor: d.accent,
                     foregroundColor: Colors.white,
                     elevation: 0,
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 10,
+                    ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8),
                     ),
                   ),
                   child: Text(
                     d.primaryLabel,
-                    style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+                    style: GoogleFonts.inter(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
                 if (d.secondaryLabel != null && d.onSecondaryTap != null)
@@ -375,11 +371,17 @@ class _RoleEntryCardState extends State<_RoleEntryCard> {
                     onPressed: d.onSecondaryTap,
                     style: TextButton.styleFrom(
                       foregroundColor: d.accent,
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 8,
+                      ),
                     ),
                     child: Text(
                       d.secondaryLabel!,
-                      style: GoogleFonts.inter(fontSize: 12.5, fontWeight: FontWeight.w600),
+                      style: GoogleFonts.inter(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
               ],

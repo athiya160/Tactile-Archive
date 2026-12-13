@@ -62,7 +62,7 @@ class _ReaderPreferencesPageState extends State<ReaderPreferencesPage> {
     if (!mounted) return;
 
     if (success) {
-      context.go('/reader');
+      context.go('/library');
     } else {
       setState(() {
         _isLoading = false;

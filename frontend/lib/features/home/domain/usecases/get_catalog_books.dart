@@ -9,6 +9,8 @@ class GetCatalogBooksParams {
   final int page;
   final int limit;
   final String? searchQuery;
+  final String? persona;
+  final bool exploreAll;
 
   GetCatalogBooksParams({
     this.category,
@@ -16,6 +18,8 @@ class GetCatalogBooksParams {
     this.page = 1,
     this.limit = 10,
     this.searchQuery,
+    this.persona,
+    this.exploreAll = false,
   });
 }
 
@@ -32,6 +36,8 @@ class GetCatalogBooks implements UseCase<List<Book>, GetCatalogBooksParams> {
       page: params.page,
       limit: params.limit,
       searchQuery: params.searchQuery,
+      persona: params.persona,
+      exploreAll: params.exploreAll,
     );
   }
 }

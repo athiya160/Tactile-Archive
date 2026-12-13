@@ -2,7 +2,7 @@ import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from app.core.database import SessionLocal
-from app.models.user import User
+from app.models.user import User, normalize_legacy_persona
 from app.models.student_profile import StudentProfile
 from app.models.reader_profile import ReaderProfile
 from app.schemas.student_profile import StudentProfilePayload, StudentProfileResponse
@@ -119,14 +119,19 @@ def get_user_composite_profile(user: User = Depends(get_current_user), db: Sessi
 
     user_display_name = user.name or (user.email.split("@")[0].title() if user.email else "Reader")
 
+    raw_persona = normalize_legacy_persona(user.user_type)
+    raw_exp = raw_persona
+    customer_type = raw_persona if (user.role or "customer") == "customer" else None
+
     return {
         "id": user.id,
         "email": user.email,
         "name": user_display_name,
         "role": user.role or "customer",
-        "user_type": user.user_type or "reader",
-        "persona": user.user_type or "reader",
-        "active_experience": getattr(user, "active_experience", None) or user.user_type or "reader",
+        "user_type": raw_persona,
+        "persona": raw_persona,
+        "customer_type": customer_type,
+        "active_experience": raw_exp,
         "provider_enabled": bool(getattr(user, "provider_enabled", False)),
         "provider_status": getattr(user, "provider_status", "not_enrolled") or "not_enrolled",
         "onboarding_completed": bool(user.onboarding_completed),
@@ -231,7 +236,10 @@ def update_reader_profile(
     if not db_user:
         raise HTTPException(status_code=404, detail="User not found")
 
-    db_user.user_type = "reader"
+    if not db_user.user_type or str(db_user.user_type).strip().lower() == "reader":
+        db_user.user_type = "customer"
+    if not db_user.active_experience or str(db_user.active_experience).strip().lower() == "reader":
+        db_user.active_experience = db_user.user_type
     db_user.onboarding_completed = True
 
     rp = db.query(ReaderProfile).filter(ReaderProfile.user_id == db_user.id).first()

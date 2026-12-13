@@ -33,18 +33,8 @@ class _LoginPageState extends State<LoginPage> {
     if (!mounted) return;
     if (ApiService.isAdmin) {
       context.go('/admin');
-    } else if (ApiService.role == UserRole.provider || ApiService.isProvider) {
-      context.go('/provider');
-    } else if (ApiService.activeExperience == UserType.student) {
-      if (!ApiService.onboardingCompleted) {
-        context.go('/onboarding/student-preferences');
-      } else {
-        context.go('/student');
-      }
-    } else if (ApiService.activeExperience == UserType.customer) {
-      context.go('/');
     } else {
-      context.go('/reader');
+      context.go('/');
     }
   }
 
@@ -76,10 +66,7 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _handleGoogleSignIn() async {
     setState(() => _isLoading = true);
-    await GoogleAuthService.signInWithGoogle(
-      context,
-      personaHint: 'customer',
-    );
+    await GoogleAuthService.signInWithGoogle(context, personaHint: 'customer');
     if (mounted) {
       setState(() => _isLoading = false);
     }
@@ -105,7 +92,9 @@ class _LoginPageState extends State<LoginPage> {
                       Container(
                         padding: const EdgeInsets.all(6),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF0D697).withValues(alpha: 0.35),
+                          color: const Color(
+                            0xFFF0D697,
+                          ).withValues(alpha: 0.35),
                           borderRadius: BorderRadius.circular(8),
                         ),
                         child: const FaIcon(
@@ -141,11 +130,18 @@ class _LoginPageState extends State<LoginPage> {
                 },
                 borderRadius: BorderRadius.circular(6),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 4,
+                  ),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const Icon(Icons.arrow_back, size: 16, color: DSColors.charcoal),
+                      const Icon(
+                        Icons.arrow_back,
+                        size: 16,
+                        color: DSColors.charcoal,
+                      ),
                       const SizedBox(width: 4),
                       Text(
                         'Browse Store',
@@ -214,19 +210,27 @@ class _LoginPageState extends State<LoginPage> {
                               padding: const EdgeInsets.all(4),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFF3F4F6),
-                                borderRadius: BorderRadius.circular(DSRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.md,
+                                ),
                               ),
                               child: Row(
                                 children: [
                                   Expanded(
                                     child: Container(
-                                      padding: const EdgeInsets.symmetric(vertical: 8),
+                                      padding: const EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
                                       decoration: BoxDecoration(
                                         color: Colors.white,
-                                        borderRadius: BorderRadius.circular(DSRadius.sm),
+                                        borderRadius: BorderRadius.circular(
+                                          DSRadius.sm,
+                                        ),
                                         boxShadow: [
                                           BoxShadow(
-                                            color: Colors.black.withValues(alpha: 0.06),
+                                            color: Colors.black.withValues(
+                                              alpha: 0.06,
+                                            ),
                                             blurRadius: 4,
                                             offset: const Offset(0, 1),
                                           ),
@@ -248,10 +252,14 @@ class _LoginPageState extends State<LoginPage> {
                                     child: GestureDetector(
                                       onTap: () => context.push('/register'),
                                       child: Container(
-                                        padding: const EdgeInsets.symmetric(vertical: 8),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 8,
+                                        ),
                                         decoration: BoxDecoration(
                                           color: Colors.transparent,
-                                          borderRadius: BorderRadius.circular(DSRadius.sm),
+                                          borderRadius: BorderRadius.circular(
+                                            DSRadius.sm,
+                                          ),
                                         ),
                                         child: Center(
                                           child: FittedBox(
@@ -297,7 +305,10 @@ class _LoginPageState extends State<LoginPage> {
                             const SizedBox(height: 4),
                             Text(
                               'Sign in to access your library, study planner, and AI concierge.',
-                              style: GoogleFonts.inter(fontSize: 12, color: DSColors.textMuted),
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                color: DSColors.textMuted,
+                              ),
                             ),
                             const SizedBox(height: 20),
 
@@ -306,11 +317,19 @@ class _LoginPageState extends State<LoginPage> {
                               width: double.infinity,
                               height: 48,
                               child: OutlinedButton(
-                                onPressed: _isLoading ? null : _handleGoogleSignIn,
+                                onPressed: _isLoading
+                                    ? null
+                                    : _handleGoogleSignIn,
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: Colors.white,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
-                                  side: const BorderSide(color: DSColors.softBorder),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      DSRadius.md,
+                                    ),
+                                  ),
+                                  side: const BorderSide(
+                                    color: DSColors.softBorder,
+                                  ),
                                   elevation: 0,
                                 ),
                                 child: FittedBox(
@@ -319,7 +338,11 @@ class _LoginPageState extends State<LoginPage> {
                                     mainAxisAlignment: MainAxisAlignment.center,
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      const FaIcon(FontAwesomeIcons.google, size: 16, color: Color(0xFFEA4335)),
+                                      const FaIcon(
+                                        FontAwesomeIcons.google,
+                                        size: 16,
+                                        color: Color(0xFFEA4335),
+                                      ),
                                       const SizedBox(width: 12),
                                       Text(
                                         'Continue with Google',
@@ -338,35 +361,56 @@ class _LoginPageState extends State<LoginPage> {
                             const SizedBox(height: 16),
                             Row(
                               children: [
-                                const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+                                const Expanded(
+                                  child: Divider(color: Color(0xFFE5E7EB)),
+                                ),
                                 Padding(
-                                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                  ),
                                   child: Text(
                                     'or continue with email',
-                                    style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF9CA3AF)),
+                                    style: GoogleFonts.inter(
+                                      fontSize: 11,
+                                      color: const Color(0xFF9CA3AF),
+                                    ),
                                   ),
                                 ),
-                                const Expanded(child: Divider(color: Color(0xFFE5E7EB))),
+                                const Expanded(
+                                  child: Divider(color: Color(0xFFE5E7EB)),
+                                ),
                               ],
                             ),
                             const SizedBox(height: 16),
 
                             if (_errorMessage != null) ...[
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 10,
+                                ),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFFFEF2F2),
                                   borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(color: const Color(0xFFFECACA)),
+                                  border: Border.all(
+                                    color: const Color(0xFFFECACA),
+                                  ),
                                 ),
                                 child: Row(
                                   children: [
-                                    const Icon(Icons.error_outline, size: 16, color: Color(0xFFDC2626)),
+                                    const Icon(
+                                      Icons.error_outline,
+                                      size: 16,
+                                      color: Color(0xFFDC2626),
+                                    ),
                                     const SizedBox(width: 8),
                                     Expanded(
                                       child: Text(
                                         _errorMessage!,
-                                        style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFDC2626)),
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          color: const Color(0xFFDC2626),
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -390,15 +434,30 @@ class _LoginPageState extends State<LoginPage> {
                               keyboardType: TextInputType.emailAddress,
                               decoration: InputDecoration(
                                 hintText: 'name@example.com',
-                                hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFA0AEC0)),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                hintStyle: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: const Color(0xFFA0AEC0),
+                                ),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(DSRadius.md),
-                                  borderSide: const BorderSide(color: DSColors.softBorder),
+                                  borderRadius: BorderRadius.circular(
+                                    DSRadius.md,
+                                  ),
+                                  borderSide: const BorderSide(
+                                    color: DSColors.softBorder,
+                                  ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(DSRadius.md),
-                                  borderSide: const BorderSide(color: DSColors.deepForestGreen, width: 1.5),
+                                  borderRadius: BorderRadius.circular(
+                                    DSRadius.md,
+                                  ),
+                                  borderSide: const BorderSide(
+                                    color: DSColors.deepForestGreen,
+                                    width: 1.5,
+                                  ),
                                 ),
                               ),
                             ),
@@ -419,23 +478,42 @@ class _LoginPageState extends State<LoginPage> {
                               obscureText: _obscurePassword,
                               decoration: InputDecoration(
                                 hintText: 'Enter your password',
-                                hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFA0AEC0)),
+                                hintStyle: GoogleFonts.inter(
+                                  fontSize: 12,
+                                  color: const Color(0xFFA0AEC0),
+                                ),
                                 suffixIcon: IconButton(
                                   icon: Icon(
-                                    _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
                                     size: 18,
                                     color: const Color(0xFFA0AEC0),
                                   ),
-                                  onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                                  onPressed: () => setState(
+                                    () => _obscurePassword = !_obscurePassword,
+                                  ),
                                 ),
-                                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 12,
+                                ),
                                 border: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(DSRadius.md),
-                                  borderSide: const BorderSide(color: DSColors.softBorder),
+                                  borderRadius: BorderRadius.circular(
+                                    DSRadius.md,
+                                  ),
+                                  borderSide: const BorderSide(
+                                    color: DSColors.softBorder,
+                                  ),
                                 ),
                                 focusedBorder: OutlineInputBorder(
-                                  borderRadius: BorderRadius.circular(DSRadius.md),
-                                  borderSide: const BorderSide(color: DSColors.deepForestGreen, width: 1.5),
+                                  borderRadius: BorderRadius.circular(
+                                    DSRadius.md,
+                                  ),
+                                  borderSide: const BorderSide(
+                                    color: DSColors.deepForestGreen,
+                                    width: 1.5,
+                                  ),
                                 ),
                               ),
                             ),
@@ -467,17 +545,27 @@ class _LoginPageState extends State<LoginPage> {
                                   backgroundColor: DSColors.deepForestGreen,
                                   foregroundColor: Colors.white,
                                   elevation: 2,
-                                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(DSRadius.md)),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(
+                                      DSRadius.md,
+                                    ),
+                                  ),
                                 ),
                                 child: _isLoading
                                     ? const SizedBox(
                                         width: 22,
                                         height: 22,
-                                        child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                        child: CircularProgressIndicator(
+                                          color: Colors.white,
+                                          strokeWidth: 2,
+                                        ),
                                       )
                                     : Text(
                                         'Sign In',
-                                        style: GoogleFonts.inter(fontWeight: FontWeight.bold, fontSize: 14),
+                                        style: GoogleFonts.inter(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 14,
+                                        ),
                                       ),
                               ),
                             ),
@@ -510,10 +598,18 @@ class _LoginPageState extends State<LoginPage> {
                                     Container(
                                       padding: const EdgeInsets.all(6),
                                       decoration: BoxDecoration(
-                                        color: const Color(0xFFF0D697).withValues(alpha: 0.5),
-                                        borderRadius: BorderRadius.circular(DSRadius.sm),
+                                        color: const Color(
+                                          0xFFF0D697,
+                                        ).withValues(alpha: 0.5),
+                                        borderRadius: BorderRadius.circular(
+                                          DSRadius.sm,
+                                        ),
                                       ),
-                                      child: const FaIcon(FontAwesomeIcons.featherPointed, size: 14, color: DSColors.deepForestGreen),
+                                      child: const FaIcon(
+                                        FontAwesomeIcons.featherPointed,
+                                        size: 14,
+                                        color: DSColors.deepForestGreen,
+                                      ),
                                     ),
                                     const SizedBox(width: 8),
                                     Flexible(
@@ -542,8 +638,8 @@ class _LoginPageState extends State<LoginPage> {
                                 const SizedBox(height: 18),
                                 _buildRightFeatureItem(
                                   Icons.shopping_bag_outlined,
-                                  'Customer Marketplace',
-                                  'Explore verified books, buy new & used, rent with zero deposit, or borrow locally.',
+                                  'Customer & Reading Marketplace',
+                                  'Buy, rent, or borrow books, curate your living bookshelf, and track reading goals.',
                                 ),
                                 const SizedBox(height: 14),
                                 _buildRightFeatureItem(
@@ -553,30 +649,33 @@ class _LoginPageState extends State<LoginPage> {
                                 ),
                                 const SizedBox(height: 14),
                                 _buildRightFeatureItem(
-                                  Icons.auto_stories_outlined,
-                                  'Reader Bookshelf',
-                                  'Build your personal library, log reading progress, and receive AI book recommendations.',
-                                ),
-                                const SizedBox(height: 14),
-                                _buildRightFeatureItem(
                                   Icons.storefront_outlined,
-                                  'Lender & Provider Portal',
-                                  'List physical books to earn passive rental revenue with 100% community escrow protection.',
+                                  'Provider Storefront',
+                                  'List physical books for sale, rent, or lending with 100% community escrow protection.',
                                 ),
                               ],
                             ),
                             const SizedBox(height: 24),
                             // Trust badge
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 12,
+                              ),
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(DSRadius.md),
+                                borderRadius: BorderRadius.circular(
+                                  DSRadius.md,
+                                ),
                                 border: Border.all(color: DSColors.softBorder),
                               ),
                               child: Row(
                                 children: [
-                                  const Icon(Icons.lock_outline_rounded, size: 16, color: DSColors.deepForestGreen),
+                                  const Icon(
+                                    Icons.lock_outline_rounded,
+                                    size: 16,
+                                    color: DSColors.deepForestGreen,
+                                  ),
                                   const SizedBox(width: 8),
                                   Expanded(
                                     child: Text(
@@ -646,12 +745,20 @@ class _LoginPageState extends State<LoginPage> {
             children: [
               Text(
                 title,
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: DSColors.charcoal),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: DSColors.charcoal,
+                ),
               ),
               const SizedBox(height: 2),
               Text(
                 subtitle,
-                style: GoogleFonts.inter(fontSize: 11, color: DSColors.textMuted, height: 1.35),
+                style: GoogleFonts.inter(
+                  fontSize: 11,
+                  color: DSColors.textMuted,
+                  height: 1.35,
+                ),
               ),
             ],
           ),

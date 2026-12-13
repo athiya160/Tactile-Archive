@@ -93,8 +93,8 @@ void main() {
       'active_experience': 'reader',
     });
     ApiService.token = 'mock_token';
-    ApiService.userType = UserType.reader;
-    ApiService.activeExperience = UserType.reader;
+    ApiService.userType = UserType.customer;
+    ApiService.activeExperience = UserType.customer;
     FlutterError.onError = FlutterError.dumpErrorToConsole;
   });
 
@@ -174,16 +174,16 @@ void main() {
         assertNoOverflow(tester, 'RegisterPage Step 2 (Student) at ${entry.key}');
       });
 
-      testWidgets('RegisterPage Step 2 (Reader) renders cleanly at ${entry.key}', (tester) async {
+      testWidgets('RegisterPage Step 2 (Customer) renders cleanly at ${entry.key}', (tester) async {
         tester.view.physicalSize = entry.value;
         tester.view.devicePixelRatio = 1.0;
         addTearDown(tester.view.resetPhysicalSize);
 
-        await tester.pumpWidget(wrapWithApp(const RegisterPage(persona: UserType.reader), entry.value));
+        await tester.pumpWidget(wrapWithApp(const RegisterPage(persona: UserType.customer), entry.value));
         await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.byType(RegisterPage), findsOneWidget);
-        assertNoOverflow(tester, 'RegisterPage Step 2 (Reader) at ${entry.key}');
+        assertNoOverflow(tester, 'RegisterPage Step 2 (Customer) at ${entry.key}');
       });
       testWidgets('LoginRequiredDialog renders cleanly at ${entry.key}', (tester) async {
         tester.view.physicalSize = entry.value;

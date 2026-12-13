@@ -60,6 +60,7 @@ class Book {
   final String? shippingPreference;
   final String? defectsDescription;
   final String? bindingType;
+  final DateTime? createdAt;
 
   const Book({
     required this.id,
@@ -115,6 +116,7 @@ class Book {
     this.shippingPreference,
     this.defectsDescription,
     this.bindingType,
+    this.createdAt,
   });
 
   Book copyWith({
@@ -157,6 +159,7 @@ class Book {
     bool? canRent,
     bool? canBorrow,
     Map<String, dynamic>? rentalOptions,
+    DateTime? createdAt,
   }) {
     return Book(
       id: id ?? this.id,
@@ -199,6 +202,7 @@ class Book {
       canRent: canRent ?? this.canRent,
       canBorrow: canBorrow ?? this.canBorrow,
       rentalOptions: rentalOptions ?? this.rentalOptions,
+      createdAt: createdAt ?? this.createdAt,
     );
   }
 

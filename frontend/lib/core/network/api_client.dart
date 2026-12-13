@@ -92,8 +92,6 @@ class ApiClient {
     return headers;
   }
 
-
-
   Future<dynamic> getJson(
     String path, {
     Map<String, dynamic>? queryParameters,
@@ -108,7 +106,10 @@ class ApiClient {
       debugPrint(
         '[ApiClient] GET response from: $uri status: ${response.statusCode}',
       );
-      if (response.statusCode == 401 && !isRetry && ApiService.refreshToken != null && !_nonRetryablePaths.contains(path)) {
+      if (response.statusCode == 401 &&
+          !isRetry &&
+          ApiService.refreshToken != null &&
+          !_nonRetryablePaths.contains(path)) {
         final renewed = await ApiService.refreshAccessToken();
         if (renewed) {
           return getJson(path, queryParameters: queryParameters, isRetry: true);
@@ -138,7 +139,10 @@ class ApiClient {
       debugPrint(
         '[ApiClient] POST response from: $uri status: ${response.statusCode}',
       );
-      if (response.statusCode == 401 && !isRetry && ApiService.refreshToken != null && !_nonRetryablePaths.contains(path)) {
+      if (response.statusCode == 401 &&
+          !isRetry &&
+          ApiService.refreshToken != null &&
+          !_nonRetryablePaths.contains(path)) {
         final renewed = await ApiService.refreshAccessToken();
         if (renewed) {
           return postJson(path, body: body, isRetry: true);
@@ -168,7 +172,10 @@ class ApiClient {
       debugPrint(
         '[ApiClient] PUT response from: $uri status: ${response.statusCode}',
       );
-      if (response.statusCode == 401 && !isRetry && ApiService.refreshToken != null && !_nonRetryablePaths.contains(path)) {
+      if (response.statusCode == 401 &&
+          !isRetry &&
+          ApiService.refreshToken != null &&
+          !_nonRetryablePaths.contains(path)) {
         final renewed = await ApiService.refreshAccessToken();
         if (renewed) {
           return putJson(path, body: body, isRetry: true);
@@ -180,10 +187,7 @@ class ApiClient {
     }
   }
 
-  Future<dynamic> deleteJson(
-    String path, {
-    bool isRetry = false,
-  }) async {
+  Future<dynamic> deleteJson(String path, {bool isRetry = false}) async {
     final uri = buildUri(path);
     debugPrint('[ApiClient] DELETE request to: $uri');
     try {
@@ -193,7 +197,10 @@ class ApiClient {
       debugPrint(
         '[ApiClient] DELETE response from: $uri status: ${response.statusCode}',
       );
-      if (response.statusCode == 401 && !isRetry && ApiService.refreshToken != null && !_nonRetryablePaths.contains(path)) {
+      if (response.statusCode == 401 &&
+          !isRetry &&
+          ApiService.refreshToken != null &&
+          !_nonRetryablePaths.contains(path)) {
         final renewed = await ApiService.refreshAccessToken();
         if (renewed) {
           return deleteJson(path, isRetry: true);
@@ -210,22 +217,19 @@ class ApiClient {
     debugPrint('[ApiClient] Multipart POST request to: $uri');
     try {
       final request = http.MultipartRequest('POST', uri);
-      
+
       if (ApiService.token != null && ApiService.token!.isNotEmpty) {
         request.headers['Authorization'] = 'Bearer ${ApiService.token}';
       }
 
-      request.files.add(
-        await http.MultipartFile.fromPath(
-          'file',
-          file.path,
-        ),
-      );
+      request.files.add(await http.MultipartFile.fromPath('file', file.path));
 
       final streamedResponse = await request.send();
       final response = await http.Response.fromStream(streamedResponse);
-      
-      debugPrint('[ApiClient] Multipart POST response status: ${response.statusCode}');
+
+      debugPrint(
+        '[ApiClient] Multipart POST response status: ${response.statusCode}',
+      );
       return _processResponse(response, path);
     } catch (error) {
       return _handleError(error, path);
@@ -238,10 +242,14 @@ class ApiClient {
       throw error;
     }
     if (error is TimeoutException) {
-      throw const NetworkFailure('Server request timed out. Please check your connection.');
+      throw const NetworkFailure(
+        'Server request timed out. Please check your connection.',
+      );
     }
     if (error is SocketException) {
-      throw const NetworkFailure('Unable to connect to server. Please check your network connection.');
+      throw const NetworkFailure(
+        'Unable to connect to server. Please check your network connection.',
+      );
     }
     throw ServerFailure(error.toString());
   }
@@ -256,12 +264,18 @@ class ApiClient {
       }
     }
 
-    if (response.statusCode == 401 || response.statusCode == 403) {
+    if (response.statusCode == 401) {
       if (ApiService.isLoggedIn) {
         ApiService.logout();
         AppRouter.router.go('/login');
       }
       throw ServerFailure('Session expired or unauthorized.');
+    }
+
+    if (response.statusCode == 403) {
+      throw ServerFailure(
+        'You do not have permission to access this resource.',
+      );
     }
 
     throw ServerFailure('Request failed for $path (${response.statusCode}).');

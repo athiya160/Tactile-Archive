@@ -4,6 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/design_system/tokens/ds_colors.dart';
+import '../../../../core/widgets/account_menu.dart';
 import '../../../../core/widgets/tactile_footer.dart';
 import 'provider_dashboard_page.dart';
 
@@ -14,7 +15,8 @@ class ProfilePage extends StatefulWidget {
   State<ProfilePage> createState() => _ProfilePageState();
 }
 
-class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStateMixin {
+class _ProfilePageState extends State<ProfilePage>
+    with SingleTickerProviderStateMixin {
   late TabController _tabController;
   bool _isProviderMode = false;
   bool _isLoading = false;
@@ -47,7 +49,7 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       {'icon': '🏆', 'title': 'Early Reader'},
       {'icon': '🔄', 'title': 'Community Builder'},
       {'icon': '📚', 'title': 'Book Explorer'},
-    ]
+    ],
   };
 
   List<Map<String, dynamic>> _activityFeed = [];
@@ -59,7 +61,9 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     _tabController.addListener(() {
       if (!_tabController.indexIsChanging) setState(() {});
     });
-    _fetchProfileData();
+    if (ApiService.isLoggedIn) {
+      _fetchProfileData();
+    }
   }
 
   @override
@@ -71,47 +75,63 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   Future<void> _fetchProfileData() async {
     try {
       await Future.wait([
-        ApiService.get('/users/me/profile').timeout(const Duration(seconds: 3)).then((res) {
-          if (res.statusCode == 200 && res.data != null && mounted) {
-            final data = res.data as Map<String, dynamic>;
-            setState(() {
-              _profileData['name'] = data['name'] ?? _profileData['name'];
-              _profileData['email'] = data['email'] ?? _profileData['email'];
-              if (data['phone'] != null) {
-                _profileData['phone'] = data['phone'];
+        ApiService.get('/users/me/profile')
+            .timeout(const Duration(seconds: 3))
+            .then((res) {
+              if (res.statusCode == 200 && res.data != null && mounted) {
+                final data = res.data as Map<String, dynamic>;
+                setState(() {
+                  _profileData['name'] = data['name'] ?? _profileData['name'];
+                  _profileData['email'] =
+                      data['email'] ?? _profileData['email'];
+                  if (data['phone'] != null) {
+                    _profileData['phone'] = data['phone'];
+                  }
+                  if (data['student_profile'] != null) {
+                    _profileData['student_profile'] = data['student_profile'];
+                  }
+                  if (data['stats'] != null) {
+                    _profileData['stats'] = data['stats'];
+                  }
+                  if (data['currently_reading'] != null) {
+                    _profileData['currently_reading'] =
+                        data['currently_reading'];
+                  }
+                  if (data['passport'] != null) {
+                    _profileData['passport'] = data['passport'];
+                  }
+                });
               }
-              if (data['student_profile'] != null) {
-                _profileData['student_profile'] = data['student_profile'];
+            })
+            .catchError((_) {}),
+        ApiService.get('/activity/feed')
+            .timeout(const Duration(seconds: 3))
+            .then((actRes) {
+              if (actRes.statusCode == 200 && actRes.data is List && mounted) {
+                setState(() {
+                  _activityFeed = (actRes.data as List)
+                      .map((e) => Map<String, dynamic>.from(e as Map))
+                      .toList();
+                });
               }
-              if (data['stats'] != null) {
-                _profileData['stats'] = data['stats'];
+            })
+            .catchError((_) {}),
+        ApiService.get('/gamification/passport')
+            .timeout(const Duration(seconds: 3))
+            .then((passRes) {
+              if (passRes.statusCode == 200 &&
+                  passRes.data != null &&
+                  mounted) {
+                final passData = passRes.data as Map<String, dynamic>;
+                setState(() {
+                  if (passData['books_borrowed_count'] != null) {
+                    _profileData['stats']['books_count'] =
+                        passData['books_borrowed_count'];
+                  }
+                });
               }
-              if (data['currently_reading'] != null) {
-                _profileData['currently_reading'] = data['currently_reading'];
-              }
-              if (data['passport'] != null) {
-                _profileData['passport'] = data['passport'];
-              }
-            });
-          }
-        }).catchError((_) {}),
-        ApiService.get('/activity/feed').timeout(const Duration(seconds: 3)).then((actRes) {
-          if (actRes.statusCode == 200 && actRes.data is List && mounted) {
-            setState(() {
-              _activityFeed = (actRes.data as List).map((e) => Map<String, dynamic>.from(e as Map)).toList();
-            });
-          }
-        }).catchError((_) {}),
-        ApiService.get('/gamification/passport').timeout(const Duration(seconds: 3)).then((passRes) {
-          if (passRes.statusCode == 200 && passRes.data != null && mounted) {
-            final passData = passRes.data as Map<String, dynamic>;
-            setState(() {
-              if (passData['books_borrowed_count'] != null) {
-                _profileData['stats']['books_count'] = passData['books_borrowed_count'];
-              }
-            });
-          }
-        }).catchError((_) {}),
+            })
+            .catchError((_) {}),
       ]);
     } catch (_) {}
 
@@ -122,6 +142,12 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
 
   @override
   Widget build(BuildContext context) {
+    if (!ApiService.isLoggedIn) {
+      return AccountSessionActions.buildSignedOutGuard(
+        context,
+        title: 'My Profile',
+      );
+    }
     // If in Provider Mode, render Provider Operating Hub directly with toggle back
     if (_isProviderMode) {
       return ProviderDashboardPage(
@@ -144,8 +170,13 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           onPressed: () => context.go('/'),
         ),
         title: Text(
-          ApiService.activeExperience == UserType.student ? 'Student Academic Profile' : 'Reader Profile',
-          style: GoogleFonts.playfairDisplay(fontSize: 18, fontWeight: FontWeight.bold),
+          ApiService.userType == UserType.student
+              ? 'Student Academic Profile'
+              : 'My Profile',
+          style: GoogleFonts.playfairDisplay(
+            fontSize: 18,
+            fontWeight: FontWeight.bold,
+          ),
         ),
         actions: [
           // Adaptive Provider Mode / Activation Button
@@ -158,23 +189,34 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             ),
             child: InkWell(
               borderRadius: BorderRadius.circular(20),
-              onTap: ApiService.providerEnabled
+              onTap: ApiService.isProvider
                   ? () => setState(() => _isProviderMode = true)
                   : () => _showProviderActivationDialog(),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 6,
+                ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      ApiService.providerEnabled ? Icons.storefront_outlined : Icons.add_business_outlined,
+                      ApiService.isProvider
+                          ? Icons.storefront_outlined
+                          : Icons.add_business_outlined,
                       color: Colors.white,
                       size: 16,
                     ),
                     const SizedBox(width: 6),
                     Text(
-                      ApiService.providerEnabled ? 'Provider Hub' : 'Become a Provider',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
+                      ApiService.isProvider
+                          ? 'Manage Store'
+                          : 'Become a Provider',
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
                 ),
@@ -189,7 +231,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               shape: BoxShape.circle,
             ),
             child: IconButton(
-              icon: const Icon(Icons.settings_outlined, color: Colors.white, size: 18),
+              icon: const Icon(
+                Icons.settings_outlined,
+                color: Colors.white,
+                size: 18,
+              ),
               tooltip: 'Account Settings',
               onPressed: () => context.push('/account-settings'),
             ),
@@ -202,7 +248,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           indicatorWeight: 3,
           labelColor: Colors.white,
           unselectedLabelColor: Colors.white70,
-          labelStyle: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold),
+          labelStyle: GoogleFonts.inter(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+          ),
           unselectedLabelStyle: GoogleFonts.inter(fontSize: 14),
           tabs: const [
             Tab(text: 'Overview'),
@@ -212,7 +261,9 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         ),
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: DSColors.forestGreen))
+          ? const Center(
+              child: CircularProgressIndicator(color: DSColors.forestGreen),
+            )
           : TabBarView(
               controller: _tabController,
               children: [
@@ -283,7 +334,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
 
   Widget _buildHeaderCard(String name, String email) {
     final isStudent = ApiService.activeExperience == UserType.student;
-    final student = _profileData['student_profile'] as Map<String, dynamic>? ?? {};
+    final student =
+        _profileData['student_profile'] as Map<String, dynamic>? ?? {};
     final college = student['college'] ?? student['university'];
     final course = student['course'] ?? student['degree'];
     final semester = student['semester'];
@@ -335,13 +387,20 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   isStudent
                       ? 'Academic Member • $email • $phone'
                       : 'Reader since 2026 • $email • $phone',
-                  style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF718096)),
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    color: const Color(0xFF718096),
+                  ),
                 ),
                 if (isStudent && (college != null || course != null)) ...[
                   const SizedBox(height: 4),
                   Text(
                     '${college ?? ""}${college != null && course != null ? " • " : ""}${course ?? ""}${semester != null ? " ($semester)" : ""}',
-                    style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w600, color: const Color(0xFF0D3B2E)),
+                    style: GoogleFonts.inter(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: const Color(0xFF0D3B2E),
+                    ),
                   ),
                 ],
                 const SizedBox(height: 6),
@@ -350,12 +409,19 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   runSpacing: 4,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: isStudent ? const Color(0xFFF0F7F4) : const Color(0xFFFFF9F0),
+                        color: isStudent
+                            ? const Color(0xFFF0F7F4)
+                            : const Color(0xFFFFF9F0),
                         borderRadius: BorderRadius.circular(6),
                         border: Border.all(
-                          color: isStudent ? const Color(0xFFC6F6D5) : const Color(0xFFFDE68A),
+                          color: isStudent
+                              ? const Color(0xFFC6F6D5)
+                              : const Color(0xFFFDE68A),
                         ),
                       ),
                       child: Row(
@@ -364,7 +430,9 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           Icon(
                             isStudent ? Icons.school : Icons.star,
                             size: 12,
-                            color: isStudent ? const Color(0xFF0D3B2E) : const Color(0xFFD69E2E),
+                            color: isStudent
+                                ? const Color(0xFF0D3B2E)
+                                : const Color(0xFFD69E2E),
                           ),
                           const SizedBox(width: 4),
                           Text(
@@ -372,7 +440,9 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                             style: GoogleFonts.inter(
                               fontSize: 10,
                               fontWeight: FontWeight.bold,
-                              color: isStudent ? const Color(0xFF0D3B2E) : const Color(0xFF975A16),
+                              color: isStudent
+                                  ? const Color(0xFF0D3B2E)
+                                  : const Color(0xFF975A16),
                             ),
                           ),
                         ],
@@ -380,7 +450,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                     ),
                     if (ApiService.providerEnabled)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
                           color: const Color(0xFFFFFBEB),
                           borderRadius: BorderRadius.circular(6),
@@ -396,14 +469,21 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                         ),
                       ),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFC6F6D5),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
                         'Verified',
-                        style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: const Color(0xFF22543D)),
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF22543D),
+                        ),
                       ),
                     ),
                   ],
@@ -428,13 +508,24 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       ),
       child: Row(
         children: [
-          Expanded(child: _buildStatItem('📚 ${stats['books_count'] ?? 0}', 'Books')),
+          Expanded(
+            child: _buildStatItem('📚 ${stats['books_count'] ?? 0}', 'Books'),
+          ),
           _buildDivider(),
-          Expanded(child: _buildStatItem('❤️ ${stats['saved_count'] ?? 0}', 'Saved')),
+          Expanded(
+            child: _buildStatItem('❤️ ${stats['saved_count'] ?? 0}', 'Saved'),
+          ),
           _buildDivider(),
-          Expanded(child: _buildStatItem('🔄 ${stats['exchanges_count'] ?? 0}', 'Exchanges')),
+          Expanded(
+            child: _buildStatItem(
+              '🔄 ${stats['exchanges_count'] ?? 0}',
+              'Exchanges',
+            ),
+          ),
           _buildDivider(),
-          Expanded(child: _buildStatItem('🎓 ${stats['plans_count'] ?? 0}', 'Plans')),
+          Expanded(
+            child: _buildStatItem('🎓 ${stats['plans_count'] ?? 0}', 'Plans'),
+          ),
         ],
       ),
     );
@@ -445,12 +536,20 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       children: [
         Text(
           val,
-          style: GoogleFonts.playfairDisplay(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+          style: GoogleFonts.playfairDisplay(
+            fontSize: 15,
+            fontWeight: FontWeight.bold,
+            color: const Color(0xFF0D3B2E),
+          ),
         ),
         const SizedBox(height: 2),
         Text(
           label,
-          style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.w500, color: const Color(0xFF718096)),
+          style: GoogleFonts.inter(
+            fontSize: 11,
+            fontWeight: FontWeight.w500,
+            color: const Color(0xFF718096),
+          ),
         ),
       ],
     );
@@ -459,7 +558,6 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
   Widget _buildDivider() {
     return Container(height: 24, width: 1, color: const Color(0xFFEDF2F7));
   }
-
 
   // 🤝 ACTIVE BORROW REQUESTS CARD
   Widget _buildBorrowRequestsCard() {
@@ -481,11 +579,19 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             children: [
               Row(
                 children: [
-                  const Icon(Icons.handshake_outlined, size: 18, color: Color(0xFF0D3B2E)),
+                  const Icon(
+                    Icons.handshake_outlined,
+                    size: 18,
+                    color: Color(0xFF0D3B2E),
+                  ),
                   const SizedBox(width: 8),
                   Text(
                     'My Borrow Requests',
-                    style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0D3B2E),
+                    ),
                   ),
                 ],
               ),
@@ -497,7 +603,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                 ),
                 child: Text(
                   '${requests.length} Active',
-                  style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF0D3B2E),
+                  ),
                 ),
               ),
             ],
@@ -510,20 +620,20 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             final statusColor = isPending
                 ? const Color(0xFFD97706)
                 : isAccepted
-                    ? const Color(0xFF166534)
-                    : const Color(0xFF2563EB);
+                ? const Color(0xFF166534)
+                : const Color(0xFF2563EB);
 
             final statusBg = isPending
                 ? const Color(0xFFFFFBEB)
                 : isAccepted
-                    ? const Color(0xFFF0FDF4)
-                    : const Color(0xFFEFF6FF);
+                ? const Color(0xFFF0FDF4)
+                : const Color(0xFFEFF6FF);
 
             final statusLabel = isPending
                 ? 'Awaiting Owner Review'
                 : isAccepted
-                    ? 'Owner Accepted! Address Ready'
-                    : 'Handover Confirmed';
+                ? 'Owner Accepted! Address Ready'
+                : 'Handover Confirmed';
 
             return Container(
               margin: const EdgeInsets.only(bottom: 10),
@@ -542,7 +652,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       color: const Color(0xFF0D3B2E),
                       borderRadius: BorderRadius.circular(4),
                     ),
-                    child: const Icon(Icons.book, color: Colors.white, size: 18),
+                    child: const Icon(
+                      Icons.book,
+                      color: Colors.white,
+                      size: 18,
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -553,23 +667,37 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           req.bookTitle,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF1A202C)),
+                          style: GoogleFonts.inter(
+                            fontSize: 13,
+                            fontWeight: FontWeight.bold,
+                            color: const Color(0xFF1A202C),
+                          ),
                         ),
                         const SizedBox(height: 2),
                         Text(
                           'Owner: ${req.ownerName} • ${req.durationDays} Days',
-                          style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF718096)),
+                          style: GoogleFonts.inter(
+                            fontSize: 11,
+                            color: const Color(0xFF718096),
+                          ),
                         ),
                         const SizedBox(height: 4),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: statusBg,
                             borderRadius: BorderRadius.circular(4),
                           ),
                           child: Text(
                             statusLabel,
-                            style: GoogleFonts.inter(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
+                            style: GoogleFonts.inter(
+                              fontSize: 10,
+                              fontWeight: FontWeight.bold,
+                              color: statusColor,
+                            ),
                           ),
                         ),
                       ],
@@ -577,14 +705,21 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   ),
                   TextButton(
                     onPressed: () {
-                      context.push('/buy-now-checkout', extra: {
-                        'mode': 'borrow',
-                        'rentalDays': req.durationDays,
-                      });
+                      context.push(
+                        '/buy-now-checkout',
+                        extra: {
+                          'mode': 'borrow',
+                          'rentalDays': req.durationDays,
+                        },
+                      );
                     },
                     child: Text(
                       isAccepted ? 'Proceed →' : 'View',
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0D3B2E),
+                      ),
                     ),
                   ),
                 ],
@@ -596,9 +731,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     );
   }
 
-    // 📖 CURRENTLY READING CARD
+  // 📖 CURRENTLY READING CARD
   Widget _buildCurrentlyReadingCard() {
-    final cur = _profileData['currently_reading'] as Map<String, dynamic>? ?? {};
+    final cur =
+        _profileData['currently_reading'] as Map<String, dynamic>? ?? {};
     final title = cur['title'] ?? 'Atomic Habits';
     final progress = (cur['progress'] as num?)?.toDouble() ?? 0.64;
     final progressText = cur['progress_text'] ?? '64% complete';
@@ -619,7 +755,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               const SizedBox(width: 8),
               Text(
                 'Currently Reading',
-                style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0D3B2E),
+                ),
               ),
             ],
           ),
@@ -644,12 +784,20 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   children: [
                     Text(
                       title,
-                      style: GoogleFonts.playfairDisplay(fontSize: 15, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                      style: GoogleFonts.playfairDisplay(
+                        fontSize: 15,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0D3B2E),
+                      ),
                     ),
                     const SizedBox(height: 2),
                     Text(
                       progressText,
-                      style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.w600, color: const Color(0xFF2E7D32)),
+                      style: GoogleFonts.inter(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFF2E7D32),
+                      ),
                     ),
                     const SizedBox(height: 8),
                     ClipRRect(
@@ -676,7 +824,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                 children: [
                   Text(
                     'Continue Reading →',
-                    style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0D3B2E),
+                    ),
                   ),
                 ],
               ),
@@ -707,7 +859,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               const SizedBox(width: 8),
               Text(
                 'Your AI Reading Profile',
-                style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0D3B2E),
+                ),
               ),
             ],
           ),
@@ -724,7 +880,9 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               foregroundColor: const Color(0xFF0D3B2E),
               side: const BorderSide(color: Color(0xFF0D3B2E)),
               minimumSize: const Size(double.infinity, 38),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(8),
+              ),
             ),
           ),
         ],
@@ -737,8 +895,21 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: Row(
         children: [
-          Text('$label ', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF4A5568))),
-          Text(value, style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF718096))),
+          Text(
+            '$label ',
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF4A5568),
+            ),
+          ),
+          Text(
+            value,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFF718096),
+            ),
+          ),
         ],
       ),
     );
@@ -767,7 +938,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   const SizedBox(width: 8),
                   Text(
                     'Reader Passport',
-                    style: GoogleFonts.playfairDisplay(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: const Color(0xFF0D3B2E),
+                    ),
                   ),
                 ],
               ),
@@ -775,7 +950,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                 onTap: () => _tabController.animateTo(2),
                 child: Text(
                   'View Passport →',
-                  style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                  style: GoogleFonts.inter(
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF0D3B2E),
+                  ),
                 ),
               ),
             ],
@@ -786,7 +965,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             runSpacing: 8,
             children: badges.map((b) {
               return Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 6,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF0F7F4),
                   borderRadius: BorderRadius.circular(20),
@@ -799,7 +981,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                     const SizedBox(width: 6),
                     Text(
                       b['title'] ?? '',
-                      style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF0D3B2E)),
+                      style: GoogleFonts.inter(
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF0D3B2E),
+                      ),
                     ),
                   ],
                 ),
@@ -823,33 +1009,98 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       ),
       child: Column(
         children: [
-          _buildNavItem(Icons.shopping_bag_outlined, 'My Orders', () => context.push('/order-history')),
-          _buildNavItem(Icons.book_outlined, 'My Rentals', () => context.push('/library?tab=1')),
-          _buildNavItem(Icons.auto_stories_outlined, 'My Borrowed Books', () => context.push('/library?tab=0')),
-          _buildNavItem(Icons.favorite_border, 'Favorites', () => context.push('/favorites')),
+          _buildNavItem(
+            Icons.shopping_bag_outlined,
+            'My Orders',
+            () => context.push('/order-history'),
+          ),
+          _buildNavItem(
+            Icons.book_outlined,
+            'My Rentals',
+            () => context.push('/library?tab=1'),
+          ),
+          _buildNavItem(
+            Icons.auto_stories_outlined,
+            'My Borrowed Books',
+            () => context.push('/library?tab=0'),
+          ),
+          _buildNavItem(
+            Icons.favorite_border,
+            'Favorites',
+            () => context.push('/favorites'),
+          ),
           if (isStudent) ...[
-            _buildNavItem(Icons.school_outlined, 'Semester Study Planner', () => context.push('/semester-planner')),
-            _buildNavItem(Icons.psychology_outlined, 'AI Study Assistant', () => context.push('/study-assistant')),
+            _buildNavItem(
+              Icons.school_outlined,
+              'Semester Study Planner',
+              () => context.push('/semester-planner'),
+            ),
+            _buildNavItem(
+              Icons.psychology_outlined,
+              'AI Study Assistant',
+              () => context.push('/study-assistant'),
+            ),
           ] else ...[
-            _buildNavItem(Icons.auto_stories, 'Living Bookshelf', () => context.push('/library')),
-            _buildNavItem(Icons.auto_awesome, 'AI Reading Concierge', () => context.push('/ai-concierge')),
+            _buildNavItem(
+              Icons.auto_stories,
+              'Living Bookshelf',
+              () => context.push('/library'),
+            ),
+            _buildNavItem(
+              Icons.auto_awesome,
+              'AI Reading Concierge',
+              () => context.push('/ai-concierge'),
+            ),
           ],
-          _buildNavItem(Icons.location_on_outlined, 'Addresses', () => context.push('/delivery-address')),
-          _buildNavItem(Icons.notifications_none, 'Notifications', () => context.push('/notifications')),
-          if (ApiService.providerEnabled)
-            _buildNavItem(Icons.storefront_outlined, 'Lender & Provider Operating Hub', () => setState(() => _isProviderMode = true))
+          _buildNavItem(
+            Icons.location_on_outlined,
+            'Addresses',
+            () => context.push('/delivery-address'),
+          ),
+          _buildNavItem(
+            Icons.notifications_none,
+            'Notifications',
+            () => context.push('/notifications'),
+          ),
+          if (ApiService.isProvider)
+            _buildNavItem(
+              Icons.storefront_outlined,
+              'Manage Store',
+              () => setState(() => _isProviderMode = true),
+            )
           else
-            _buildNavItem(Icons.add_business_outlined, 'Become a Provider (Sell/Lend)', () => _showProviderActivationDialog()),
-          _buildNavItem(Icons.support_agent_outlined, 'Support & Contact Concierge', () => context.push('/contact')),
-          _buildNavItem(Icons.settings_outlined, 'Settings & Platform Experience', () => context.push('/account-settings')),
+            _buildNavItem(
+              Icons.add_business_outlined,
+              'Become a Provider (Sell/Lend)',
+              () => _showProviderActivationDialog(),
+            ),
+          _buildNavItem(
+            Icons.support_agent_outlined,
+            'Support & Contact Concierge',
+            () => context.push('/contact'),
+          ),
+          _buildNavItem(
+            Icons.settings_outlined,
+            'Settings & Platform Experience',
+            () => context.push('/account-settings'),
+          ),
           const Divider(height: 1),
           ListTile(
-            onTap: () async {
-              await ApiService.logout();
-              if (mounted) context.go('/');
-            },
-            leading: const Icon(Icons.logout, color: Color(0xFFDC2626), size: 20),
-            title: Text('Log Out', style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFFDC2626))),
+            key: const ValueKey('profile_sign_out_button'),
+            onTap: () => AccountSessionActions.signOut(context),
+            leading: const Icon(
+              Icons.logout,
+              color: Color(0xFFDC2626),
+              size: 20,
+            ),
+            title: Text(
+              'Sign Out',
+              style: GoogleFonts.inter(
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+                color: const Color(0xFFDC2626),
+              ),
+            ),
             trailing: const Icon(Icons.chevron_right, color: Color(0xFFA0AEC0)),
           ),
         ],
@@ -863,8 +1114,19 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         ListTile(
           onTap: onTap,
           leading: Icon(icon, color: const Color(0xFF0D3B2E), size: 20),
-          title: Text(title, style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF2D3748))),
-          trailing: const Icon(Icons.chevron_right, color: Color(0xFFA0AEC0), size: 18),
+          title: Text(
+            title,
+            style: GoogleFonts.inter(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: const Color(0xFF2D3748),
+            ),
+          ),
+          trailing: const Icon(
+            Icons.chevron_right,
+            color: Color(0xFFA0AEC0),
+            size: 18,
+          ),
         ),
         const Divider(height: 1, indent: 52, color: Color(0xFFF1F5F9)),
       ],
@@ -887,7 +1149,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               'icon': '🔄',
               'title': 'Exchanged',
               'book_title': 'Clean Code',
-              'description': 'Completed physical swap at Indiranagar Tactile Hub.',
+              'description':
+                  'Completed physical swap at Indiranagar Tactile Hub.',
               'time_ago': '5 days ago',
             },
             {
@@ -926,7 +1189,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: const Color(0xFFF0F7F4),
                       borderRadius: BorderRadius.circular(12),
@@ -948,7 +1214,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                 final title = act['title'] as String? ?? 'Activity';
                 final bookTitle = act['book_title'] as String? ?? '';
                 final desc = act['description'] as String? ?? '';
-                final timeAgo = act['time_ago'] as String? ?? act['timestamp'] as String? ?? 'Recently';
+                final timeAgo =
+                    act['time_ago'] as String? ??
+                    act['timestamp'] as String? ??
+                    'Recently';
 
                 return Container(
                   margin: const EdgeInsets.only(bottom: 12),
@@ -970,7 +1239,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           border: Border.all(color: const Color(0xFFC6F6D5)),
                         ),
                         child: Center(
-                          child: Text(icon, style: const TextStyle(fontSize: 20)),
+                          child: Text(
+                            icon,
+                            style: const TextStyle(fontSize: 20),
+                          ),
                         ),
                       ),
                       const SizedBox(width: 14),
@@ -1047,7 +1319,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     final stats = _profileData['stats'] as Map<String, dynamic>? ?? {};
 
     final booksCount = stats['books_count'] ?? 24;
-    final exchangesCount = passport['exchanges'] ?? stats['exchanges_count'] ?? 8;
+    final exchangesCount =
+        passport['exchanges'] ?? stats['exchanges_count'] ?? 8;
     final completedCount = passport['books_completed'] ?? 17;
     final moneySaved = passport['money_saved'] ?? '₹3,200';
     final reusedCount = passport['books_reused'] ?? 12;
@@ -1106,14 +1379,20 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                     padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
                       gradient: const LinearGradient(
-                        colors: [Color(0xFF0D3B2E), Color(0xFF1B4332), Color(0xFF2D6A4F)],
+                        colors: [
+                          Color(0xFF0D3B2E),
+                          Color(0xFF1B4332),
+                          Color(0xFF2D6A4F),
+                        ],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
                       borderRadius: BorderRadius.circular(24),
                       boxShadow: [
                         BoxShadow(
-                          color: const Color(0xFF0D3B2E).withValues(alpha: 0.25),
+                          color: const Color(
+                            0xFF0D3B2E,
+                          ).withValues(alpha: 0.25),
                           blurRadius: 20,
                           offset: const Offset(0, 8),
                         ),
@@ -1128,7 +1407,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                             Row(
                               children: [
                                 Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 4,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: Colors.white.withValues(alpha: 0.15),
                                     borderRadius: BorderRadius.circular(20),
@@ -1136,7 +1418,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                                   ),
                                   child: Row(
                                     children: [
-                                      const Icon(Icons.verified, color: Color(0xFFD69E2E), size: 14),
+                                      const Icon(
+                                        Icons.verified,
+                                        color: Color(0xFFD69E2E),
+                                        size: 14,
+                                      ),
                                       const SizedBox(width: 6),
                                       Text(
                                         'READER PASSPORT',
@@ -1153,11 +1439,18 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                               ],
                             ),
                             Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 8,
+                                vertical: 4,
+                              ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFD69E2E).withValues(alpha: 0.2),
+                                color: const Color(
+                                  0xFFD69E2E,
+                                ).withValues(alpha: 0.2),
                                 borderRadius: BorderRadius.circular(8),
-                                border: Border.all(color: const Color(0xFFD69E2E)),
+                                border: Border.all(
+                                  color: const Color(0xFFD69E2E),
+                                ),
                               ),
                               child: Text(
                                 '⭐ Trusted Reader',
@@ -1182,24 +1475,62 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                         const SizedBox(height: 4),
                         Text(
                           'Member #${passport['member_id'] ?? 'LF-2026-0842'} • Verified Tactile Scholar',
-                          style: GoogleFonts.inter(fontSize: 12, color: Colors.white70),
+                          style: GoogleFonts.inter(
+                            fontSize: 12,
+                            color: Colors.white70,
+                          ),
                         ),
                         const SizedBox(height: 24),
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 12,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.black.withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: Row(
                             children: [
-                              Expanded(child: _buildPassportStat('📚 $booksCount', 'Books')),
-                              Container(width: 1, height: 24, color: Colors.white24),
-                              Expanded(child: _buildPassportStat('🔄 $exchangesCount', 'Exchanges')),
-                              Container(width: 1, height: 24, color: Colors.white24),
-                              Expanded(child: _buildPassportStat('📖 $completedCount', 'Completed')),
-                              Container(width: 1, height: 24, color: Colors.white24),
-                              Expanded(child: _buildPassportStat('💰 $moneySaved', 'Saved')),
+                              Expanded(
+                                child: _buildPassportStat(
+                                  '📚 $booksCount',
+                                  'Books',
+                                ),
+                              ),
+                              Container(
+                                width: 1,
+                                height: 24,
+                                color: Colors.white24,
+                              ),
+                              Expanded(
+                                child: _buildPassportStat(
+                                  '🔄 $exchangesCount',
+                                  'Exchanges',
+                                ),
+                              ),
+                              Container(
+                                width: 1,
+                                height: 24,
+                                color: Colors.white24,
+                              ),
+                              Expanded(
+                                child: _buildPassportStat(
+                                  '📖 $completedCount',
+                                  'Completed',
+                                ),
+                              ),
+                              Container(
+                                width: 1,
+                                height: 24,
+                                color: Colors.white24,
+                              ),
+                              Expanded(
+                                child: _buildPassportStat(
+                                  '💰 $moneySaved',
+                                  'Saved',
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -1246,26 +1577,56 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                             if (constraints.maxWidth < 500) {
                               return Column(
                                 children: [
-                                  _buildImpactTile('$reusedCount', 'Books Reused', 'Diverted from waste', const Color(0xFF2E7D32)),
+                                  _buildImpactTile(
+                                    '$reusedCount',
+                                    'Books Reused',
+                                    'Diverted from waste',
+                                    const Color(0xFF2E7D32),
+                                  ),
                                   const SizedBox(height: 10),
-                                  _buildImpactTile('$exchangesCount', 'Hub Swaps', 'Zero-shipping impact', const Color(0xFF0D3B2E)),
+                                  _buildImpactTile(
+                                    '$exchangesCount',
+                                    'Hub Swaps',
+                                    'Zero-shipping impact',
+                                    const Color(0xFF0D3B2E),
+                                  ),
                                   const SizedBox(height: 10),
-                                  _buildImpactTile(moneySaved, 'Total Savings', 'Community circulation', const Color(0xFF975A16)),
+                                  _buildImpactTile(
+                                    moneySaved,
+                                    'Total Savings',
+                                    'Community circulation',
+                                    const Color(0xFF975A16),
+                                  ),
                                 ],
                               );
                             }
                             return Row(
                               children: [
                                 Expanded(
-                                  child: _buildImpactTile('$reusedCount', 'Books Reused', 'Diverted from waste', const Color(0xFF2E7D32)),
+                                  child: _buildImpactTile(
+                                    '$reusedCount',
+                                    'Books Reused',
+                                    'Diverted from waste',
+                                    const Color(0xFF2E7D32),
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: _buildImpactTile('$exchangesCount', 'Hub Swaps', 'Zero-shipping impact', const Color(0xFF0D3B2E)),
+                                  child: _buildImpactTile(
+                                    '$exchangesCount',
+                                    'Hub Swaps',
+                                    'Zero-shipping impact',
+                                    const Color(0xFF0D3B2E),
+                                  ),
                                 ),
                                 const SizedBox(width: 12),
                                 Expanded(
-                                  child: _buildImpactTile(moneySaved, 'Total Savings', 'Community circulation', const Color(0xFF975A16)),
+                                  child: _buildImpactTile(
+                                    moneySaved,
+                                    'Total Savings',
+                                    'Community circulation',
+                                    const Color(0xFF975A16),
+                                  ),
                                 ),
                               ],
                             );
@@ -1303,7 +1664,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
       children: [
         Text(
           val,
-          style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: Colors.white),
+          style: GoogleFonts.inter(
+            fontSize: 14,
+            fontWeight: FontWeight.bold,
+            color: Colors.white,
+          ),
         ),
         const SizedBox(height: 2),
         Text(
@@ -1314,7 +1679,12 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     );
   }
 
-  Widget _buildImpactTile(String value, String title, String subtitle, Color color) {
+  Widget _buildImpactTile(
+    String value,
+    String title,
+    String subtitle,
+    Color color,
+  ) {
     return Container(
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
@@ -1336,12 +1706,19 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           const SizedBox(height: 2),
           Text(
             title,
-            style: GoogleFonts.inter(fontSize: 11, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748)),
+            style: GoogleFonts.inter(
+              fontSize: 11,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF2D3748),
+            ),
           ),
           const SizedBox(height: 2),
           Text(
             subtitle,
-            style: GoogleFonts.inter(fontSize: 10, color: const Color(0xFF718096)),
+            style: GoogleFonts.inter(
+              fontSize: 10,
+              color: const Color(0xFF718096),
+            ),
           ),
         ],
       ),
@@ -1368,7 +1745,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
               border: Border.all(color: const Color(0xFFC6F6D5)),
             ),
             child: Center(
-              child: Text(badge['icon'] as String, style: const TextStyle(fontSize: 20)),
+              child: Text(
+                badge['icon'] as String,
+                style: const TextStyle(fontSize: 20),
+              ),
             ),
           ),
           const SizedBox(width: 14),
@@ -1388,14 +1768,20 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                     ),
                     const SizedBox(width: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 1,
+                      ),
                       decoration: BoxDecoration(
                         color: DSColors.softBorder,
                         borderRadius: BorderRadius.circular(4),
                       ),
                       child: Text(
                         badge['date'] as String,
-                        style: GoogleFonts.inter(fontSize: 9, color: const Color(0xFF4A5568)),
+                        style: GoogleFonts.inter(
+                          fontSize: 9,
+                          color: const Color(0xFF4A5568),
+                        ),
                       ),
                     ),
                   ],
@@ -1403,7 +1789,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                 const SizedBox(height: 2),
                 Text(
                   badge['desc'] as String,
-                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF718096)),
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: const Color(0xFF718096),
+                  ),
                 ),
               ],
             ),
@@ -1414,12 +1803,19 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
     );
   }
 
-  // 🔄 ADAPTIVE EXPERIENCE SWITCHER CARD
+  // Account Role & Capabilities Card (no Customer/Student/Reader role switchers)
   Widget _buildExperienceSwitcherCard() {
-    final active = ApiService.activeExperience;
-    final isStudent = active == UserType.student;
-    final isCustomer = active == UserType.customer;
-    final canUseStudentMode = ApiService.userType == UserType.student || ApiService.isAdmin;
+    final isStudent = ApiService.userType == UserType.student;
+    final isApprovedProvider = ApiService.isProvider;
+    final roleLabel = isApprovedProvider
+        ? 'Provider'
+        : (isStudent ? 'Student' : 'Customer');
+    final roleBadge = isApprovedProvider
+        ? 'Provider Account'
+        : (isStudent ? 'Student Account' : 'Customer Account');
+    final roleSummary = isStudent
+        ? 'Your Student account includes academic discovery, semester tools, textbook rentals, and full marketplace access.'
+        : 'Your Customer account includes marketplace shopping, buying, renting, borrowing, Living Bookshelf, and reading concierge features.';
 
     return Container(
       padding: const EdgeInsets.all(18),
@@ -1443,10 +1839,14 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
             children: [
               Row(
                 children: [
-                  const Icon(Icons.tune_rounded, size: 18, color: Color(0xFF0D3B2E)),
+                  const Icon(
+                    Icons.verified_user_outlined,
+                    size: 18,
+                    color: Color(0xFF0D3B2E),
+                  ),
                   const SizedBox(width: 8),
                   Text(
-                    'Platform Experience Mode',
+                    'Account Type',
                     style: GoogleFonts.playfairDisplay(
                       fontSize: 16,
                       fontWeight: FontWeight.bold,
@@ -1456,14 +1856,17 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                 ],
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 4,
+                ),
                 decoration: BoxDecoration(
                   color: const Color(0xFFF0F7F4),
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: const Color(0xFFC6F6D5)),
                 ),
                 child: Text(
-                  isStudent ? '🎓 Student Mode' : (isCustomer ? '🛍️ Customer Mode' : '📖 Reader Mode'),
+                  roleBadge,
                   style: GoogleFonts.inter(
                     fontSize: 11,
                     fontWeight: FontWeight.bold,
@@ -1475,234 +1878,63 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           ),
           const SizedBox(height: 8),
           Text(
-            'Switching experiences adapts your marketplace view while keeping all your orders, cart, and library intact.',
-            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF718096), height: 1.4),
+            roleSummary,
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFF718096),
+              height: 1.4,
+            ),
           ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              // Customer / Student Primary Left Option
-              Expanded(
-                child: canUseStudentMode
-                    ? InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: isStudent
-                            ? null
-                            : () async {
-                                final success = await ApiService.switchExperience(UserType.student);
-                                if (success && mounted) {
-                                  setState(() {});
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: const Text('Switched to Student Experience! Academic tools activated.'),
-                                      backgroundColor: const Color(0xFF0D3B2E),
-                                      action: SnackBarAction(
-                                        label: 'Go to Dashboard',
-                                        textColor: const Color(0xFFD69E2E),
-                                        onPressed: () => context.go('/student'),
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: isStudent ? const Color(0xFFF0F7F4) : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isStudent ? const Color(0xFF0D3B2E) : DSColors.softBorder,
-                              width: isStudent ? 2 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text('🎓', style: TextStyle(fontSize: 22)),
-                                  if (isStudent)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0D3B2E),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        'ACTIVE',
-                                        style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Student Mode',
-                                style: GoogleFonts.inter(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: isStudent ? const Color(0xFF0D3B2E) : const Color(0xFF2D3748),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Semester planner, syllabus, textbooks & study AI',
-                                style: GoogleFonts.inter(fontSize: 10.5, color: const Color(0xFF718096)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      )
-                    : InkWell(
-                        borderRadius: BorderRadius.circular(12),
-                        onTap: isCustomer
-                            ? null
-                            : () async {
-                                final success = await ApiService.switchExperience(UserType.customer);
-                                if (success && mounted) {
-                                  setState(() {});
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(
-                                      content: const Text('Switched to Customer Marketplace mode.'),
-                                      backgroundColor: const Color(0xFF0D3B2E),
-                                      action: SnackBarAction(
-                                        label: 'Marketplace',
-                                        textColor: const Color(0xFFD69E2E),
-                                        onPressed: () => context.go('/'),
-                                      ),
-                                    ),
-                                  );
-                                }
-                              },
-                        child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 200),
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: isCustomer ? const Color(0xFFF0F7F4) : const Color(0xFFF8FAFC),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(
-                              color: isCustomer ? const Color(0xFF0D3B2E) : DSColors.softBorder,
-                              width: isCustomer ? 2 : 1,
-                            ),
-                          ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                children: [
-                                  const Text('🛍️', style: TextStyle(fontSize: 22)),
-                                  if (isCustomer)
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF0D3B2E),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        'ACTIVE',
-                                        style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Customer Mode',
-                                style: GoogleFonts.inter(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.bold,
-                                  color: isCustomer ? const Color(0xFF0D3B2E) : const Color(0xFF2D3748),
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                'Standard marketplace for buying, renting & borrowing books',
-                                style: GoogleFonts.inter(fontSize: 10.5, color: const Color(0xFF718096)),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-              ),
-              const SizedBox(width: 12),
-              // Reader Card Option
-              Expanded(
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  onTap: active == UserType.reader
-                      ? null
-                      : () async {
-                          final success = await ApiService.switchExperience(UserType.reader);
-                          if (success && mounted) {
-                            setState(() {});
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: const Text('Switched to Reader Experience! Bookshelf & reading goals active.'),
-                                backgroundColor: const Color(0xFF0D3B2E),
-                                action: SnackBarAction(
-                                  label: 'Go to Dashboard',
-                                  textColor: const Color(0xFFD69E2E),
-                                  onPressed: () => context.go('/reader'),
-                                ),
-                              ),
-                            );
-                          }
-                        },
-                  child: AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: active == UserType.reader ? const Color(0xFFF0F7F4) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: active == UserType.reader ? const Color(0xFF0D3B2E) : DSColors.softBorder,
-                        width: active == UserType.reader ? 2 : 1,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            const Text('📖', style: TextStyle(fontSize: 22)),
-                            if (active == UserType.reader)
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: const Color(0xFF0D3B2E),
-                                  borderRadius: BorderRadius.circular(6),
-                                ),
-                                child: Text(
-                                  'ACTIVE',
-                                  style: GoogleFonts.inter(fontSize: 9, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Reader Mode',
-                          style: GoogleFonts.inter(
-                            fontSize: 13,
-                            fontWeight: FontWeight.bold,
-                            color: active == UserType.reader ? const Color(0xFF0D3B2E) : const Color(0xFF2D3748),
-                          ),
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Living bookshelf, reading goals, concierge & discovery',
-                          style: GoogleFonts.inter(fontSize: 10.5, color: const Color(0xFF718096)),
-                        ),
-                      ],
-                    ),
+          const SizedBox(height: 14),
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F7F4),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFF0D3B2E), width: 1.5),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '$roleLabel Experience Active',
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.bold,
+                    color: const Color(0xFF0D3B2E),
                   ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 8,
+                  children: [
+                    ElevatedButton.icon(
+                      onPressed: () => context.go('/'),
+                      icon: const Icon(Icons.home_outlined, size: 16),
+                      label: const Text('Marketplace Home'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF0D3B2E),
+                        foregroundColor: Colors.white,
+                      ),
+                    ),
+                    if (!isStudent)
+                      OutlinedButton.icon(
+                        onPressed: () => context.go('/library'),
+                        icon: const Icon(Icons.menu_book_outlined, size: 16),
+                        label: const Text('Living Bookshelf'),
+                      ),
+                    if (isStudent)
+                      OutlinedButton.icon(
+                        onPressed: () => context.go('/student'),
+                        icon: const Icon(Icons.school_outlined, size: 16),
+                        label: const Text('Student Hub'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1711,26 +1943,32 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
 
   // 🏪 PROVIDER CAPABILITY STATUS CARD
   Widget _buildProviderStatusCard() {
-    final enabled = ApiService.providerEnabled;
+    final enabled = ApiService.isProvider;
 
     return Container(
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         color: enabled ? const Color(0xFFFFFBF0) : Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: enabled ? const Color(0xFFFDE68A) : DSColors.softBorder),
+        border: Border.all(
+          color: enabled ? const Color(0xFFFDE68A) : DSColors.softBorder,
+        ),
       ),
       child: Row(
         children: [
           Container(
             padding: const EdgeInsets.all(10),
             decoration: BoxDecoration(
-              color: enabled ? const Color(0xFFD97706).withValues(alpha: 0.12) : const Color(0xFFF0F7F4),
+              color: enabled
+                  ? const Color(0xFFD97706).withValues(alpha: 0.12)
+                  : const Color(0xFFF0F7F4),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Icon(
               enabled ? Icons.storefront_rounded : Icons.storefront_outlined,
-              color: enabled ? const Color(0xFFB45309) : const Color(0xFF0D3B2E),
+              color: enabled
+                  ? const Color(0xFFB45309)
+                  : const Color(0xFF0D3B2E),
               size: 24,
             ),
           ),
@@ -1742,14 +1980,25 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                 Row(
                   children: [
                     Text(
-                      enabled ? 'Provider Capabilities Active' : 'Sell or Lend Books',
-                      style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF1A202C)),
+                      enabled
+                          ? 'Provider Capabilities Active'
+                          : 'Sell or Lend Books',
+                      style: GoogleFonts.inter(
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                        color: const Color(0xFF1A202C),
+                      ),
                     ),
                     const SizedBox(width: 6),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
                       decoration: BoxDecoration(
-                        color: enabled ? const Color(0xFFC6F6D5) : const Color(0xFFEDF2F7),
+                        color: enabled
+                            ? const Color(0xFFC6F6D5)
+                            : const Color(0xFFEDF2F7),
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
@@ -1757,7 +2006,9 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                         style: GoogleFonts.inter(
                           fontSize: 9,
                           fontWeight: FontWeight.bold,
-                          color: enabled ? const Color(0xFF22543D) : const Color(0xFF4A5568),
+                          color: enabled
+                              ? const Color(0xFF22543D)
+                              : const Color(0xFF4A5568),
                         ),
                       ),
                     ),
@@ -1768,7 +2019,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   enabled
                       ? 'You can list books, fulfill rental requests & earn.'
                       : 'Activate provider mode to list books without a second account.',
-                  style: GoogleFonts.inter(fontSize: 11, color: const Color(0xFF718096)),
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    color: const Color(0xFF718096),
+                  ),
                 ),
               ],
             ),
@@ -1776,18 +2030,25 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
           const SizedBox(width: 8),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
-              backgroundColor: enabled ? const Color(0xFF0D3B2E) : const Color(0xFFC85A32),
+              backgroundColor: enabled
+                  ? const Color(0xFF0D3B2E)
+                  : const Color(0xFFC85A32),
               foregroundColor: Colors.white,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10),
+              ),
               elevation: 0,
             ),
             onPressed: enabled
                 ? () => setState(() => _isProviderMode = true)
                 : () => _showProviderActivationDialog(),
             child: Text(
-              enabled ? 'Open Hub' : 'Activate',
-              style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold),
+              enabled ? 'Manage Store' : 'Activate',
+              style: GoogleFonts.inter(
+                fontSize: 12,
+                fontWeight: FontWeight.bold,
+              ),
             ),
           ),
         ],
@@ -1797,8 +2058,12 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
 
   // ✨ PROVIDER ACTIVATION BOTTOM SHEET DIALOG
   void _showProviderActivationDialog() {
-    final businessController = TextEditingController(text: ApiService.userName ?? '');
-    final phoneController = TextEditingController(text: _profileData['phone'] ?? '');
+    final businessController = TextEditingController(
+      text: ApiService.userName ?? '',
+    );
+    final phoneController = TextEditingController(
+      text: _profileData['phone'] ?? '',
+    );
     bool isActivating = false;
 
     showModalBottomSheet(
@@ -1841,7 +2106,11 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                         color: const Color(0xFFC85A32).withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(12),
                       ),
-                      child: const Icon(Icons.storefront_rounded, color: Color(0xFFC85A32), size: 24),
+                      child: const Icon(
+                        Icons.storefront_rounded,
+                        color: Color(0xFFC85A32),
+                        size: 24,
+                      ),
                     ),
                     const SizedBox(width: 14),
                     Expanded(
@@ -1858,7 +2127,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                           ),
                           Text(
                             'Sell & lend books with zero separate accounts',
-                            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF718096)),
+                            style: GoogleFonts.inter(
+                              fontSize: 12,
+                              color: const Color(0xFF718096),
+                            ),
                           ),
                         ],
                       ),
@@ -1875,18 +2147,31 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                   ),
                   child: Column(
                     children: [
-                      _buildFeatureBullet(Icons.inventory_2_outlined, 'List textbooks or novels in under 60 seconds'),
+                      _buildFeatureBullet(
+                        Icons.inventory_2_outlined,
+                        'List textbooks or novels in under 60 seconds',
+                      ),
                       const SizedBox(height: 10),
-                      _buildFeatureBullet(Icons.currency_rupee, 'Accept rental & sales earnings straight to your bank'),
+                      _buildFeatureBullet(
+                        Icons.currency_rupee,
+                        'Accept rental & sales earnings straight to your bank',
+                      ),
                       const SizedBox(height: 10),
-                      _buildFeatureBullet(Icons.swap_horiz, 'Keep your student or reader identity intact'),
+                      _buildFeatureBullet(
+                        Icons.swap_horiz,
+                        'Keep your student or reader identity intact',
+                      ),
                     ],
                   ),
                 ),
                 const SizedBox(height: 18),
                 Text(
                   'Store / Display Name (Optional)',
-                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF2D3748)),
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF2D3748),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 TextField(
@@ -1899,13 +2184,20 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(color: Color(0xFFCBD5E0)),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 14),
                 Text(
                   'Contact Phone Number',
-                  style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.w600, color: const Color(0xFF2D3748)),
+                  style: GoogleFonts.inter(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFF2D3748),
+                  ),
                 ),
                 const SizedBox(height: 6),
                 TextField(
@@ -1919,7 +2211,10 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                       borderRadius: BorderRadius.circular(12),
                       borderSide: const BorderSide(color: Color(0xFFCBD5E0)),
                     ),
-                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 12,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 22),
@@ -1930,7 +2225,9 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                     style: ElevatedButton.styleFrom(
                       backgroundColor: const Color(0xFF0D3B2E),
                       foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                       elevation: 0,
                     ),
                     onPressed: isActivating
@@ -1938,7 +2235,8 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                         : () async {
                             setModalState(() => isActivating = true);
                             final success = await ApiService.activateProvider(
-                              businessName: businessController.text.trim().isNotEmpty
+                              businessName:
+                                  businessController.text.trim().isNotEmpty
                                   ? businessController.text.trim()
                                   : null,
                               phone: phoneController.text.trim().isNotEmpty
@@ -1954,14 +2252,18 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                                 });
                                 ScaffoldMessenger.of(ctx).showSnackBar(
                                   const SnackBar(
-                                    content: Text('🎉 Provider Mode Activated! Welcome to your Operating Hub.'),
+                                    content: Text(
+                                      '🎉 Provider Mode Activated! Welcome to your Operating Hub.',
+                                    ),
                                     backgroundColor: Color(0xFF0D3B2E),
                                   ),
                                 );
                               } else {
                                 ScaffoldMessenger.of(ctx).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Failed to activate provider mode. Please try again.'),
+                                    content: Text(
+                                      'Failed to activate provider mode. Please try again.',
+                                    ),
                                     backgroundColor: Color(0xFFE53E3E),
                                   ),
                                 );
@@ -1972,11 +2274,17 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
                         ? const SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
                           )
                         : Text(
                             'Activate Provider Mode',
-                            style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold),
+                            style: GoogleFonts.inter(
+                              fontSize: 15,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                   ),
                 ),
@@ -1996,11 +2304,13 @@ class _ProfilePageState extends State<ProfilePage> with SingleTickerProviderStat
         Expanded(
           child: Text(
             text,
-            style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF4A5568)),
+            style: GoogleFonts.inter(
+              fontSize: 12,
+              color: const Color(0xFF4A5568),
+            ),
           ),
         ),
       ],
     );
   }
-
 }

@@ -237,9 +237,9 @@ class AuthLandingPage extends StatelessWidget {
                           _buildExperienceQuickCard(
                             context: context,
                             title: "I'm a Customer",
-                            subtitle: 'Browse marketplace, buy new & pre-owned books, rent, or borrow.',
+                            subtitle: 'Buy, rent, or borrow books, curate your personal bookshelf, and track reading goals.',
                             icon: Icons.shopping_bag_outlined,
-                            badge: 'Marketplace Mode',
+                            badge: 'Customer',
                             color: const Color(0xFF1E3A2F),
                             onTap: () => context.push('/register', extra: UserType.customer),
                           ),
@@ -248,9 +248,9 @@ class AuthLandingPage extends StatelessWidget {
                           _buildExperienceQuickCard(
                             context: context,
                             title: "I'm a Student",
-                            subtitle: 'Study, discover, manage syllabus, and track academic reading.',
+                            subtitle: 'Study, discover textbooks, manage syllabus, and track academic reading.',
                             icon: Icons.school_rounded,
-                            badge: 'Study Mode',
+                            badge: 'Student',
                             color: const Color(0xFF2E7D32),
                             onTap: () => context.push('/register', extra: UserType.student),
                           ),
@@ -258,21 +258,10 @@ class AuthLandingPage extends StatelessWidget {
 
                           _buildExperienceQuickCard(
                             context: context,
-                            title: "I'm a Reader",
-                            subtitle: 'Discover books, build living bookshelf, and track reading goals.',
-                            icon: Icons.auto_stories_rounded,
-                            badge: 'Reading Mode',
-                            color: const Color(0xFF2B6CB0),
-                            onTap: () => context.push('/register', extra: UserType.reader),
-                          ),
-                          const SizedBox(height: 10),
-
-                          _buildExperienceQuickCard(
-                            context: context,
-                            title: "I want to Lend or Sell",
-                            subtitle: 'List unused books, earn rental income, and manage lending records.',
+                            title: "I'm a Provider",
+                            subtitle: 'List physical books for sale, rent, or lending and manage your store.',
                             icon: Icons.storefront_rounded,
-                            badge: 'Lender Mode',
+                            badge: 'Provider',
                             color: const Color(0xFFB7791F),
                             onTap: () => context.push('/register', extra: UserRole.provider),
                           ),
@@ -414,7 +403,7 @@ class AuthLandingPage extends StatelessWidget {
                                     ),
                                     SizedBox(height: isDesktop ? 40 : 24),
                                     Text(
-                                      'A Single Account.\nTwo Reading Worlds.',
+                                      'A Single Marketplace.\nThree Ways to Belong.',
                                       style: GoogleFonts.playfairDisplay(
                                         fontSize: 24,
                                         fontWeight: FontWeight.bold,
@@ -424,7 +413,7 @@ class AuthLandingPage extends StatelessWidget {
                                     ),
                                     const SizedBox(height: 10),
                                     Text(
-                                      'Seamlessly switch between Academic study tracking and your personal leisure bookshelf without losing progress.',
+                                      'Discover books, track reading progress on your personal bookshelf, study semester textbooks, or list books as an approved provider.',
                                       style: GoogleFonts.inter(
                                         fontSize: 12.5,
                                         color: Colors.white.withValues(alpha: 0.85),

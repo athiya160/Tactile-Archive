@@ -91,13 +91,27 @@ import '../../features/profile/presentation/pages/provider_dashboard_page.dart';
 import '../../features/profile/presentation/pages/reader_passport_page.dart';
 
 class AppRouter {
-  static final _rootNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'rootNavKey');
-  static final _shellNavigatorKey = GlobalKey<NavigatorState>(debugLabel: 'shellRouteKey');
-  static final _branchHomeNavKey = GlobalKey<NavigatorState>(debugLabel: 'branchHomeKey');
-  static final _branchExploreNavKey = GlobalKey<NavigatorState>(debugLabel: 'branchExploreKey');
-  static final _branchLibraryNavKey = GlobalKey<NavigatorState>(debugLabel: 'branchLibraryKey');
-  static final _branchSavedNavKey = GlobalKey<NavigatorState>(debugLabel: 'branchSavedKey');
-  static final _branchProfileNavKey = GlobalKey<NavigatorState>(debugLabel: 'branchProfileKey');
+  static final _rootNavigatorKey = GlobalKey<NavigatorState>(
+    debugLabel: 'rootNavKey',
+  );
+  static final _shellNavigatorKey = GlobalKey<NavigatorState>(
+    debugLabel: 'shellRouteKey',
+  );
+  static final _branchHomeNavKey = GlobalKey<NavigatorState>(
+    debugLabel: 'branchHomeKey',
+  );
+  static final _branchExploreNavKey = GlobalKey<NavigatorState>(
+    debugLabel: 'branchExploreKey',
+  );
+  static final _branchLibraryNavKey = GlobalKey<NavigatorState>(
+    debugLabel: 'branchLibraryKey',
+  );
+  static final _branchSavedNavKey = GlobalKey<NavigatorState>(
+    debugLabel: 'branchSavedKey',
+  );
+  static final _branchProfileNavKey = GlobalKey<NavigatorState>(
+    debugLabel: 'branchProfileKey',
+  );
 
   /// Persona-aware redirect logic evaluated by GoRouter.
   static String? handleRedirect({
@@ -150,7 +164,9 @@ class AppRouter {
       '/onboarding/student-preferences',
       '/student/onboarding',
     ];
-    final isStudentOnlyRoute = studentOnlyRoutes.any((p) => loc == p || loc.startsWith('$p/'));
+    final isStudentOnlyRoute = studentOnlyRoutes.any(
+      (p) => loc == p || loc.startsWith('$p/'),
+    );
 
     // Protected routes requiring authentication
     final protectedRoutes = [
@@ -187,8 +203,12 @@ class AppRouter {
       '/delivery-address',
       '/passport',
       '/inspect-damage',
+      '/report-issue',
+      '/feedback',
     ];
-    final isProtected = protectedRoutes.any((p) => loc == p || loc.startsWith('$p/'));
+    final isProtected = protectedRoutes.any(
+      (p) => loc == p || loc.startsWith('$p/'),
+    );
 
     // 0. Admin Route Gate — strictly restrict /admin to verified administrators
     if (loc == '/admin' || loc.startsWith('/admin/')) {
@@ -206,15 +226,22 @@ class AppRouter {
       return '/welcome';
     }
 
-    final exp = activeExperience ?? userType;
-    final isStudentAccount = userType == UserType.student || exp == UserType.student;
+    // 1B. Provider Route Gate — /provider and /lender require approved/active provider permissions
+    final isProviderRoute =
+        loc == '/provider' ||
+        loc.startsWith('/provider/') ||
+        loc == '/lender' ||
+        loc.startsWith('/lender/');
+    if (isProviderRoute && !effectiveIsProvider) {
+      return '/';
+    }
 
-    // 2. Enforce Student-only isolation: Customer, Reader, and non-student Providers cannot access Student tools or onboarding
+    // Single source of truth: Student tools require authenticated Student account type (not stale experience state)
+    final isStudentAccount = userType == UserType.student;
+
+    // 2. Enforce Student-only isolation: Customer and non-student Providers cannot access Student tools or onboarding
     if (isStudentOnlyRoute && !effectiveIsAdmin && !isStudentAccount) {
-      if (role == UserRole.provider || effectiveIsProvider) {
-        return '/provider';
-      }
-      return exp == UserType.reader ? '/reader' : '/';
+      return '/';
     }
 
     // 3. Student attempting academic tools/dashboard when onboarding is incomplete -> redirect to student onboarding
@@ -232,16 +259,7 @@ class AppRouter {
       if (effectiveIsAdmin) {
         return '/admin';
       }
-      if (role == UserRole.provider || effectiveIsProvider) {
-        return '/provider';
-      }
-      if (exp == UserType.student) {
-        return onboardingCompleted ? '/student' : '/onboarding/student-preferences';
-      }
-      if (exp == UserType.customer) {
-        return '/';
-      }
-      return '/reader';
+      return '/';
     }
 
     // 5. Guest landing on /welcome
@@ -249,27 +267,8 @@ class AppRouter {
       return '/';
     }
 
-    // 6. Root path ('/') persona-aware routing
+    // 6. Root path ('/') renders shared public / marketplace HomePage for all roles without auto-redirecting
     if (loc == '/') {
-      if (isAuth) {
-        if (effectiveIsAdmin) {
-          return '/admin';
-        }
-        if (role == UserRole.provider || effectiveIsProvider) {
-          return '/provider';
-        }
-        if (exp == UserType.student) {
-          return onboardingCompleted ? '/student' : '/onboarding/student-preferences';
-        }
-        if (exp == UserType.customer) {
-          return null; // Public Home / Customer Marketplace homepage
-        }
-        if (exp == UserType.reader) {
-          return '/reader';
-        }
-        return null;
-      }
-      // Unauthenticated visitor / Guest on '/' -> normal public HomePage
       return null;
     }
 
@@ -392,7 +391,9 @@ class AppRouter {
         parentNavigatorKey: _rootNavigatorKey,
         path: '/reading-plan',
         builder: (context, state) {
-          final title = state.uri.queryParameters['title'] ?? 'Whispers of the Ancient Vellum';
+          final title =
+              state.uri.queryParameters['title'] ??
+              'Whispers of the Ancient Vellum';
           return ReadingPlanPage(bookTitle: title);
         },
       ),
@@ -531,13 +532,16 @@ class AppRouter {
                     builder: (context, state) {
                       final category = state.uri.queryParameters['category'];
                       final search = state.uri.queryParameters['search'];
-                      final listingType = state.uri.queryParameters['listingType'];
+                      final listingType =
+                          state.uri.queryParameters['listingType'];
                       final from = state.uri.queryParameters['from'];
+                      final scope = state.uri.queryParameters['scope'];
                       return BrowseBooksPage(
                         initialCategory: category,
                         initialSearchQuery: search,
                         initialListingType: listingType,
                         from: from,
+                        initialScope: scope,
                       );
                     },
                   ),
@@ -546,13 +550,16 @@ class AppRouter {
                     builder: (context, state) {
                       final category = state.uri.queryParameters['category'];
                       final search = state.uri.queryParameters['search'];
-                      final listingType = state.uri.queryParameters['listingType'];
+                      final listingType =
+                          state.uri.queryParameters['listingType'];
                       final from = state.uri.queryParameters['from'];
+                      final scope = state.uri.queryParameters['scope'];
                       return BrowseBooksPage(
                         initialCategory: category,
                         initialSearchQuery: search,
                         initialListingType: listingType,
                         from: from,
+                        initialScope: scope,
                       );
                     },
                   ),
@@ -638,220 +645,225 @@ class AppRouter {
           ),
         ],
       ),
-          GoRoute(
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/book/:id',
-            builder: (context, state) {
-              final id = state.pathParameters['id'] ?? 'unknown';
-              return BlocProvider(
-                create: (context) =>
-                    sl<BookDetailsBloc>()..add(BookDetailsStarted(id)),
-                child: const BookDetailsPage(),
-              );
-            },
-          ),
-          GoRoute(
+        path: '/book/:id',
+        builder: (context, state) {
+          final id = state.pathParameters['id'] ?? 'unknown';
+          return BlocProvider(
+            create: (context) =>
+                sl<BookDetailsBloc>()..add(BookDetailsStarted(id)),
+            child: const BookDetailsPage(),
+          );
+        },
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/book/:id/owner',
-            builder: (context, state) {
-              final id = state.pathParameters['id'] ?? 'unknown';
-              return BlocProvider(
-                create: (context) =>
-                    sl<BookOwnerDetailsBloc>()
-                      ..add(BookOwnerDetailsStarted(id)),
-                child: const BookOwnerDetailsPage(),
-              );
-            },
-          ),
-          GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,path: '/cart', builder: (context, state) => const CartPage()),
-          GoRoute(
+        path: '/book/:id/owner',
+        builder: (context, state) {
+          final id = state.pathParameters['id'] ?? 'unknown';
+          return BlocProvider(
+            create: (context) =>
+                sl<BookOwnerDetailsBloc>()..add(BookOwnerDetailsStarted(id)),
+            child: const BookOwnerDetailsPage(),
+          );
+        },
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/checkout',
-            builder: (context, state) => const CheckoutPage(),
-          ),
-          GoRoute(
+        path: '/cart',
+        builder: (context, state) => const CartPage(),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/delivery-address',
-            builder: (context, state) {
-              final onConfirm = state.extra as VoidCallback?;
-              return BlocProvider(
-                create: (context) => sl<AddressBloc>()..add(AddressStarted()),
-                child: DeliveryAddressPage(onConfirm: onConfirm),
-              );
-            },
-          ),
+        path: '/checkout',
+        builder: (context, state) => const CheckoutPage(),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/delivery-address',
+        builder: (context, state) {
+          final onConfirm = state.extra as VoidCallback?;
+          return BlocProvider(
+            create: (context) => sl<AddressBloc>()..add(AddressStarted()),
+            child: DeliveryAddressPage(onConfirm: onConfirm),
+          );
+        },
+      ),
 
-          GoRoute(
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/buy-now-checkout',
-            pageBuilder: (context, state) {
-              Book? book;
-              String mode = 'purchase';
-              int? rentalDays;
-              double? rentalFee;
+        path: '/buy-now-checkout',
+        pageBuilder: (context, state) {
+          Book? book;
+          String mode = 'purchase';
+          int? rentalDays;
+          double? rentalFee;
 
-              if (state.extra is Book) {
-                book = state.extra as Book;
-                mode = 'purchase';
-              } else if (state.extra is Map<String, dynamic>) {
-                final args = state.extra as Map<String, dynamic>;
-                book = args['book'] as Book?;
-                mode = args['mode'] as String? ?? 'purchase';
-                rentalDays = args['rentalDays'] as int?;
-                rentalFee = args['rentalFee'] as double?;
-              }
+          if (state.extra is Book) {
+            book = state.extra as Book;
+            mode = 'purchase';
+          } else if (state.extra is Map<String, dynamic>) {
+            final args = state.extra as Map<String, dynamic>;
+            book = args['book'] as Book?;
+            mode = args['mode'] as String? ?? 'purchase';
+            rentalDays = args['rentalDays'] as int?;
+            rentalFee = args['rentalFee'] as double?;
+          }
 
-              return MaterialPage(
-                key: state.pageKey,
-                child: BlocProvider(
-                  create: (context) => sl<BuyNowBloc>(),
-                  child: BuyNowCheckoutPage(
-                    book: book,
-                    mode: mode,
-                    rentalDays: rentalDays,
-                    rentalFee: rentalFee,
-                  ),
-                ),
-              );
-            },
-          ),
-          GoRoute(
-        parentNavigatorKey: _rootNavigatorKey,
-            path: '/report-issue',
-            builder: (context, state) => BlocProvider(
-              create: (context) =>
-                  sl<ReportIssueBloc>()..add(ReportIssueStarted()),
-              child: const ReportIssuePage(),
+          return MaterialPage(
+            key: state.pageKey,
+            child: BlocProvider(
+              create: (context) => sl<BuyNowBloc>(),
+              child: BuyNowCheckoutPage(
+                book: book,
+                mode: mode,
+                rentalDays: rentalDays,
+                rentalFee: rentalFee,
+              ),
             ),
-          ),
-          GoRoute(
+          );
+        },
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/account-settings',
-            builder: (context, state) => BlocProvider(
-              create: (context) => sl<SettingsBloc>()..add(SettingsStarted()),
-              child: const AccountSettingsPage(),
-            ),
-          ),
-          GoRoute(
+        path: '/report-issue',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<ReportIssueBloc>()..add(ReportIssueStarted()),
+          child: const ReportIssuePage(),
+        ),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/order-history',
-            builder: (context, state) => BlocProvider(
-              create: (context) => sl<OrdersBloc>()..add(OrdersStarted()),
-              child: const OrderHistoryPage(),
-            ),
-          ),
-          GoRoute(
+        path: '/account-settings',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<SettingsBloc>()..add(SettingsStarted()),
+          child: const AccountSettingsPage(),
+        ),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/orders',
-            builder: (context, state) => BlocProvider(
-              create: (context) => sl<OrdersBloc>()..add(OrdersStarted()),
-              child: const OrderHistoryPage(),
-            ),
-          ),
-          GoRoute(
+        path: '/order-history',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<OrdersBloc>()..add(OrdersStarted()),
+          child: const OrderHistoryPage(),
+        ),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/review',
-            builder: (context, state) {
-              final extra = state.extra;
-              if (extra is Map<String, dynamic> && extra['book'] is Book && extra['orderId'] != null) {
-                return ReviewPage(
-                  book: extra['book'] as Book,
-                  orderId: extra['orderId'].toString(),
-                );
-              }
-              return Scaffold(
-                appBar: AppBar(title: const Text('Leave a Review')),
-                body: Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Text('Select a delivered order from Order History to write a verified review.'),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: () => context.go('/order-history'),
-                          child: const Text('Go to Order History'),
-                        ),
-                      ],
+        path: '/orders',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<OrdersBloc>()..add(OrdersStarted()),
+          child: const OrderHistoryPage(),
+        ),
+      ),
+      GoRoute(
+        parentNavigatorKey: _rootNavigatorKey,
+        path: '/review',
+        builder: (context, state) {
+          final extra = state.extra;
+          if (extra is Map<String, dynamic> &&
+              extra['book'] is Book &&
+              extra['orderId'] != null) {
+            return ReviewPage(
+              book: extra['book'] as Book,
+              orderId: extra['orderId'].toString(),
+            );
+          }
+          return Scaffold(
+            appBar: AppBar(title: const Text('Leave a Review')),
+            body: Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Text(
+                      'Select a delivered order from Order History to write a verified review.',
                     ),
-                  ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () => context.go('/order-history'),
+                      child: const Text('Go to Order History'),
+                    ),
+                  ],
                 ),
-              );
-            },
-          ),
-          GoRoute(
+              ),
+            ),
+          );
+        },
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/admin',
-            builder: (context, state) => const AdminPage(),
-          ),
-          GoRoute(
+        path: '/admin',
+        builder: (context, state) => const AdminPage(),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/notifications',
-            builder: (context, state) => const NotificationsPage(),
-          ),
+        path: '/notifications',
+        builder: (context, state) => const NotificationsPage(),
+      ),
 
-          GoRoute(
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/feedback',
-            builder: (context, state) => BlocProvider(
-              create: (context) => sl<FeedbackBloc>()..add(FeedbackStarted()),
-              child: const FeedbackPage(),
-            ),
-          ),
+        path: '/feedback',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<FeedbackBloc>()..add(FeedbackStarted()),
+          child: const FeedbackPage(),
+        ),
+      ),
 
-          GoRoute(
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/terms-conditions',
-            builder: (context, state) => BlocProvider(
-              create: (context) => sl<TermsBloc>()..add(TermsStarted()),
-              child: const TermsPage(),
-            ),
-          ),
-          GoRoute(
+        path: '/terms-conditions',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<TermsBloc>()..add(TermsStarted()),
+          child: const TermsPage(),
+        ),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/help-support',
-            builder: (context, state) => BlocProvider(
-              create: (context) => sl<SupportBloc>()..add(SupportStarted()),
-              child: const SupportPage(),
-            ),
-          ),
-          GoRoute(
+        path: '/help-support',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<SupportBloc>()..add(SupportStarted()),
+          child: const SupportPage(),
+        ),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/support',
-            builder: (context, state) => BlocProvider(
-              create: (context) => sl<SupportBloc>()..add(SupportStarted()),
-              child: const SupportPage(),
-            ),
-          ),
-          GoRoute(
+        path: '/support',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<SupportBloc>()..add(SupportStarted()),
+          child: const SupportPage(),
+        ),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/faqs',
-            builder: (context, state) => BlocProvider(
-              create: (context) => sl<SupportBloc>()..add(SupportStarted()),
-              child: const FaqsPage(),
-            ),
-          ),
-          GoRoute(
+        path: '/faqs',
+        builder: (context, state) => BlocProvider(
+          create: (context) => sl<SupportBloc>()..add(SupportStarted()),
+          child: const FaqsPage(),
+        ),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/add-book',
-            builder: (context, state) => const AddBookPage(),
-          ),
-          GoRoute(
+        path: '/add-book',
+        builder: (context, state) => const AddBookPage(),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/sell',
-            builder: (context, state) => const AddBookPage(),
-          ),
-          GoRoute(
+        path: '/sell',
+        builder: (context, state) => const AddBookPage(),
+      ),
+      GoRoute(
         parentNavigatorKey: _rootNavigatorKey,
-            path: '/provider-portfolio',
-            builder: (context, state) => BlocProvider(
-              create: (context) =>
-                  sl<ProviderPortfolioBloc>()..add(ProviderPortfolioStarted()),
-              child: const ProviderPortfolioPage(),
-            ),
-          ),
+        path: '/provider-portfolio',
+        builder: (context, state) => BlocProvider(
+          create: (context) =>
+              sl<ProviderPortfolioBloc>()..add(ProviderPortfolioStarted()),
+          child: const ProviderPortfolioPage(),
+        ),
+      ),
     ],
   );
 }
@@ -872,9 +884,10 @@ class _ScaffoldWithBottomNavBar extends StatelessWidget {
         }
 
         return ValueListenableBuilder<UserType>(
-          valueListenable: ApiService.experienceState,
-          builder: (context, activeExperience, _) {
-            final isStudent = activeExperience == UserType.student;
+          valueListenable: ApiService.userTypeState,
+          builder: (context, currentUserType, _) {
+            final isStudent =
+                ApiService.isLoggedIn && currentUserType == UserType.student;
 
             return Column(
               children: [
@@ -918,8 +931,12 @@ class _TactileBottomNavBar extends StatelessWidget {
       ),
       _NavItemData(
         label: isStudent ? 'Study' : 'Bookshelf',
-        icon: isStudent ? Icons.menu_book_outlined : Icons.auto_stories_outlined,
-        activeIcon: isStudent ? Icons.menu_book_rounded : Icons.auto_stories_rounded,
+        icon: isStudent
+            ? Icons.menu_book_outlined
+            : Icons.auto_stories_outlined,
+        activeIcon: isStudent
+            ? Icons.menu_book_rounded
+            : Icons.auto_stories_rounded,
       ),
       const _NavItemData(
         label: 'Saved',
@@ -937,10 +954,7 @@ class _TactileBottomNavBar extends StatelessWidget {
       decoration: BoxDecoration(
         color: DSColors.paperWhite,
         border: const Border(
-          top: BorderSide(
-            color: DSColors.softBorder,
-            width: 1.0,
-          ),
+          top: BorderSide(color: DSColors.softBorder, width: 1.0),
         ),
         boxShadow: [
           BoxShadow(
@@ -963,11 +977,11 @@ class _TactileBottomNavBar extends StatelessWidget {
                 child: Material(
                   color: Colors.transparent,
                   child: InkWell(
-                    onTap: () => navigationShell.goBranch(
-                      index,
-                      initialLocation: true,
+                    onTap: () =>
+                        navigationShell.goBranch(index, initialLocation: true),
+                    splashColor: DSColors.deepForestGreen.withValues(
+                      alpha: 0.08,
                     ),
-                    splashColor: DSColors.deepForestGreen.withValues(alpha: 0.08),
                     highlightColor: Colors.transparent,
                     child: Center(
                       child: Padding(
@@ -985,7 +999,9 @@ class _TactileBottomNavBar extends StatelessWidget {
                               ),
                               decoration: BoxDecoration(
                                 color: isSelected
-                                    ? DSColors.deepForestGreen.withValues(alpha: 0.10)
+                                    ? DSColors.deepForestGreen.withValues(
+                                        alpha: 0.10,
+                                      )
                                     : Colors.transparent,
                                 borderRadius: BorderRadius.circular(16),
                               ),
@@ -1004,7 +1020,9 @@ class _TactileBottomNavBar extends StatelessWidget {
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.inter(
                                 fontSize: 10.5,
-                                fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+                                fontWeight: isSelected
+                                    ? FontWeight.w700
+                                    : FontWeight.w500,
                                 letterSpacing: 0.1,
                                 color: isSelected
                                     ? DSColors.charcoal

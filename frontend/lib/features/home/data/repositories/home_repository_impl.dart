@@ -3,6 +3,7 @@ import '../../../../core/utils/result.dart';
 import '../../../../core/error/failures.dart';
 import '../../domain/entities/book.dart';
 import '../../domain/repositories/catalog_repository.dart';
+import '../models/book_model.dart';
 
 class HomeRepositoryImpl implements CatalogRepository {
   @override
@@ -34,12 +35,18 @@ class HomeRepositoryImpl implements CatalogRepository {
     int page = 1,
     int limit = 10,
     String? searchQuery,
+    String? persona,
+    bool exploreAll = false,
   }) async {
     try {
       final response = await ApiService.getBooks(
         page: page,
+        limit: limit,
         category: category,
+        sortBy: sortBy,
         searchQuery: searchQuery,
+        persona: persona,
+        exploreAll: exploreAll,
       );
       final List booksJson = response['data'];
       final books = _mapJsonToBooks(booksJson);
@@ -50,19 +57,10 @@ class HomeRepositoryImpl implements CatalogRepository {
   }
 
   List<Book> _mapJsonToBooks(List booksJson) {
-    return booksJson.map((json) {
-      return Book(
-        id: json['id'].toString(),
-        title: json['title'] ?? '',
-        author: json['author'] ?? '',
-        description: json['description'] ?? '',
-        coverUrl: json['coverUrl'] ?? json['image_url'] ?? '',
-        rating: (json['rating'] ?? 0).toDouble(),
-        price: (json['price'] ?? 0).toDouble(),
-        categories: [],
-        listingType: ListingType.forSale, // Default
-        isFavorite: json['isFavorite'] == true,
-      );
-    }).toList();
+    return booksJson
+        .map(
+          (json) => BookModel.fromJson(Map<String, dynamic>.from(json as Map)),
+        )
+        .toList();
   }
 }

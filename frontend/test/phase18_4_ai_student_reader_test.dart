@@ -186,11 +186,10 @@ void main() {
       expect(goal.completedBooks, 12);
     });
 
-    test('Persona Isolation: Reader experience never includes student academic models', () {
-      // Switch persona to reader
-      ApiService.userType = UserType.reader;
+    test('Role Isolation: Customer experience (with Reader features) never includes student academic models', () {
+      ApiService.userType = UserType.customer;
 
-      expect(ApiService.userType, UserType.reader);
+      expect(ApiService.userType, UserType.customer);
       expect(ApiService.userType, isNot(UserType.student));
     });
 
