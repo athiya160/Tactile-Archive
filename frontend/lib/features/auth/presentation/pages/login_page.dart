@@ -5,6 +5,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/services/google_auth_service.dart';
 import '../../../../core/design_system/design_system.dart';
+import '../widgets/auth_editorial_panel.dart';
 
 class LoginPage extends StatefulWidget {
   final UserRole role;
@@ -74,8 +75,13 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _buildTopHeader(BuildContext context) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-      color: DSColors.paperWhite,
+      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
+      decoration: const BoxDecoration(
+        color: DSColors.warmIvory,
+        border: Border(
+          bottom: BorderSide(color: DSColors.softBorder, width: 1),
+        ),
+      ),
       child: Center(
         child: Container(
           constraints: const BoxConstraints(maxWidth: 1000),
@@ -175,7 +181,7 @@ class _LoginPageState extends State<LoginPage> {
 
               Center(
                 child: Container(
-                  constraints: const BoxConstraints(maxWidth: 880),
+                  constraints: const BoxConstraints(maxWidth: 960),
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: LayoutBuilder(
                     builder: (context, constraints) {
@@ -187,10 +193,10 @@ class _LoginPageState extends State<LoginPage> {
                           color: DSColors.paperWhite,
                           borderRadius: isDesktop
                               ? const BorderRadius.only(
-                                  topLeft: Radius.circular(DSRadius.card),
-                                  bottomLeft: Radius.circular(DSRadius.card),
+                                  topLeft: Radius.circular(20),
+                                  bottomLeft: Radius.circular(20),
                                 )
-                              : BorderRadius.circular(DSRadius.card),
+                              : BorderRadius.circular(20),
                           border: Border.all(
                             color: DSColors.softBorder.withValues(alpha: 0.8),
                           ),
@@ -546,9 +552,7 @@ class _LoginPageState extends State<LoginPage> {
                                   foregroundColor: Colors.white,
                                   elevation: 2,
                                   shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(
-                                      DSRadius.md,
-                                    ),
+                                    borderRadius: BorderRadius.circular(999),
                                   ),
                                 ),
                                 child: _isLoading
@@ -573,125 +577,14 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                       );
 
-                      // Feature banner on desktop
-                      final featureSide = Container(
-                        padding: const EdgeInsets.all(32),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFFFF9F0),
-                          borderRadius: isDesktop
-                              ? const BorderRadius.only(
-                                  topRight: Radius.circular(DSRadius.card),
-                                  bottomRight: Radius.circular(DSRadius.card),
-                                )
-                              : BorderRadius.circular(DSRadius.card),
-                          border: Border.all(color: const Color(0xFFFFE8D6)),
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.all(6),
-                                      decoration: BoxDecoration(
-                                        color: const Color(
-                                          0xFFF0D697,
-                                        ).withValues(alpha: 0.5),
-                                        borderRadius: BorderRadius.circular(
-                                          DSRadius.sm,
-                                        ),
-                                      ),
-                                      child: const FaIcon(
-                                        FontAwesomeIcons.featherPointed,
-                                        size: 14,
-                                        color: DSColors.deepForestGreen,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Flexible(
-                                      child: Text(
-                                        'THE TACTILE ARCHIVE',
-                                        style: GoogleFonts.inter(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          letterSpacing: 1,
-                                          color: DSColors.terracotta,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 14),
-                                Text(
-                                  'One world.\nDifferent ways to read.',
-                                  style: GoogleFonts.playfairDisplay(
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
-                                    color: DSColors.deepForestGreen,
-                                    height: 1.2,
-                                  ),
-                                ),
-                                const SizedBox(height: 18),
-                                _buildRightFeatureItem(
-                                  Icons.shopping_bag_outlined,
-                                  'Customer & Reading Marketplace',
-                                  'Buy, rent, or borrow books, curate your living bookshelf, and track reading goals.',
-                                ),
-                                const SizedBox(height: 14),
-                                _buildRightFeatureItem(
-                                  Icons.school_outlined,
-                                  'Student Academic Hub',
-                                  'Discover textbooks, track syllabus plans, and collaborate in peer study sessions.',
-                                ),
-                                const SizedBox(height: 14),
-                                _buildRightFeatureItem(
-                                  Icons.storefront_outlined,
-                                  'Provider Storefront',
-                                  'List physical books for sale, rent, or lending with 100% community escrow protection.',
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 24),
-                            // Trust badge
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                                vertical: 12,
-                              ),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(
-                                  DSRadius.md,
-                                ),
-                                border: Border.all(color: DSColors.softBorder),
-                              ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.lock_outline_rounded,
-                                    size: 16,
-                                    color: DSColors.deepForestGreen,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Expanded(
-                                    child: Text(
-                                      '256-Bit SSL Encrypted • Community Escrow Protection',
-                                      style: GoogleFonts.inter(
-                                        fontSize: 10,
-                                        fontWeight: FontWeight.w600,
-                                        color: DSColors.textLight,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
+                      // Unified Editorial Bookstore Panel on desktop & tablet
+                      final featureSide = AuthEditorialPanel(
+                        borderRadius: isDesktop
+                            ? const BorderRadius.only(
+                                topRight: Radius.circular(20),
+                                bottomRight: Radius.circular(20),
+                              )
+                            : BorderRadius.circular(20),
                       );
 
                       if (isDesktop) {
@@ -722,48 +615,6 @@ class _LoginPageState extends State<LoginPage> {
           ),
         ),
       ),
-    );
-  }
-
-  Widget _buildRightFeatureItem(IconData icon, String title, String subtitle) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          width: 38,
-          height: 38,
-          decoration: BoxDecoration(
-            color: DSColors.deepForestGreen.withValues(alpha: 0.08),
-            borderRadius: BorderRadius.circular(DSRadius.md),
-          ),
-          child: Icon(icon, size: 20, color: DSColors.deepForestGreen),
-        ),
-        const SizedBox(width: 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: DSColors.charcoal,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  color: DSColors.textMuted,
-                  height: 1.35,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
     );
   }
 }

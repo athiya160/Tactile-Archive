@@ -104,19 +104,21 @@ class _GlobalChatbotOverlayState extends State<GlobalChatbotOverlay> {
     final mediaQuery = MediaQuery.of(context);
     final screenWidth = mediaQuery.size.width;
     final isDesktop = screenWidth >= 700;
+    final hasBottomNavBar = screenWidth < 1024;
     final isShell = GlobalChatbotOverlay.isShellRoute(currentPath);
     final paddingBottom = mediaQuery.padding.bottom;
     final keyboardHeight = mediaQuery.viewInsets.bottom;
 
-    // On mobile, if on a shell route, elevate 84px to clear the bottom navigation bar.
+    // On mobile and tablet (<1024px) shell routes, elevate 70px to clear the 61px _TactileBottomNavBar cleanly
+    // while keeping the launcher tucked closer to the bottom-right corner during scrolling.
     // On non-shell routes (like /book/:id, /provider, /admin), elevate 24px + safe area.
     // When open, position neatly above the bottom edge and keyboard.
-    final bottomOffset = isDesktop
+    final bottomOffset = !hasBottomNavBar
         ? 24.0
         : (_isChatOpen
-            ? (8.0 + keyboardHeight)
-            : (isShell ? (84.0 + paddingBottom) : (24.0 + paddingBottom)));
-    final rightOffset = isDesktop ? 24.0 : (_isChatOpen ? 12.0 : 16.0);
+              ? (8.0 + keyboardHeight)
+              : (isShell ? (70.0 + paddingBottom) : (24.0 + paddingBottom)));
+    final rightOffset = isDesktop ? 24.0 : (_isChatOpen ? 12.0 : 10.0);
     final leftOffset = isDesktop ? null : (_isChatOpen ? 12.0 : null);
 
     return Stack(

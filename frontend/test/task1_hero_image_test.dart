@@ -47,15 +47,20 @@ void main() {
           );
           await tester.pumpAndSettle();
 
-          // Hero headline, copy, search, and CTA buttons remain unchanged
+          // Hero headline, copy, search, and CTA buttons match redesigned editorial hero
           expect(
-            find.text('Buy, Rent & Borrow\nPhysical Books Around You'),
+            find.text('Discover, Borrow & Share\nBooks Around You'),
             findsOneWidget,
           );
+          expect(find.text('ONE WORLD · THREE WAYS TO READ'), findsOneWidget);
           expect(
-            find.textContaining('Explore verified new and pre-owned titles'),
+            find.textContaining(
+              'Explore verified new and pre-owned print editions',
+            ),
             findsOneWidget,
           );
+          expect(find.text('Get Started'), findsOneWidget);
+          expect(find.text('Sign In'), findsOneWidget);
           expect(find.text('Browse Books'), findsOneWidget);
           expect(find.text('Explore Catalog'), findsOneWidget);
           expect(find.byType(TextField), findsOneWidget);

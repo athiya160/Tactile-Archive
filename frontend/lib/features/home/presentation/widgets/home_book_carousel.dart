@@ -41,9 +41,11 @@ class _HomeBookCarouselState extends State<HomeBookCarousel> {
     final double amount = position.viewportDimension * 0.75;
     final target = position.pixels + (direction * amount);
 
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     _scrollController.animateTo(
       target.clamp(position.minScrollExtent, position.maxScrollExtent),
-      duration: const Duration(milliseconds: 300),
+      duration: Duration(milliseconds: reduceMotion ? 0 : 300),
       curve: Curves.easeInOut,
     );
   }
@@ -235,6 +237,8 @@ class _CarouselButtonState extends State<_CarouselButton> {
 
   @override
   Widget build(BuildContext context) {
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       onEnter: (_) => setState(() => _isHovered = true),
@@ -242,7 +246,7 @@ class _CarouselButtonState extends State<_CarouselButton> {
       child: GestureDetector(
         onTap: widget.onTap,
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 200),
+          duration: Duration(milliseconds: reduceMotion ? 0 : 200),
           width: 38,
           height: 38,
           decoration: BoxDecoration(

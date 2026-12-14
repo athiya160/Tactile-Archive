@@ -5,6 +5,7 @@ import '../../../../core/services/api_service.dart';
 import '../../../../core/services/google_auth_service.dart';
 import '../../../../core/tokens/app_tokens.dart';
 import '../../../../core/design_system/design_system.dart';
+import '../widgets/auth_editorial_panel.dart';
 
 class RegisterPage extends StatefulWidget {
   final UserRole role;
@@ -302,110 +303,15 @@ class _RegisterPageState extends State<RegisterPage>
 
                 return Row(
                   children: [
-                    // Desktop Editorial Hero Sidebar
+                    // Unified Desktop Editorial Bookstore Panel
                     if (isDesktop)
-                      Expanded(
+                      const Expanded(
                         flex: 1,
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            color: _primary,
-                            image: DecorationImage(
-                              image: NetworkImage(
-                                'https://images.unsplash.com/photo-1524995997946-a1c2e315a42f?q=80&w=1000&auto=format&fit=crop',
-                              ),
-                              fit: BoxFit.cover,
-                              colorFilter: ColorFilter.mode(
-                                Colors.black54,
-                                BlendMode.darken,
-                              ),
-                            ),
-                          ),
-                          child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: 48.0,
-                                vertical: isDesktop ? 36.0 : 24.0,
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        padding: const EdgeInsets.all(8),
-                                        decoration: BoxDecoration(
-                                          color: _gold.withValues(alpha: 0.2),
-                                          borderRadius: BorderRadius.circular(
-                                            8,
-                                          ),
-                                          border: Border.all(
-                                            color: _gold.withValues(alpha: 0.5),
-                                          ),
-                                        ),
-                                        child: const Icon(
-                                          Icons.menu_book_rounded,
-                                          color: _gold,
-                                          size: 26,
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Text(
-                                          'The Tactile Archive',
-                                          style: GoogleFonts.playfairDisplay(
-                                            fontSize: 26,
-                                            fontWeight: FontWeight.w700,
-                                            color: Colors.white,
-                                          ),
-                                          overflow: TextOverflow.ellipsis,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 28),
-                                  Text(
-                                    'One world.\nDifferent ways to read.',
-                                    style: GoogleFonts.playfairDisplay(
-                                      fontSize: 42,
-                                      fontWeight: FontWeight.w700,
-                                      color: Colors.white,
-                                      height: 1.15,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 16),
-                                  Text(
-                                    'A connected platform uniting academic textbook planning, cozy personal reading, and community book sharing.',
-                                    style: GoogleFonts.inter(
-                                      fontSize: 15,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.85,
-                                      ),
-                                      height: 1.55,
-                                    ),
-                                  ),
-                                  const SizedBox(height: 28),
-                                  _buildSidebarFeaturePill(
-                                    Icons.shopping_bag_outlined,
-                                    'Customer',
-                                    'Buy, rent, borrow & curate your bookshelf',
-                                  ),
-                                  const SizedBox(height: 12),
-                                  _buildSidebarFeaturePill(
-                                    Icons.school_outlined,
-                                    'Student',
-                                    'Organize semesters & syllabus tracking',
-                                  ),
-                                  const SizedBox(height: 12),
-                                  _buildSidebarFeaturePill(
-                                    Icons.storefront_outlined,
-                                    'Provider',
-                                    'List & share physical books seamlessly',
-                                  ),
-                                ],
-                              ),
-                            ),
+                        child: AuthEditorialPanel(
+                          fullHeight: true,
+                          padding: EdgeInsets.symmetric(
+                            horizontal: 40,
+                            vertical: 36,
                           ),
                         ),
                       ),
@@ -495,42 +401,6 @@ class _RegisterPageState extends State<RegisterPage>
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  Widget _buildSidebarFeaturePill(IconData icon, String title, String desc) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.15)),
-      ),
-      child: Row(
-        children: [
-          Icon(icon, color: _gold, size: 20),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: GoogleFonts.inter(
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                    fontSize: 13,
-                  ),
-                ),
-                Text(
-                  desc,
-                  style: GoogleFonts.inter(color: Colors.white70, fontSize: 11),
-                ),
-              ],
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -645,7 +515,7 @@ class _RegisterPageState extends State<RegisterPage>
               foregroundColor: Colors.white,
               elevation: 0,
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(DSRadius.md),
+                borderRadius: BorderRadius.circular(999),
               ),
             ),
             child: FittedBox(
@@ -1163,7 +1033,7 @@ class _RegisterPageState extends State<RegisterPage>
                 disabledBackgroundColor: _primary.withValues(alpha: 0.6),
                 elevation: 0,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(DSRadius.md),
+                  borderRadius: BorderRadius.circular(999),
                 ),
               ),
               child: _isLoading

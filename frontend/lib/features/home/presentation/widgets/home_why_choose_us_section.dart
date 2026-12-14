@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/design_system/design_system.dart';
 
 class HomeWhyChooseUsSection extends StatelessWidget {
   const HomeWhyChooseUsSection({super.key});
@@ -9,22 +10,22 @@ class HomeWhyChooseUsSection extends StatelessWidget {
     {
       'icon': FontAwesomeIcons.users,
       'title': 'Community Driven',
-      'desc': 'Built by readers, for readers'
+      'desc': 'Built by readers, for readers across neighborhoods & campuses',
     },
     {
       'icon': FontAwesomeIcons.shieldHalved,
       'title': 'Safe & Secure',
-      'desc': 'Verified users & safe transactions'
+      'desc': 'Verified accounts, escrow holds & safe pickup handoffs',
     },
     {
       'icon': FontAwesomeIcons.tag,
-      'title': 'Affordable',
-      'desc': 'Best prices with community trust'
+      'title': 'Affordable Access',
+      'desc': 'Fair pricing across buying, renting & free lending',
     },
     {
       'icon': FontAwesomeIcons.leaf,
       'title': 'Sustainable',
-      'desc': 'Promoting reuse & sustainability'
+      'desc': 'Giving physical print books a second life across readers',
     },
   ];
 
@@ -35,70 +36,61 @@ class HomeWhyChooseUsSection extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: isDesktop ? 40 : 24,
-        horizontal: isDesktop ? 24 : 16,
+        vertical: isDesktop ? 42 : 24,
+        horizontal: isDesktop ? 32 : 16,
       ),
-      color: const Color(0xFFFDFBF7),
+      color: DSColors.warmIvory,
       child: Center(
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 1400),
+          constraints: const BoxConstraints(maxWidth: 1200),
           child: Column(
-            crossAxisAlignment: isDesktop ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            crossAxisAlignment: isDesktop
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: isDesktop ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: isDesktop ? CrossAxisAlignment.center : CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const Icon(Icons.verified_user_rounded, color: Color(0xFF2E7D32), size: 18),
-                            const SizedBox(width: 6),
-                            Flexible(
-                              child: Text(
-                                'TACTILE ASSURED',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w800,
-                                  letterSpacing: 1.2,
-                                  color: const Color(0xFF2E7D32),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'Why Choose The Tactile Archive?',
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: isDesktop ? 26 : 20,
-                            fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0D3B2E),
-                          ),
-                        ),
-                      ],
+                  const Icon(
+                    Icons.verified_user_rounded,
+                    color: DSColors.deepForestGreen,
+                    size: 16,
+                  ),
+                  const SizedBox(width: 6),
+                  Text(
+                    'TACTILE ASSURED',
+                    style: GoogleFonts.inter(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.2,
+                      color: DSColors.deepForestGreen,
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 6),
+              Text(
+                'Why Choose The Tactile Archive?',
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: isDesktop ? 28 : 22,
+                  fontWeight: FontWeight.bold,
+                  color: DSColors.deepForestGreen,
+                ),
+              ),
+              const SizedBox(height: 20),
               if (isDesktop)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (int i = 0; i < _features.length; i++) ...[
-                      Expanded(child: _buildDesktopFeatureItem(_features[i])),
-                      if (i < _features.length - 1) const SizedBox(width: 16),
-                    ]
-                  ],
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int i = 0; i < _features.length; i++) ...[
+                        Expanded(child: _buildDesktopFeatureItem(_features[i])),
+                        if (i < _features.length - 1) const SizedBox(width: 16),
+                      ],
+                    ],
+                  ),
                 )
               else
-                // Amazon/Flipkart style 2x2 trust badge grid
                 Column(
                   children: [
                     Row(
@@ -127,35 +119,30 @@ class HomeWhyChooseUsSection extends StatelessWidget {
 
   Widget _buildMobileTrustCard(Map<String, dynamic> item) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: DSColors.paperWhite,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: DSColors.softBorder, width: 1),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Container(
-            width: 36,
-            height: 36,
+            width: 34,
+            height: 34,
             decoration: BoxDecoration(
-              color: const Color(0xFFE8F5E9),
+              color: DSColors.softMint,
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFFC8E6C9), width: 1),
+              border: Border.all(
+                color: DSColors.deepForestGreen.withValues(alpha: 0.16),
+              ),
             ),
             child: Center(
               child: FaIcon(
                 item['icon'] as dynamic,
-                color: const Color(0xFF0D3B2E),
-                size: 15,
+                color: DSColors.deepForestGreen,
+                size: 14,
               ),
             ),
           ),
@@ -170,7 +157,7 @@ class HomeWhyChooseUsSection extends StatelessWidget {
                   style: GoogleFonts.inter(
                     fontSize: 12.5,
                     fontWeight: FontWeight.w700,
-                    color: const Color(0xFF0D3B2E),
+                    color: DSColors.deepForestGreen,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -180,7 +167,7 @@ class HomeWhyChooseUsSection extends StatelessWidget {
                   item['desc'] as String,
                   style: GoogleFonts.inter(
                     fontSize: 10.5,
-                    color: const Color(0xFF718096),
+                    color: DSColors.textLight,
                     height: 1.3,
                   ),
                   maxLines: 2,
@@ -195,43 +182,55 @@ class HomeWhyChooseUsSection extends StatelessWidget {
   }
 
   Widget _buildDesktopFeatureItem(Map<String, dynamic> item) {
-    return Column(
-      children: [
-        Container(
-          width: 48,
-          height: 48,
-          decoration: const BoxDecoration(
-            color: Color(0xFFE8F5E9),
-            shape: BoxShape.circle,
-          ),
-          child: Center(
-            child: FaIcon(
-              item['icon'] as dynamic,
-              color: const Color(0xFF0D3B2E),
-              size: 18,
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: DSColors.paperWhite,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: DSColors.softBorder),
+      ),
+      child: Column(
+        children: [
+          Container(
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              color: DSColors.softMint,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: DSColors.deepForestGreen.withValues(alpha: 0.16),
+              ),
+            ),
+            child: Center(
+              child: FaIcon(
+                item['icon'] as dynamic,
+                color: DSColors.deepForestGreen,
+                size: 18,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 10),
-        Text(
-          item['title'] as String,
-          style: GoogleFonts.inter(
-            fontSize: 14,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF0D3B2E),
+          const SizedBox(height: 12),
+          Text(
+            item['title'] as String,
+            style: GoogleFonts.playfairDisplay(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: DSColors.charcoal,
+            ),
+            textAlign: TextAlign.center,
           ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 4),
-        Text(
-          item['desc'] as String,
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            color: const Color(0xFF718096),
+          const SizedBox(height: 5),
+          Text(
+            item['desc'] as String,
+            style: GoogleFonts.inter(
+              fontSize: 12.5,
+              color: DSColors.textLight,
+              height: 1.4,
+            ),
+            textAlign: TextAlign.center,
           ),
-          textAlign: TextAlign.center,
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/design_system/design_system.dart';
 
 class HomeStepsSection extends StatelessWidget {
   const HomeStepsSection({super.key});
@@ -10,25 +11,25 @@ class HomeStepsSection extends StatelessWidget {
       'step': 1,
       'icon': FontAwesomeIcons.compass,
       'title': '1. Discover',
-      'desc': 'Find books from our curated archive.'
+      'desc': 'Search verified books across academic and general shelves.',
     },
     {
       'step': 2,
       'icon': FontAwesomeIcons.comments,
       'title': '2. Connect',
-      'desc': 'Chat with sellers or community members.'
+      'desc': 'Message local providers or select your transaction mode.',
     },
     {
       'step': 3,
       'icon': FontAwesomeIcons.rightLeft,
       'title': '3. Exchange',
-      'desc': 'Buy, borrow, or rent with ease.'
+      'desc': 'Complete escrow-protected purchase, rental, or borrow handoff.',
     },
     {
       'step': 4,
       'icon': FontAwesomeIcons.bookOpen,
       'title': '4. Read & Return',
-      'desc': 'Enjoy your book & return or resell.'
+      'desc': 'Enjoy your physical edition, return on time, or relist later.',
     },
   ];
 
@@ -39,104 +40,112 @@ class HomeStepsSection extends StatelessWidget {
 
     return Container(
       padding: EdgeInsets.symmetric(
-        vertical: isDesktop ? 40 : 24,
-        horizontal: isDesktop ? 24 : 16,
+        vertical: isDesktop ? 44 : 26,
+        horizontal: isDesktop ? 32 : 16,
       ),
-      color: const Color(0xFFFDFBF7),
+      color: DSColors.paperWhite,
       child: Center(
         child: Container(
-          constraints: const BoxConstraints(maxWidth: 1400),
+          constraints: const BoxConstraints(maxWidth: 1200),
           child: Column(
-            crossAxisAlignment: isDesktop ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+            crossAxisAlignment: isDesktop
+                ? CrossAxisAlignment.center
+                : CrossAxisAlignment.start,
             children: [
               Row(
-                mainAxisAlignment: isDesktop ? MainAxisAlignment.center : MainAxisAlignment.spaceBetween,
+                mainAxisAlignment: isDesktop
+                    ? MainAxisAlignment.center
+                    : MainAxisAlignment.spaceBetween,
                 children: [
                   Expanded(
                     child: Column(
-                      crossAxisAlignment: isDesktop ? CrossAxisAlignment.center : CrossAxisAlignment.start,
+                      crossAxisAlignment: isDesktop
+                          ? CrossAxisAlignment.center
+                          : CrossAxisAlignment.start,
                       children: [
                         Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            const Icon(Icons.flash_on_rounded, color: Color(0xFFC85A32), size: 16),
-                            const SizedBox(width: 4),
+                            const Icon(
+                              Icons.timeline_rounded,
+                              color: DSColors.mutedTerracotta,
+                              size: 16,
+                            ),
+                            const SizedBox(width: 6),
                             Flexible(
                               child: Text(
                                 'SIMPLE 4-STEP PROCESS',
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: GoogleFonts.inter(
-                                  fontSize: 11,
+                                  fontSize: 10.5,
                                   fontWeight: FontWeight.w800,
                                   letterSpacing: 1.2,
-                                  color: const Color(0xFFC85A32),
+                                  color: DSColors.mutedTerracotta,
                                 ),
                               ),
                             ),
                           ],
                         ),
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 6),
                         Text(
                           'How It Works',
                           style: GoogleFonts.playfairDisplay(
-                            fontSize: isDesktop ? 26 : 20,
+                            fontSize: isDesktop ? 28 : 22,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0D3B2E),
+                            color: DSColors.deepForestGreen,
                           ),
                         ),
                       ],
                     ),
                   ),
-                  if (!isDesktop) ...[
-                    const SizedBox(width: 8),
-                    Text(
-                      'Swipe 👉',
-                      style: GoogleFonts.inter(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFF718096),
-                      ),
-                    ),
-                  ],
                 ],
               ),
-              const SizedBox(height: 4),
+              const SizedBox(height: 6),
               Text(
-                'Four simple steps to borrow, buy, or share books in your neighborhood.',
+                'Four clear steps from discovery to delivery across our community book network.',
                 style: GoogleFonts.inter(
-                  fontSize: 13,
-                  color: const Color(0xFF718096),
+                  fontSize: 13.5,
+                  color: DSColors.textLight,
                 ),
                 textAlign: isDesktop ? TextAlign.center : TextAlign.start,
               ),
-              const SizedBox(height: 16),
+              const SizedBox(height: 22),
               if (isDesktop)
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    for (int i = 0; i < _steps.length; i++) ...[
-                      Expanded(child: _buildDesktopStepCard(_steps[i])),
-                      if (i < _steps.length - 1)
-                        const Padding(
-                          padding: EdgeInsets.only(top: 24),
-                          child: Icon(Icons.chevron_right, color: Color(0xFFCBD5E0), size: 24),
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int i = 0; i < _steps.length; i++) ...[
+                        Expanded(
+                          child: _buildDesktopStepCard(_steps[i], i + 1),
                         ),
-                    ]
-                  ],
+                        if (i < _steps.length - 1)
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 6),
+                            child: Center(
+                              child: Icon(
+                                Icons.arrow_forward_rounded,
+                                color: DSColors.antiqueGold,
+                                size: 20,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
+                  ),
                 )
               else
-                // Amazon/Flipkart horizontal swipeable step cards
                 SizedBox(
-                  height: 132,
+                  height: 148,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
                     itemCount: _steps.length,
-                    separatorBuilder: (context, index) => const SizedBox(width: 10),
+                    separatorBuilder: (context, index) =>
+                        const SizedBox(width: 12),
                     itemBuilder: (context, index) {
-                      final item = _steps[index];
-                      return _buildMobileStepCard(item, index + 1);
+                      return _buildMobileStepCard(_steps[index], index + 1);
                     },
                   ),
                 ),
@@ -149,19 +158,12 @@ class HomeStepsSection extends StatelessWidget {
 
   Widget _buildMobileStepCard(Map<String, dynamic> item, int stepNumber) {
     return Container(
-      width: 210,
-      padding: const EdgeInsets.all(12),
+      width: 224,
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFE2E8F0), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.03),
-            blurRadius: 6,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: DSColors.warmIvory,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: DSColors.softBorder, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -171,10 +173,10 @@ class HomeStepsSection extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
                 decoration: BoxDecoration(
-                  color: const Color(0xFF0D3B2E),
-                  borderRadius: BorderRadius.circular(20),
+                  color: DSColors.deepForestGreen,
+                  borderRadius: BorderRadius.circular(999),
                 ),
                 child: Text(
                   'STEP 0$stepNumber',
@@ -187,17 +189,19 @@ class HomeStepsSection extends StatelessWidget {
                 ),
               ),
               Container(
-                width: 32,
-                height: 32,
+                width: 34,
+                height: 34,
                 decoration: BoxDecoration(
-                  color: const Color(0xFFE8F5E9),
+                  color: DSColors.softMint,
                   shape: BoxShape.circle,
-                  border: Border.all(color: const Color(0xFFC8E6C9), width: 1),
+                  border: Border.all(
+                    color: DSColors.deepForestGreen.withValues(alpha: 0.2),
+                  ),
                 ),
                 child: Center(
                   child: FaIcon(
                     item['icon'] as dynamic,
-                    color: const Color(0xFF0D3B2E),
+                    color: DSColors.deepForestGreen,
                     size: 13,
                   ),
                 ),
@@ -209,21 +213,21 @@ class HomeStepsSection extends StatelessWidget {
             children: [
               Text(
                 item['title'] as String,
-                style: GoogleFonts.inter(
-                  fontSize: 13,
+                style: GoogleFonts.playfairDisplay(
+                  fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: const Color(0xFF0D3B2E),
+                  color: DSColors.charcoal,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
               ),
-              const SizedBox(height: 2),
+              const SizedBox(height: 3),
               Text(
                 item['desc'] as String,
                 style: GoogleFonts.inter(
-                  fontSize: 11,
-                  color: const Color(0xFF718096),
-                  height: 1.3,
+                  fontSize: 11.5,
+                  color: DSColors.textLight,
+                  height: 1.35,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -235,46 +239,80 @@ class HomeStepsSection extends StatelessWidget {
     );
   }
 
-  Widget _buildDesktopStepCard(Map<String, dynamic> item) {
-    return Column(
-      children: [
-        Container(
-          width: 52,
-          height: 52,
-          decoration: BoxDecoration(
-            color: const Color(0xFFE8F5E9),
-            shape: BoxShape.circle,
-            border: Border.all(color: const Color(0xFFC8E6C9)),
+  Widget _buildDesktopStepCard(Map<String, dynamic> item, int stepNumber) {
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: DSColors.warmIvory,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: DSColors.softBorder),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: DSColors.deepForestGreen,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  '0$stepNumber',
+                  style: GoogleFonts.inter(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: DSColors.paperWhite,
+                  ),
+                ),
+              ),
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: DSColors.softMint,
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                    color: DSColors.deepForestGreen.withValues(alpha: 0.2),
+                  ),
+                ),
+                child: Center(
+                  child: FaIcon(
+                    item['icon'] as dynamic,
+                    color: DSColors.deepForestGreen,
+                    size: 16,
+                  ),
+                ),
+              ),
+            ],
           ),
-          child: Center(
-            child: FaIcon(
-              item['icon'] as dynamic,
-              color: const Color(0xFF0D3B2E),
-              size: 20,
+          const SizedBox(height: 14),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              item['title'] as String,
+              style: GoogleFonts.playfairDisplay(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: DSColors.charcoal,
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Text(
-          item['title'] as String,
-          style: GoogleFonts.inter(
-            fontSize: 15,
-            fontWeight: FontWeight.w700,
-            color: const Color(0xFF0D3B2E),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              item['desc'] as String,
+              style: GoogleFonts.inter(
+                fontSize: 12.5,
+                color: DSColors.textLight,
+                height: 1.45,
+              ),
+            ),
           ),
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: 6),
-        Text(
-          item['desc'] as String,
-          style: GoogleFonts.inter(
-            fontSize: 12,
-            color: const Color(0xFF718096),
-            height: 1.4,
-          ),
-          textAlign: TextAlign.center,
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

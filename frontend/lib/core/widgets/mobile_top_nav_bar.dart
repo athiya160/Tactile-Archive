@@ -144,14 +144,18 @@ class _MobileTopNavBarState extends State<MobileTopNavBar> {
                                       letterSpacing: -0.3,
                                     ),
                                   ),
-                                  Text(
-                                    'PEER-TO-PEER BOOK MARKETPLACE',
-                                    maxLines: 1,
-                                    style: GoogleFonts.inter(
-                                      fontSize: 7.5,
-                                      fontWeight: FontWeight.w700,
-                                      color: DSColors.antiqueGold,
-                                      letterSpacing: 0.6,
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      'PEER-TO-PEER BOOK MARKETPLACE',
+                                      maxLines: 1,
+                                      style: GoogleFonts.inter(
+                                        fontSize: 7.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: DSColors.antiqueGold,
+                                        letterSpacing: 0.6,
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -194,9 +198,9 @@ class _MobileTopNavBarState extends State<MobileTopNavBar> {
                             alignment: Alignment.center,
                             children: [
                               IconButton(
-                                icon: const FaIcon(
-                                  FontAwesomeIcons.cartShopping,
-                                  size: 17,
+                                icon: const Icon(
+                                  Icons.shopping_bag_outlined,
+                                  size: 19,
                                   color: Color(0xFF1B1E1B),
                                 ),
                                 tooltip: 'Cart',
@@ -649,9 +653,7 @@ class TactileMobileDrawer extends StatelessWidget {
 
                     const Divider(height: 20, indent: 16, endIndent: 16),
                     if (hasProvider) ...[
-                      const _DrawerSectionHeader(
-                        title: 'Store Management',
-                      ),
+                      const _DrawerSectionHeader(title: 'Store Management'),
                       _DrawerItem(
                         icon: Icons.store_outlined,
                         label: 'Manage Store',
@@ -668,9 +670,7 @@ class TactileMobileDrawer extends StatelessWidget {
                     ],
                   ] else ...[
                     // 2. CUSTOMER MARKETPLACE & READING (NO STUDENT SWITCHER / TOOLS)
-                    const _DrawerSectionHeader(
-                      title: 'Marketplace & Reading',
-                    ),
+                    const _DrawerSectionHeader(title: 'Marketplace & Reading'),
                     _DrawerItem(
                       icon: Icons.explore_outlined,
                       label: 'Explore Marketplace',

@@ -186,10 +186,10 @@ void main() {
         // Search bar, current hero copy, showcase image, and CTAs should be visible on all screen sizes without overflow
         expect(find.byType(TextField), findsOneWidget);
         expect(
-          find.text('Buy, Rent & Borrow\nPhysical Books Around You'),
+          find.text('Discover, Borrow & Share\nBooks Around You'),
           findsOneWidget,
         );
-        expect(find.text('THE TACTILE ARCHIVE MARKETPLACE'), findsOneWidget);
+        expect(find.text('ONE WORLD · THREE WAYS TO READ'), findsOneWidget);
         expect(find.byType(HeroEditorialImage), findsOneWidget);
         expect(find.text('Browse Books'), findsOneWidget);
         expect(find.text('Explore Catalog'), findsOneWidget);
@@ -299,7 +299,10 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
 
         await tester.pumpWidget(
-          wrapWithApp(const RegisterPage(persona: UserType.customer), mobileSize),
+          wrapWithApp(
+            const RegisterPage(persona: UserType.customer),
+            mobileSize,
+          ),
         );
         await tester.pumpAndSettle();
 

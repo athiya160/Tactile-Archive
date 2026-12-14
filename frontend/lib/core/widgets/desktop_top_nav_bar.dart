@@ -169,9 +169,12 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
       color: Colors.white,
       child: Container(
         decoration: BoxDecoration(
+          border: const Border(
+            bottom: BorderSide(color: DSColors.softBorder, width: 1),
+          ),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withOpacity(0.04),
+              color: Colors.black.withValues(alpha: 0.04),
               blurRadius: 16,
               offset: const Offset(0, 4),
             ),
@@ -425,7 +428,7 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                   );
                                 }
                                 return _IconBtn(
-                                  icon: FontAwesomeIcons.cartShopping,
+                                  icon: Icons.shopping_bag_outlined,
                                   tooltip: 'Cart',
                                   badgeCount: count,
                                   onTap: () => context.go('/cart'),
@@ -646,11 +649,12 @@ class _IconBtnState extends State<_IconBtn> {
 
   @override
   Widget build(BuildContext context) {
-    Widget iconChild = FaIcon(
-      widget.icon,
-      size: 22,
-      color: _hovered ? AppColors.tertiary : AppColors.primary.withOpacity(0.8),
-    );
+    final iconColor = _hovered
+        ? AppColors.tertiary
+        : AppColors.primary.withValues(alpha: 0.8);
+    Widget iconChild = widget.icon is IconData
+        ? Icon(widget.icon as IconData, size: 22, color: iconColor)
+        : FaIcon(widget.icon, size: 22, color: iconColor);
 
     if (widget.badgeCount != null && widget.badgeCount! > 0) {
       iconChild = Stack(

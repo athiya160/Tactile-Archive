@@ -20,24 +20,39 @@ class HomeSellCtaSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isNarrow = MediaQuery.of(context).size.width < 640;
+    final isNarrow = MediaQuery.of(context).size.width < 680;
+    final isApprovedProvider = ApiService.isLoggedIn && ApiService.isProvider;
 
     return Container(
       width: double.infinity,
       color: DSColors.warmIvory,
       padding: EdgeInsets.symmetric(
-        vertical: 24,
-        horizontal: isNarrow ? 16 : 24,
+        vertical: 28,
+        horizontal: isNarrow ? 16 : 32,
       ),
       alignment: Alignment.center,
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 1200),
         child: Container(
-          padding: EdgeInsets.all(isNarrow ? 20 : 28),
+          padding: EdgeInsets.all(isNarrow ? 20 : 32),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFF8E7),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFFFE0B2)),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFFFFBF2), DSColors.warmGoldLight],
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: DSColors.antiqueGold.withValues(alpha: 0.45),
+              width: 1.2,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: DSColors.charcoal.withValues(alpha: 0.04),
+                blurRadius: 18,
+                offset: const Offset(0, 6),
+              ),
+            ],
           ),
           child: Row(
             children: [
@@ -45,46 +60,69 @@ class HomeSellCtaSection extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: DSColors.paperWhite,
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: DSColors.antiqueGold.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Text(
+                        'PROVIDER MARKETPLACE',
+                        style: GoogleFonts.inter(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: 1.1,
+                          color: const Color(0xFF925E0C),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
                     Text(
                       'Share or Sell Books With the Archive',
                       style: GoogleFonts.playfairDisplay(
-                        fontSize: isNarrow ? 20 : 24,
+                        fontSize: isNarrow ? 21 : 26,
                         fontWeight: FontWeight.bold,
                         color: DSColors.deepForestGreen,
                       ),
                     ),
-                    const SizedBox(height: 6),
+                    const SizedBox(height: 8),
                     Text(
-                      'List physical books you no longer need through the Provider Hub and manage handoffs securely.',
+                      'List physical books for sale, rental, or lending from one approved provider store — with escrow payouts, verification, and exchange hub handoffs.',
                       style: GoogleFonts.inter(
                         fontSize: 13.5,
                         color: DSColors.textLight,
-                        height: 1.45,
+                        height: 1.5,
                       ),
                     ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 18),
                     ElevatedButton.icon(
                       onPressed: () => _handleProviderAction(context),
                       style: ElevatedButton.styleFrom(
                         backgroundColor: DSColors.deepForestGreen,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(
-                          horizontal: 20,
-                          vertical: 12,
+                          horizontal: 22,
+                          vertical: 13,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(999),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         elevation: 0,
                       ),
-                      icon: const FaIcon(FontAwesomeIcons.store, size: 12),
+                      icon: const FaIcon(FontAwesomeIcons.store, size: 13),
                       label: Text(
-                        ApiService.isLoggedIn && ApiService.isProvider
+                        isApprovedProvider
                             ? 'Manage Store →'
                             : 'Become a Provider →',
                         style: GoogleFonts.inter(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 13.5,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                     ),
@@ -92,22 +130,80 @@ class HomeSellCtaSection extends StatelessWidget {
                 ),
               ),
               if (!isNarrow) ...[
-                const SizedBox(width: 24),
-                Container(
-                  width: 80,
-                  height: 80,
-                  decoration: BoxDecoration(
-                    color: DSColors.mutedTerracotta.withValues(alpha: 0.12),
-                    shape: BoxShape.circle,
-                  ),
-                  child: const Icon(
-                    Icons.menu_book_rounded,
-                    size: 42,
-                    color: DSColors.mutedTerracotta,
+                const SizedBox(width: 28),
+                SizedBox(
+                  width: 170,
+                  height: 120,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    alignment: Alignment.centerRight,
+                    children: [
+                      Positioned(
+                        right: 48,
+                        top: 10,
+                        child: Transform.rotate(
+                          angle: -0.09,
+                          child: _miniBookCover(
+                            'assets/books/calculus_and_craft.jpg',
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 22,
+                        top: 4,
+                        child: Transform.rotate(
+                          angle: -0.02,
+                          child: _miniBookCover(
+                            'assets/books/crimson_leaves.jpg',
+                          ),
+                        ),
+                      ),
+                      Positioned(
+                        right: 0,
+                        top: 12,
+                        child: Transform.rotate(
+                          angle: 0.06,
+                          child: _miniBookCover(
+                            'assets/books/the_goldfinch.jpg',
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _miniBookCover(String asset) {
+    return Container(
+      width: 68,
+      height: 100,
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: DSColors.paperWhite,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: DSColors.paperWhite, width: 2),
+        boxShadow: [
+          BoxShadow(
+            color: DSColors.charcoal.withValues(alpha: 0.16),
+            blurRadius: 10,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Image.asset(
+        asset,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => Container(
+          color: DSColors.softMint,
+          child: const Icon(
+            Icons.menu_book_rounded,
+            color: DSColors.deepForestGreen,
           ),
         ),
       ),

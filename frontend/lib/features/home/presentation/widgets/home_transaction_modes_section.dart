@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/design_system/design_system.dart';
@@ -7,7 +8,8 @@ import '../../domain/entities/book.dart';
 import '../bloc/home_bloc.dart';
 
 /// Interactive Buy, Rent, and Borrow discovery section on the shared homepage.
-/// Filters real catalog books cleanly by transaction capability without fake data.
+/// Presents three visually distinct mode cards above the interactive filter
+/// strip using real catalog books without fake pricing or mock inventory.
 class HomeTransactionModesSection extends StatefulWidget {
   final List<Book> books;
 
@@ -64,7 +66,11 @@ class _HomeTransactionModesSectionState
   Widget build(BuildContext context) {
     if (widget.books.isEmpty) return const SizedBox.shrink();
 
-    final isMobile = MediaQuery.of(context).size.width < 640;
+    final screenWidth = MediaQuery.of(context).size.width;
+    final isMobile = screenWidth < 640;
+    final isDesktop = screenWidth >= 900;
+    final reduceMotion =
+        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
     final filtered = widget.books
         .where((b) => _matchesMode(b, _selectedMode))
         .take(10)
@@ -81,11 +87,47 @@ class _HomeTransactionModesSectionState
       },
     ];
 
+    final modeCards = [
+      _ModeCardSpec(
+        id: 'buy',
+        eyebrow: 'OWN FOREVER',
+        title: 'Buy Editions',
+        description:
+            'Purchase verified new and pre-owned physical copies from local readers and providers.',
+        icon: FontAwesomeIcons.bagShopping,
+        accent: DSColors.deepForestGreen,
+        tint: DSColors.softMint,
+        ctaLabel: 'Browse Purchases',
+      ),
+      _ModeCardSpec(
+        id: 'rent',
+        eyebrow: 'FLEXIBLE TERMS',
+        title: 'Rent Textbooks',
+        description:
+            'Rent semester textbooks and study references at affordable rates with escrow protection.',
+        icon: FontAwesomeIcons.calendarCheck,
+        accent: const Color(0xFF925E0C),
+        tint: DSColors.warmGoldLight,
+        ctaLabel: 'Browse Rentals',
+      ),
+      _ModeCardSpec(
+        id: 'borrow',
+        eyebrow: 'ZERO-FEE SWAPS',
+        title: 'Community Borrow',
+        description:
+            'Borrow community-shared titles through nearby exchange hubs with transparent handoffs.',
+        icon: FontAwesomeIcons.handHoldingHeart,
+        accent: DSColors.mutedTerracotta,
+        tint: const Color(0xFFFBE9E7),
+        ctaLabel: 'Browse Borrowable',
+      ),
+    ];
+
     return Container(
       width: double.infinity,
       color: DSColors.warmIvory,
       padding: EdgeInsets.symmetric(
-        vertical: isMobile ? 22 : 36,
+        vertical: isMobile ? 22 : 38,
         horizontal: isMobile ? 16 : 32,
       ),
       child: Center(
@@ -98,9 +140,9 @@ class _HomeTransactionModesSectionState
             border: Border.all(color: DSColors.softBorder),
             boxShadow: [
               BoxShadow(
-                color: DSColors.charcoal.withValues(alpha: 0.03),
-                blurRadius: 16,
-                offset: const Offset(0, 4),
+                color: DSColors.charcoal.withValues(alpha: 0.04),
+                blurRadius: 18,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
@@ -137,7 +179,7 @@ class _HomeTransactionModesSectionState
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Switch between purchasing, short-term renting, or borrowing from verified community members.',
+                        'Choose how you read: own a copy, rent for a semester, or borrow locally.',
                         style: GoogleFonts.inter(
                           fontSize: 13.5,
                           color: DSColors.textLight,
@@ -171,7 +213,56 @@ class _HomeTransactionModesSectionState
                   ),
                 ],
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 20),
+
+              // 3 Visually Distinct Buy / Rent / Borrow Mode Cards
+              if (isDesktop)
+                IntrinsicHeight(
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (var i = 0; i < modeCards.length; i++) ...[
+                        Expanded(
+                          child: _ModeFeatureCard(
+                            spec: modeCards[i],
+                            count: widget.books
+                                .where((b) => _matchesMode(b, modeCards[i].id))
+                                .length,
+                            isSelected: _selectedMode == modeCards[i].id,
+                            reduceMotion: reduceMotion,
+                            onSelect: () =>
+                                setState(() => _selectedMode = modeCards[i].id),
+                            onBrowse: () => context.go(
+                              _browseRouteForMode(modeCards[i].id),
+                            ),
+                          ),
+                        ),
+                        if (i < modeCards.length - 1) const SizedBox(width: 14),
+                      ],
+                    ],
+                  ),
+                )
+              else
+                Column(
+                  children: [
+                    for (var i = 0; i < modeCards.length; i++) ...[
+                      _ModeFeatureCard(
+                        spec: modeCards[i],
+                        count: widget.books
+                            .where((b) => _matchesMode(b, modeCards[i].id))
+                            .length,
+                        isSelected: _selectedMode == modeCards[i].id,
+                        reduceMotion: reduceMotion,
+                        onSelect: () =>
+                            setState(() => _selectedMode = modeCards[i].id),
+                        onBrowse: () =>
+                            context.go(_browseRouteForMode(modeCards[i].id)),
+                      ),
+                      if (i < modeCards.length - 1) const SizedBox(height: 10),
+                    ],
+                  ],
+                ),
+              const SizedBox(height: 20),
 
               // Mode Selector Chips
               SingleChildScrollView(
@@ -192,7 +283,9 @@ class _HomeTransactionModesSectionState
                         onTap: () => setState(() => _selectedMode = id),
                         borderRadius: BorderRadius.circular(999),
                         child: AnimatedContainer(
-                          duration: const Duration(milliseconds: 180),
+                          duration: Duration(
+                            milliseconds: reduceMotion ? 0 : 180,
+                          ),
                           padding: const EdgeInsets.symmetric(
                             horizontal: 14,
                             vertical: 9,
@@ -268,7 +361,7 @@ class _HomeTransactionModesSectionState
                 )
               else
                 SizedBox(
-                  height: isMobile ? 348 : 385,
+                  height: isMobile ? 355 : 390,
                   child: ListView.separated(
                     scrollDirection: Axis.horizontal,
                     physics: const BouncingScrollPhysics(),
@@ -304,6 +397,191 @@ class _HomeTransactionModesSectionState
                     },
                   ),
                 ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ModeCardSpec {
+  final String id;
+  final String eyebrow;
+  final String title;
+  final String description;
+  final dynamic icon;
+  final Color accent;
+  final Color tint;
+  final String ctaLabel;
+
+  const _ModeCardSpec({
+    required this.id,
+    required this.eyebrow,
+    required this.title,
+    required this.description,
+    required this.icon,
+    required this.accent,
+    required this.tint,
+    required this.ctaLabel,
+  });
+}
+
+class _ModeFeatureCard extends StatefulWidget {
+  final _ModeCardSpec spec;
+  final int count;
+  final bool isSelected;
+  final bool reduceMotion;
+  final VoidCallback onSelect;
+  final VoidCallback onBrowse;
+
+  const _ModeFeatureCard({
+    required this.spec,
+    required this.count,
+    required this.isSelected,
+    required this.reduceMotion,
+    required this.onSelect,
+    required this.onBrowse,
+  });
+
+  @override
+  State<_ModeFeatureCard> createState() => _ModeFeatureCardState();
+}
+
+class _ModeFeatureCardState extends State<_ModeFeatureCard> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final spec = widget.spec;
+    final active = widget.isSelected || _hovered;
+
+    return MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hovered = true),
+      onExit: (_) => setState(() => _hovered = false),
+      child: InkWell(
+        onTap: widget.onSelect,
+        borderRadius: BorderRadius.circular(16),
+        child: AnimatedContainer(
+          duration: Duration(milliseconds: widget.reduceMotion ? 0 : 180),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: widget.isSelected
+                ? spec.tint.withValues(alpha: 0.45)
+                : DSColors.warmIvory,
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: active ? spec.accent : DSColors.softBorder,
+              width: widget.isSelected ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Container(
+                        width: 40,
+                        height: 40,
+                        decoration: BoxDecoration(
+                          color: spec.tint,
+                          borderRadius: BorderRadius.circular(11),
+                          border: Border.all(
+                            color: spec.accent.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Center(
+                          child: FaIcon(
+                            spec.icon,
+                            size: 16,
+                            color: spec.accent,
+                          ),
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 9,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: DSColors.paperWhite,
+                          borderRadius: BorderRadius.circular(999),
+                          border: Border.all(color: DSColors.softBorder),
+                        ),
+                        child: Text(
+                          '${widget.count} listed',
+                          style: GoogleFonts.inter(
+                            fontSize: 10.5,
+                            fontWeight: FontWeight.w700,
+                            color: spec.accent,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    spec.eyebrow,
+                    style: GoogleFonts.inter(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.0,
+                      color: spec.accent,
+                    ),
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    spec.title,
+                    style: GoogleFonts.playfairDisplay(
+                      fontSize: 17.5,
+                      fontWeight: FontWeight.w700,
+                      color: DSColors.charcoal,
+                    ),
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    spec.description,
+                    style: GoogleFonts.inter(
+                      fontSize: 12,
+                      color: DSColors.textLight,
+                      height: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              InkWell(
+                onTap: widget.onBrowse,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 2),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        spec.ctaLabel,
+                        style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: spec.accent,
+                        ),
+                      ),
+                      const SizedBox(width: 4),
+                      Icon(
+                        Icons.arrow_forward_rounded,
+                        size: 14,
+                        color: spec.accent,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
         ),

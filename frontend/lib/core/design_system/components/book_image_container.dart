@@ -16,6 +16,7 @@ class BookImageContainer extends StatelessWidget {
   final Widget? badge;
   final Widget? favoriteButton;
   final BorderRadius? borderRadius;
+  final bool badgeAtBottom;
 
   const BookImageContainer({
     super.key,
@@ -26,6 +27,7 @@ class BookImageContainer extends StatelessWidget {
     this.badge,
     this.favoriteButton,
     this.borderRadius,
+    this.badgeAtBottom = false,
   });
 
   @override
@@ -60,7 +62,9 @@ class BookImageContainer extends StatelessWidget {
                   height: 22,
                   child: CircularProgressIndicator(
                     strokeWidth: 2,
-                    valueColor: AlwaysStoppedAnimation<Color>(DSColors.antiqueGold),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      DSColors.antiqueGold,
+                    ),
                   ),
                 ),
               ),
@@ -118,21 +122,18 @@ class BookImageContainer extends StatelessWidget {
           ),
         ),
 
-        // Optional top-left badge (Condition / Availability)
+        // Optional badge (Condition / Availability), placed at top-left or bottom-left
         if (badge != null)
           Positioned(
-            top: 8,
+            top: badgeAtBottom ? null : 8,
+            bottom: badgeAtBottom ? 8 : null,
             left: 8,
             child: badge!,
           ),
 
         // Optional top-right favorite action
         if (favoriteButton != null)
-          Positioned(
-            top: 6,
-            right: 6,
-            child: favoriteButton!,
-          ),
+          Positioned(top: 6, right: 6, child: favoriteButton!),
       ],
     );
 
@@ -143,7 +144,10 @@ class BookImageContainer extends StatelessWidget {
       decoration: BoxDecoration(
         borderRadius: effectiveRadius,
         color: DSColors.softSurface,
-        border: Border.all(color: DSColors.softBorder.withValues(alpha: 0.8), width: 1),
+        border: Border.all(
+          color: DSColors.softBorder.withValues(alpha: 0.8),
+          width: 1,
+        ),
         boxShadow: [
           BoxShadow(
             color: DSColors.charcoal.withValues(alpha: 0.06),
@@ -163,24 +167,21 @@ class BookImageContainer extends StatelessWidget {
       );
     }
 
-    return AspectRatio(
-      aspectRatio: aspectRatio,
-      child: container,
-    );
+    return AspectRatio(aspectRatio: aspectRatio, child: container);
   }
 
   Widget _buildPlaceholder() {
     return Container(
       decoration: BoxDecoration(
         color: const Color(0xFFF3ECE0),
-        border: Border.all(color: DSColors.antiqueGold.withValues(alpha: 0.35), width: 1.5),
+        border: Border.all(
+          color: DSColors.antiqueGold.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
         gradient: const LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFF8F3EA),
-            Color(0xFFEFE6D6),
-          ],
+          colors: [Color(0xFFF8F3EA), Color(0xFFEFE6D6)],
         ),
       ),
       child: Center(
@@ -194,7 +195,10 @@ class BookImageContainer extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   color: DSColors.antiqueGold.withValues(alpha: 0.15),
-                  border: Border.all(color: DSColors.antiqueGold.withValues(alpha: 0.3), width: 1),
+                  border: Border.all(
+                    color: DSColors.antiqueGold.withValues(alpha: 0.3),
+                    width: 1,
+                  ),
                 ),
                 child: const Icon(
                   Icons.auto_stories_rounded,

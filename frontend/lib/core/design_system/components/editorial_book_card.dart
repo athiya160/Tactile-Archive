@@ -69,6 +69,7 @@ class EditorialBookCard extends StatelessWidget {
               imageUrl: imageUrl,
               width: width,
               height: imageHeight,
+              badgeAtBottom: true,
               badge: condition != null && condition!.isNotEmpty
                   ? DSBadge(
                       text: condition!,
@@ -76,12 +77,12 @@ class EditorialBookCard extends StatelessWidget {
                       textColor: DSColors.paperWhite,
                     )
                   : (availability != null && availability!.isNotEmpty
-                      ? DSBadge(
-                          text: availability!,
-                          backgroundColor: DSColors.deepForestGreen,
-                          textColor: DSColors.paperWhite,
-                        )
-                      : null),
+                        ? DSBadge(
+                            text: availability!,
+                            backgroundColor: DSColors.deepForestGreen,
+                            textColor: DSColors.paperWhite,
+                          )
+                        : null),
               favoriteButton: onFavoriteToggle != null
                   ? Material(
                       color: Colors.transparent,
@@ -102,9 +103,13 @@ class EditorialBookCard extends StatelessWidget {
                             ],
                           ),
                           child: Icon(
-                            isFavorite ? Icons.favorite : Icons.favorite_border_rounded,
+                            isFavorite
+                                ? Icons.favorite
+                                : Icons.favorite_border_rounded,
                             size: 16,
-                            color: isFavorite ? DSColors.mutedTerracotta : DSColors.textMuted,
+                            color: isFavorite
+                                ? DSColors.mutedTerracotta
+                                : DSColors.textMuted,
                           ),
                         ),
                       ),
@@ -119,11 +124,16 @@ class EditorialBookCard extends StatelessWidget {
                 if (availability != null && availability!.isNotEmpty) ...[
                   Flexible(
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
                       decoration: BoxDecoration(
-                        color: DSColors.warmIvory,
+                        color: _availabilityBg(availability!),
                         borderRadius: BorderRadius.circular(DSRadius.sm),
-                        border: Border.all(color: DSColors.softBorder),
+                        border: Border.all(
+                          color: _availabilityBorder(availability!),
+                        ),
                       ),
                       child: Text(
                         availability!.toUpperCase(),
@@ -131,9 +141,9 @@ class EditorialBookCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
                           fontSize: 9,
-                          fontWeight: FontWeight.w700,
+                          fontWeight: FontWeight.w800,
                           letterSpacing: 0.5,
-                          color: DSColors.secondaryGreen,
+                          color: _availabilityText(availability!),
                         ),
                       ),
                     ),
@@ -234,7 +244,9 @@ class EditorialBookCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    price <= 0 ? 'Free / Borrow' : '₹${price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2)}',
+                    price <= 0
+                        ? 'Free / Borrow'
+                        : '₹${price.toStringAsFixed(price.truncateToDouble() == price ? 0 : 2)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: GoogleFonts.inter(
@@ -273,6 +285,31 @@ class EditorialBookCard extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  Color _availabilityBg(String mode) {
+    final lower = mode.toLowerCase();
+    if (lower.contains('rent')) return DSColors.warmGoldLight;
+    if (lower.contains('borrow')) return const Color(0xFFFBE9E7);
+    return DSColors.softMint;
+  }
+
+  Color _availabilityBorder(String mode) {
+    final lower = mode.toLowerCase();
+    if (lower.contains('rent')) {
+      return DSColors.antiqueGold.withValues(alpha: 0.45);
+    }
+    if (lower.contains('borrow')) {
+      return DSColors.mutedTerracotta.withValues(alpha: 0.35);
+    }
+    return DSColors.deepForestGreen.withValues(alpha: 0.25);
+  }
+
+  Color _availabilityText(String mode) {
+    final lower = mode.toLowerCase();
+    if (lower.contains('rent')) return const Color(0xFF925E0C);
+    if (lower.contains('borrow')) return DSColors.mutedTerracotta;
+    return DSColors.deepForestGreen;
   }
 
   Color _getConditionColor(String cond) {
