@@ -13,12 +13,16 @@ class ArchiveAIPage extends StatefulWidget {
   final bool isDrawerMode;
   final VoidCallback? onClose;
   final String? currentRoute;
+  final ValueChanged<Offset>? onHeaderDragDelta;
+  final VoidCallback? onHeaderDoubleTap;
 
   const ArchiveAIPage({
     super.key,
     this.isDrawerMode = false,
     this.onClose,
     this.currentRoute,
+    this.onHeaderDragDelta,
+    this.onHeaderDoubleTap,
   });
 
   /// Resets session chat history and past sessions (for test isolation).
@@ -525,6 +529,19 @@ class _ArchiveAIPageState extends State<ArchiveAIPage> {
     super.dispose();
   }
 
+  void _closeChatbot() {
+    _archiveCurrentChatOnClose();
+    if (widget.onClose != null) {
+      widget.onClose!();
+    } else if (context.canPop()) {
+      context.pop();
+    } else if (Navigator.of(context).canPop()) {
+      Navigator.of(context).pop();
+    } else {
+      context.go('/');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -535,115 +552,126 @@ class _ArchiveAIPageState extends State<ArchiveAIPage> {
         leading: _isShowingHistory
             ? IconButton(
                 icon: const Icon(Icons.arrow_back, color: Colors.white),
+                tooltip: 'Back to Active Chat',
                 onPressed: () => setState(() => _isShowingHistory = false),
               )
             : (widget.isDrawerMode
                   ? IconButton(
-                      icon: const Icon(Icons.close, color: Colors.white),
-                      onPressed: () {
-                        _archiveCurrentChatOnClose();
-                        if (widget.onClose != null) {
-                          widget.onClose!();
-                        } else {
-                          Navigator.of(context).pop();
-                        }
-                      },
+                      icon: const Icon(
+                        Icons.history_rounded,
+                        color: Colors.white,
+                      ),
+                      tooltip: 'Chat History (${_pastSessions.length})',
+                      onPressed: () => setState(() => _isShowingHistory = true),
                     )
                   : IconButton(
                       icon: const Icon(Icons.arrow_back, color: Colors.white),
-                      onPressed: () {
-                        _archiveCurrentChatOnClose();
-                        if (context.canPop()) {
-                          context.pop();
-                        } else {
-                          context.go('/');
-                        }
-                      },
+                      tooltip: 'Back',
+                      onPressed: _closeChatbot,
                     )),
-        title: Row(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: DSColors.warmGold.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: const FaIcon(
-                FontAwesomeIcons.wandMagicSparkles,
-                color: DSColors.warmGold,
-                size: 16,
-              ),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    _isShowingHistory ? 'Chat History' : 'Archive AI',
-                    style: GoogleFonts.playfairDisplay(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+        title: MouseRegion(
+          cursor: widget.onHeaderDragDelta != null
+              ? SystemMouseCursors.grab
+              : MouseCursor.defer,
+          child: GestureDetector(
+            key: const ValueKey('chatbot_header_drag_area'),
+            behavior: HitTestBehavior.opaque,
+            onPanUpdate: widget.onHeaderDragDelta != null
+                ? (details) => widget.onHeaderDragDelta!(details.delta)
+                : null,
+            onDoubleTap: widget.onHeaderDoubleTap,
+            child: Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: BoxDecoration(
+                    color: DSColors.warmGold.withValues(alpha: 0.2),
+                    shape: BoxShape.circle,
                   ),
-                  Text(
-                    _isShowingHistory
-                        ? '${_pastSessions.length} saved conversation${_pastSessions.length == 1 ? '' : 's'}'
-                        : 'Your personal AI reading companion',
-                    style: GoogleFonts.inter(
-                      fontSize: 11,
-                      color: Colors.white.withValues(alpha: 0.8),
-                    ),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  child: const FaIcon(
+                    FontAwesomeIcons.wandMagicSparkles,
+                    color: DSColors.warmGold,
+                    size: 16,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        _isShowingHistory
+                            ? 'Chat History'
+                            : 'Clio · Archive AI',
+                        style: GoogleFonts.playfairDisplay(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Text(
+                        _isShowingHistory
+                            ? '${_pastSessions.length} saved conversation${_pastSessions.length == 1 ? '' : 's'}'
+                            : 'Your personal AI reading & book guide',
+                        style: GoogleFonts.inter(
+                          fontSize: 11,
+                          color: Colors.white.withValues(alpha: 0.82),
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
             ),
-          ],
+          ),
         ),
         actions: [
           if (!_isShowingHistory) ...[
-            Stack(
-              alignment: Alignment.center,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.history_rounded, color: Colors.white),
-                  tooltip: 'Chat History (${_pastSessions.length})',
-                  onPressed: () => setState(() => _isShowingHistory = true),
-                ),
-                if (_pastSessions.isNotEmpty)
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(4),
-                      decoration: const BoxDecoration(
-                        color: DSColors.terracotta,
-                        shape: BoxShape.circle,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 16,
-                        minHeight: 16,
-                      ),
-                      child: Center(
-                        child: Text(
-                          '${_pastSessions.length}',
-                          style: const TextStyle(
-                            color: Colors.white,
-                            fontSize: 9,
-                            fontWeight: FontWeight.bold,
+            if (!widget.isDrawerMode)
+              Stack(
+                alignment: Alignment.center,
+                children: [
+                  IconButton(
+                    icon: const Icon(
+                      Icons.history_rounded,
+                      color: Colors.white,
+                    ),
+                    tooltip: 'Chat History (${_pastSessions.length})',
+                    onPressed: () => setState(() => _isShowingHistory = true),
+                  ),
+                  if (_pastSessions.isNotEmpty)
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: Container(
+                        padding: const EdgeInsets.all(4),
+                        decoration: const BoxDecoration(
+                          color: DSColors.terracotta,
+                          shape: BoxShape.circle,
+                        ),
+                        constraints: const BoxConstraints(
+                          minWidth: 16,
+                          minHeight: 16,
+                        ),
+                        child: Center(
+                          child: Text(
+                            '${_pastSessions.length}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 9,
+                              fontWeight: FontWeight.bold,
+                            ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-              ],
-            ),
+                ],
+              ),
             IconButton(
               icon: const Icon(Icons.refresh_rounded, color: Colors.white),
               tooltip: 'End & Start New Chat',
@@ -659,6 +687,13 @@ class _ArchiveAIPageState extends State<ArchiveAIPage> {
               },
             ),
           ],
+          if (widget.isDrawerMode || widget.onClose != null)
+            IconButton(
+              key: const ValueKey('chatbot_close_button'),
+              icon: const Icon(Icons.close_rounded, color: Colors.white),
+              tooltip: 'Close Chat',
+              onPressed: _closeChatbot,
+            ),
         ],
       ),
       body: SafeArea(
@@ -997,22 +1032,30 @@ class _ArchiveAIPageState extends State<ArchiveAIPage> {
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                       const SizedBox(height: 6),
-                                      Row(
+                                      Wrap(
+                                        spacing: 10,
+                                        runSpacing: 4,
+                                        crossAxisAlignment:
+                                            WrapCrossAlignment.center,
                                         children: [
-                                          const Icon(
-                                            Icons.access_time,
-                                            size: 12,
-                                            color: DSColors.textMuted,
+                                          Row(
+                                            mainAxisSize: MainAxisSize.min,
+                                            children: [
+                                              const Icon(
+                                                Icons.access_time,
+                                                size: 12,
+                                                color: DSColors.textMuted,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              Text(
+                                                date,
+                                                style: GoogleFonts.inter(
+                                                  fontSize: 11,
+                                                  color: DSColors.textMuted,
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                          const SizedBox(width: 4),
-                                          Text(
-                                            date,
-                                            style: GoogleFonts.inter(
-                                              fontSize: 11,
-                                              color: DSColors.textMuted,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 10),
                                           Container(
                                             padding: const EdgeInsets.symmetric(
                                               horizontal: 8,

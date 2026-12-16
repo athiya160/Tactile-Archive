@@ -1,4 +1,4 @@
-import '../../../../core/design_system/tokens/ds_colors.dart';
+import '../../../../core/design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -45,7 +45,9 @@ class _ContactPageState extends State<ContactPage> {
           });
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Message sent successfully! Our team has received your inquiry.'),
+              content: Text(
+                'Message sent successfully! Our team has received your inquiry.',
+              ),
               backgroundColor: Color(0xFF0D3B2E),
             ),
           );
@@ -93,51 +95,25 @@ class _ContactPageState extends State<ContactPage> {
       child: SingleChildScrollView(
         child: Column(
           children: [
-            const SizedBox(height: 32),
+            const EditorialHeroBanner(
+              eyebrow: 'READER CONCIERGE · SUPPORT DESK',
+              title: "We'd Love to Hear From You!",
+              subtitle:
+                  'Questions about renting textbooks, buying editions, listing your own shelf, or local exchange hubs? Reach our team anytime.',
+              emblemIcon: Icons.support_agent_rounded,
+              trustBadges: [
+                'Avg. Response < 4 hrs',
+                'Escrow & Order Help',
+                'Hub Pickup Support',
+              ],
+            ),
+            const SizedBox(height: 36),
             Center(
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 1000),
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
                   children: [
-                    // 1. TOP HEADER BANNER
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE6F4EE),
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        'CONTACT US',
-                        style: GoogleFonts.inter(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: DSColors.deepForestGreen,
-                          letterSpacing: 0.8,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      "We'd Love to Hear From You!",
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.playfairDisplay(
-                        fontSize: 36,
-                        fontWeight: FontWeight.bold,
-                        color: DSColors.deepForestGreen,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      "Have a question, feedback, or need help? We're here for you.",
-                      textAlign: TextAlign.center,
-                      style: GoogleFonts.inter(
-                        fontSize: 14,
-                        color: const Color(0xFF718096),
-                      ),
-                    ),
-                    const SizedBox(height: 36),
-
                     // 2. MAIN SPLIT CARD: SEND US A MESSAGE vs OTHER WAYS TO REACH US
                     LayoutBuilder(
                       builder: (context, constraints) {
@@ -171,18 +147,29 @@ class _ContactPageState extends State<ContactPage> {
                                           color: Color(0xFFE6F4EE),
                                           shape: BoxShape.circle,
                                         ),
-                                        child: const Icon(Icons.check_circle_outline, size: 32, color: Color(0xFF0D3B2E)),
+                                        child: const Icon(
+                                          Icons.check_circle_outline,
+                                          size: 32,
+                                          color: Color(0xFF0D3B2E),
+                                        ),
                                       ),
                                       const SizedBox(height: 16),
                                       Text(
                                         'Message Sent!',
-                                        style: GoogleFonts.playfairDisplay(fontSize: 22, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen),
+                                        style: GoogleFonts.playfairDisplay(
+                                          fontSize: 22,
+                                          fontWeight: FontWeight.bold,
+                                          color: DSColors.deepForestGreen,
+                                        ),
                                       ),
                                       const SizedBox(height: 8),
                                       Text(
                                         'Thank you for reaching out. We will get back to you shortly.',
                                         textAlign: TextAlign.center,
-                                        style: GoogleFonts.inter(fontSize: 13, color: const Color(0xFF718096)),
+                                        style: GoogleFonts.inter(
+                                          fontSize: 13,
+                                          color: const Color(0xFF718096),
+                                        ),
                                       ),
                                     ],
                                   ),
@@ -190,86 +177,208 @@ class _ContactPageState extends State<ContactPage> {
                               : Form(
                                   key: _formKey,
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       Text(
                                         'Send Us a Message',
-                                        style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748)),
+                                        style: GoogleFonts.inter(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF2D3748),
+                                        ),
                                       ),
                                       const SizedBox(height: 20),
 
                                       // Your Name
-                                      Text('Your Name', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748))),
+                                      Text(
+                                        'Your Name',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF2D3748),
+                                        ),
+                                      ),
                                       const SizedBox(height: 6),
                                       TextFormField(
                                         controller: _nameController,
-                                        validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                                        validator: (v) =>
+                                            (v == null || v.isEmpty)
+                                            ? 'Required'
+                                            : null,
                                         decoration: InputDecoration(
                                           hintText: 'Enter your name',
-                                          hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFA0AEC0)),
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                          hintStyle: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            color: const Color(0xFFA0AEC0),
+                                          ),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 14,
+                                                vertical: 12,
+                                              ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            borderSide: const BorderSide(
+                                              color: Color(0xFFE2E8F0),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 14),
 
                                       // Email Address
-                                      Text('Email Address', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748))),
+                                      Text(
+                                        'Email Address',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF2D3748),
+                                        ),
+                                      ),
                                       const SizedBox(height: 6),
                                       TextFormField(
                                         controller: _emailController,
-                                        validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                                        validator: (v) =>
+                                            (v == null || v.isEmpty)
+                                            ? 'Required'
+                                            : null,
                                         decoration: InputDecoration(
                                           hintText: 'Enter your email',
-                                          hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFA0AEC0)),
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                          hintStyle: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            color: const Color(0xFFA0AEC0),
+                                          ),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 14,
+                                                vertical: 12,
+                                              ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            borderSide: const BorderSide(
+                                              color: Color(0xFFE2E8F0),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 14),
 
                                       // Phone Number
-                                      Text('Phone Number (Optional)', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748))),
+                                      Text(
+                                        'Phone Number (Optional)',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF2D3748),
+                                        ),
+                                      ),
                                       const SizedBox(height: 6),
                                       TextFormField(
                                         controller: _phoneController,
                                         keyboardType: TextInputType.phone,
                                         decoration: InputDecoration(
                                           hintText: 'e.g. 9986474220',
-                                          hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFA0AEC0)),
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                          hintStyle: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            color: const Color(0xFFA0AEC0),
+                                          ),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 14,
+                                                vertical: 12,
+                                              ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            borderSide: const BorderSide(
+                                              color: Color(0xFFE2E8F0),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 14),
 
                                       // Subject
-                                      Text('Subject', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748))),
+                                      Text(
+                                        'Subject',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF2D3748),
+                                        ),
+                                      ),
                                       const SizedBox(height: 6),
                                       TextFormField(
                                         controller: _subjectController,
-                                        validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                                        validator: (v) =>
+                                            (v == null || v.isEmpty)
+                                            ? 'Required'
+                                            : null,
                                         decoration: InputDecoration(
                                           hintText: 'How can we help you?',
-                                          hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFA0AEC0)),
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                          hintStyle: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            color: const Color(0xFFA0AEC0),
+                                          ),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 14,
+                                                vertical: 12,
+                                              ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            borderSide: const BorderSide(
+                                              color: Color(0xFFE2E8F0),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 14),
 
                                       // Message
-                                      Text('Message', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748))),
+                                      Text(
+                                        'Message',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.bold,
+                                          color: const Color(0xFF2D3748),
+                                        ),
+                                      ),
                                       const SizedBox(height: 6),
                                       TextFormField(
                                         controller: _messageController,
                                         maxLines: 4,
-                                        validator: (v) => (v == null || v.isEmpty) ? 'Required' : null,
+                                        validator: (v) =>
+                                            (v == null || v.isEmpty)
+                                            ? 'Required'
+                                            : null,
                                         decoration: InputDecoration(
                                           hintText: 'Write your message...',
-                                          hintStyle: GoogleFonts.inter(fontSize: 12, color: const Color(0xFFA0AEC0)),
-                                          contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFE2E8F0))),
+                                          hintStyle: GoogleFonts.inter(
+                                            fontSize: 12,
+                                            color: const Color(0xFFA0AEC0),
+                                          ),
+                                          contentPadding:
+                                              const EdgeInsets.symmetric(
+                                                horizontal: 14,
+                                                vertical: 12,
+                                              ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(
+                                              10,
+                                            ),
+                                            borderSide: const BorderSide(
+                                              color: Color(0xFFE2E8F0),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(height: 20),
@@ -279,19 +388,40 @@ class _ContactPageState extends State<ContactPage> {
                                         width: double.infinity,
                                         height: 46,
                                         child: ElevatedButton.icon(
-                                          onPressed: _isLoading ? null : _handleSubmit,
+                                          onPressed: _isLoading
+                                              ? null
+                                              : _handleSubmit,
                                           icon: _isLoading
                                               ? const SizedBox(
                                                   width: 16,
                                                   height: 16,
-                                                  child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                                  child:
+                                                      CircularProgressIndicator(
+                                                        strokeWidth: 2,
+                                                        color: Colors.white,
+                                                      ),
                                                 )
-                                              : const Icon(Icons.send, size: 16),
-                                          label: Text(_isLoading ? 'Sending...' : 'Send Message', style: GoogleFonts.inter(fontSize: 14, fontWeight: FontWeight.bold)),
+                                              : const Icon(
+                                                  Icons.send,
+                                                  size: 16,
+                                                ),
+                                          label: Text(
+                                            _isLoading
+                                                ? 'Sending...'
+                                                : 'Send Message',
+                                            style: GoogleFonts.inter(
+                                              fontSize: 14,
+                                              fontWeight: FontWeight.bold,
+                                            ),
+                                          ),
                                           style: ElevatedButton.styleFrom(
-                                            backgroundColor: DSColors.deepForestGreen,
+                                            backgroundColor:
+                                                DSColors.deepForestGreen,
                                             foregroundColor: Colors.white,
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                            shape: RoundedRectangleBorder(
+                                              borderRadius:
+                                                  BorderRadius.circular(10),
+                                            ),
                                           ),
                                         ),
                                       ),
@@ -319,7 +449,11 @@ class _ContactPageState extends State<ContactPage> {
                             children: [
                               Text(
                                 'Other Ways to Reach Us',
-                                style: GoogleFonts.inter(fontSize: 16, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748)),
+                                style: GoogleFonts.inter(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF2D3748),
+                                ),
                               ),
                               const SizedBox(height: 24),
 
@@ -333,31 +467,45 @@ class _ContactPageState extends State<ContactPage> {
                               _buildContactMethodItem(
                                 icon: Icons.phone_outlined,
                                 title: 'Call Us',
-                                detail: '+91 99864 74220\nMon - Sat, 9:00 AM - 6:00 PM',
+                                detail:
+                                    '+91 99864 74220\nMon - Sat, 9:00 AM - 6:00 PM',
                               ),
                               const SizedBox(height: 20),
 
                               _buildContactMethodItem(
                                 icon: Icons.location_on_outlined,
                                 title: 'Visit Our Office',
-                                detail: 'Chame Gowda, Bhadravathi,\nShimoga, Karnataka, India',
+                                detail:
+                                    'Chame Gowda, Bhadravathi,\nShimoga, Karnataka, India',
                               ),
                               const SizedBox(height: 32),
 
                               Text(
                                 'Follow Us',
-                                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748)),
+                                style: GoogleFonts.inter(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.bold,
+                                  color: const Color(0xFF2D3748),
+                                ),
                               ),
                               const SizedBox(height: 12),
                               Row(
                                 children: [
-                                  _buildSocialIconButton(FontAwesomeIcons.facebookF),
+                                  _buildSocialIconButton(
+                                    FontAwesomeIcons.facebookF,
+                                  ),
                                   const SizedBox(width: 10),
-                                  _buildSocialIconButton(FontAwesomeIcons.instagram),
+                                  _buildSocialIconButton(
+                                    FontAwesomeIcons.instagram,
+                                  ),
                                   const SizedBox(width: 10),
-                                  _buildSocialIconButton(FontAwesomeIcons.xTwitter),
+                                  _buildSocialIconButton(
+                                    FontAwesomeIcons.xTwitter,
+                                  ),
                                   const SizedBox(width: 10),
-                                  _buildSocialIconButton(FontAwesomeIcons.linkedinIn),
+                                  _buildSocialIconButton(
+                                    FontAwesomeIcons.linkedinIn,
+                                  ),
                                 ],
                               ),
                             ],
@@ -391,7 +539,10 @@ class _ContactPageState extends State<ContactPage> {
 
                     // 3. FREQUENTLY ASKED QUESTIONS BOTTOM BANNER
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 20),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 24,
+                        vertical: 20,
+                      ),
                       decoration: BoxDecoration(
                         color: const Color(0xFFF1F7F4),
                         borderRadius: BorderRadius.circular(16),
@@ -410,7 +561,11 @@ class _ContactPageState extends State<ContactPage> {
                                   color: Color(0xFFE6F4EE),
                                   shape: BoxShape.circle,
                                 ),
-                                child: const Icon(Icons.help_outline, color: Color(0xFF0D3B2E), size: 22),
+                                child: const Icon(
+                                  Icons.help_outline,
+                                  color: Color(0xFF0D3B2E),
+                                  size: 22,
+                                ),
                               ),
                               const SizedBox(width: 14),
                               Expanded(
@@ -419,12 +574,19 @@ class _ContactPageState extends State<ContactPage> {
                                   children: [
                                     Text(
                                       'Frequently Asked Questions',
-                                      style: GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen),
+                                      style: GoogleFonts.inter(
+                                        fontSize: 15,
+                                        fontWeight: FontWeight.bold,
+                                        color: DSColors.deepForestGreen,
+                                      ),
                                     ),
                                     const SizedBox(height: 2),
                                     Text(
                                       'Find quick answers to common questions in our Help Center.',
-                                      style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF4A5568)),
+                                      style: GoogleFonts.inter(
+                                        fontSize: 12,
+                                        color: const Color(0xFF4A5568),
+                                      ),
                                     ),
                                   ],
                                 ),
@@ -435,14 +597,29 @@ class _ContactPageState extends State<ContactPage> {
                           final actionBtn = OutlinedButton.icon(
                             onPressed: () {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Navigating to Help Center...')),
+                                const SnackBar(
+                                  content: Text('Navigating to Help Center...'),
+                                ),
                               );
                             },
-                            icon: Text('Visit Help Center', style: GoogleFonts.inter(fontSize: 12, fontWeight: FontWeight.bold, color: DSColors.deepForestGreen)),
-                            label: const Icon(Icons.arrow_forward, size: 14, color: Color(0xFF0D3B2E)),
+                            icon: Text(
+                              'Visit Help Center',
+                              style: GoogleFonts.inter(
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold,
+                                color: DSColors.deepForestGreen,
+                              ),
+                            ),
+                            label: const Icon(
+                              Icons.arrow_forward,
+                              size: 14,
+                              color: Color(0xFF0D3B2E),
+                            ),
                             style: OutlinedButton.styleFrom(
                               side: const BorderSide(color: Color(0xFF0D3B2E)),
-                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(8),
+                              ),
                             ),
                           );
 
@@ -461,7 +638,10 @@ class _ContactPageState extends State<ContactPage> {
                             children: [
                               textSection,
                               const SizedBox(height: 14),
-                              SizedBox(width: double.infinity, child: actionBtn),
+                              SizedBox(
+                                width: double.infinity,
+                                child: actionBtn,
+                              ),
                             ],
                           );
                         },
@@ -504,12 +684,20 @@ class _ContactPageState extends State<ContactPage> {
             children: [
               Text(
                 title,
-                style: GoogleFonts.inter(fontSize: 13, fontWeight: FontWeight.bold, color: const Color(0xFF2D3748)),
+                style: GoogleFonts.inter(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF2D3748),
+                ),
               ),
               const SizedBox(height: 2),
               Text(
                 detail,
-                style: GoogleFonts.inter(fontSize: 12, color: const Color(0xFF718096), height: 1.4),
+                style: GoogleFonts.inter(
+                  fontSize: 12,
+                  color: const Color(0xFF718096),
+                  height: 1.4,
+                ),
               ),
             ],
           ),

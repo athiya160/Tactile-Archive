@@ -568,62 +568,22 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isMobile = screenWidth < 768;
 
-    return Container(
-      color: DSColors.warmIvory,
-      padding: EdgeInsets.symmetric(
-        horizontal: isMobile ? 16 : 32,
-        vertical: isMobile ? 24 : 36,
-      ),
-      child: Center(
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 1200),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      children: [
+        EditorialHeroBanner(
+          eyebrow: 'THE TACTILE ARCHIVE • DISCOVERY',
+          title: 'Explore The Library',
+          subtitle:
+              'Discover verified textbooks, collector editions, and peer volumes — buy to keep, rent for weekly savings, or borrow locally.',
+          emblemIcon: Icons.local_library_outlined,
+          trustBadges: const [
+            'Buy Verified Copies',
+            'Rent & Save 75%',
+            'Borrow Locally',
+            'Escrow Protected',
+          ],
+          bottomChild: Column(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: 10,
-                    height: 2,
-                    color: DSColors.secondaryGreen,
-                  ),
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(
-                      'THE TACTILE ARCHIVE • DISCOVERY',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 1.5,
-                        color: DSColors.secondaryGreen,
-                      ),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'Explore The Library',
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: isMobile ? 28 : 40,
-                  fontWeight: FontWeight.w700,
-                  color: DSColors.deepForestGreen,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                'Discover verified textbooks, rare first editions, and peer volumes across academic hubs.',
-                style: GoogleFonts.inter(
-                  fontSize: isMobile ? 13 : 15,
-                  color: DSColors.textMuted,
-                  height: 1.4,
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // Search Bar with 350ms Debounce
               DSSearchBar(
                 controller: _searchController,
                 hintText: 'Search by title, author, ISBN, or topic...',
@@ -637,7 +597,21 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
             ],
           ),
         ),
-      ),
+        Container(
+          color: DSColors.warmIvory,
+          padding: EdgeInsets.fromLTRB(
+            isMobile ? 16 : 32,
+            20,
+            isMobile ? 16 : 32,
+            16,
+          ),
+          child: EditorialFadeSlide(
+            child: MarketplaceModePromiseBar(
+              onSelectListingType: _onListingTypeSelected,
+            ),
+          ),
+        ),
+      ],
     );
   }
 

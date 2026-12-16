@@ -14,6 +14,7 @@ export 'theme/ds_theme.dart';
 export 'components/ds_buttons.dart';
 export 'components/ds_cards.dart';
 export 'components/editorial_book_card.dart';
+export 'components/editorial_showcase_kit.dart';
 export 'components/book_image_container.dart';
 export 'components/section_heading.dart';
 export 'components/custom_button.dart';

@@ -1,4 +1,3 @@
-import 'package:google_fonts/google_fonts.dart';
 import '../../../../core/widgets/ivory_scaffold.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -21,160 +20,89 @@ class CartPage extends StatelessWidget {
     Widget content;
     // Guard: not logged in
     if (!ApiService.isLoggedIn) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 36),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Container(
-                width: 80,
-                height: 80,
-                decoration: BoxDecoration(
-                  color: DSColors.primary.withValues(alpha: 0.07),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.shopping_bag_outlined,
-                  color: DSColors.primary,
-                  size: 36,
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'Your Cart',
-                style: GoogleFonts.playfairDisplay(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w700,
-                  color: DSColors.deepForestGreen,
-                  letterSpacing: -0.5,
-                ),
-              ),
-              const SizedBox(height: 10),
-              const Text(
-                'Please login or create an account to continue borrowing and checkout.',
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  fontSize: 14,
-                  color: DSColors.textLight,
-                  height: 1.55,
-                ),
-              ),
-              const SizedBox(height: 32),
-              SizedBox(
-                width: double.infinity,
-                height: 52,
-                child: ElevatedButton(
-                  onPressed: () => context.push('/login'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: DSColors.primary,
-                    foregroundColor: DSColors.textInverse,
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(DSRadius.xl),
-                    ),
-                  ),
-                  child: const Text(
-                    'Sign In',
-                    style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => context.push('/register'),
-                child: const Text(
-                  'Create Account',
-                  style: TextStyle(
-                    color: DSColors.primary,
-                    fontWeight: FontWeight.w600,
-                    fontSize: 14,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+      return const EditorialGuestAuthCard(
+        icon: Icons.shopping_bag_outlined,
+        eyebrow: 'ESCROW PROTECTED CHECKOUT',
+        title: 'Your Cart',
+        subtitle:
+            'Sign in or create a free account to rent textbooks, buy verified print editions, or borrow locally.',
       );
     } else {
       content = BlocConsumer<CartBloc, CartState>(
-      listener: (context, state) {
-        if (state is CartError) {
-          ScaffoldMessenger.of(
-            context,
-          ).showSnackBar(SnackBar(content: Text(state.message)));
-        }
-        if (state is CartNavigatingToAddress) {
-          context.push('/delivery-address');
-        }
-        if (state is CartCheckoutSuccess) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Order placed successfully!')),
-          );
-        }
-      },
-      builder: (context, state) {
-        if (state is CartLoading) {
-          return const Center(child: CircularProgressIndicator());
-        }
-
-        if (state is CartLoaded) {
-          final cart = state.cart;
-
-          if (cart.items.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.shopping_cart_outlined,
-                    size: 64,
-                    color: DSColors.textLight.withValues(alpha: 0.5),
-                  ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'Your cart is empty',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                      color: DSColors.textDark,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Looks like you haven\'t added any books yet.',
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: DSColors.textLight,
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                  ElevatedButton(
-                    onPressed: () => context.go('/browse'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: DSColors.primary,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(DSRadius.lg),
-                      ),
-                    ),
-                    child: const Text('Browse Books'),
-                  ),
-                ],
-              ),
+        listener: (context, state) {
+          if (state is CartError) {
+            ScaffoldMessenger.of(
+              context,
+            ).showSnackBar(SnackBar(content: Text(state.message)));
+          }
+          if (state is CartNavigatingToAddress) {
+            context.push('/delivery-address');
+          }
+          if (state is CartCheckoutSuccess) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Order placed successfully!')),
             );
           }
+        },
+        builder: (context, state) {
+          if (state is CartLoading) {
+            return const Center(child: CircularProgressIndicator());
+          }
 
-          return _CartContent(cart: cart);
-        }
+          if (state is CartLoaded) {
+            final cart = state.cart;
 
-        if (state is CartError) {
-          return Center(child: Text('Error: ${state.message}'));
-        }
+            if (cart.items.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.shopping_cart_outlined,
+                      size: 64,
+                      color: DSColors.textLight.withValues(alpha: 0.5),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Your cart is empty',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        color: DSColors.textDark,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    const Text(
+                      'Looks like you haven\'t added any books yet.',
+                      style: TextStyle(fontSize: 16, color: DSColors.textLight),
+                    ),
+                    const SizedBox(height: 24),
+                    ElevatedButton(
+                      onPressed: () => context.go('/browse'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: DSColors.primary,
+                        foregroundColor: Colors.white,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(DSRadius.lg),
+                        ),
+                      ),
+                      child: const Text('Browse Books'),
+                    ),
+                  ],
+                ),
+              );
+            }
 
-        return const SizedBox.shrink();
-      },
-    );
+            return _CartContent(cart: cart);
+          }
+
+          if (state is CartError) {
+            return Center(child: Text('Error: ${state.message}'));
+          }
+
+          return const SizedBox.shrink();
+        },
+      );
     }
 
     return IvoryScaffold(

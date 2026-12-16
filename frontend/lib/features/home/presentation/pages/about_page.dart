@@ -1,4 +1,4 @@
-import '../../../../core/design_system/tokens/ds_colors.dart';
+import '../../../../core/design_system/design_system.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
@@ -14,88 +14,142 @@ class AboutPageV2 extends StatelessWidget {
       child: SingleChildScrollView(
         child: Column(
           children: [
-            const SizedBox(height: 32),
+            EditorialHeroBanner(
+              eyebrow: 'OUR STORY · COMMUNITY BOOK CIRCULATION',
+              title: 'The Tactile Archive',
+              subtitle:
+                  'A reader-first book marketplace built so anyone can buy verified editions, rent semester textbooks at up to 75% savings, or borrow locally — backed by escrow and trusted hubs.',
+              emblemIcon: Icons.auto_stories_rounded,
+              trustBadges: const [
+                'Save up to 75% Renting',
+                '100% Escrow Protected',
+                'Verified Exchange Hubs',
+                'Sustainable Print Reuse',
+              ],
+              actions: [
+                ElevatedButton.icon(
+                  onPressed: () => context.go('/browse'),
+                  icon: const Icon(Icons.explore_outlined, size: 17),
+                  label: Text(
+                    'Explore Marketplace',
+                    style: GoogleFonts.inter(fontWeight: FontWeight.w700),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: DSColors.warmGold,
+                    foregroundColor: DSColors.deepForestGreen,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 22,
+                      vertical: 14,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 36),
             Center(
               child: Container(
-                constraints: const BoxConstraints(maxWidth: 1100),
+                constraints: const BoxConstraints(maxWidth: 1140),
                 padding: const EdgeInsets.symmetric(horizontal: 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // 1. HERO SECTION: OUR STORY
+                    // 1. HERO STORY + FRAMED LIBRARY VISUAL
                     LayoutBuilder(
                       builder: (context, constraints) {
                         final isDesktop = constraints.maxWidth >= 800;
 
-                        final leftText = Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFE6F4EE),
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                              child: Text(
-                                'ABOUT US',
-                                style: GoogleFonts.inter(
-                                  fontSize: 11,
+                        final leftText = EditorialFadeSlide(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'Why Readers Recommend The Tactile Archive',
+                                style: GoogleFonts.playfairDisplay(
+                                  fontSize: isDesktop ? 32 : 26,
                                   fontWeight: FontWeight.bold,
                                   color: DSColors.deepForestGreen,
-                                  letterSpacing: 0.8,
                                 ),
                               ),
-                            ),
-                            const SizedBox(height: 16),
-                            const SizedBox(height: 16),
-                            Text(
-                              'The Tactile Archive',
-                              style: GoogleFonts.playfairDisplay(
-                                fontSize: 42,
-                                fontWeight: FontWeight.bold,
-                                color: DSColors.deepForestGreen,
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            Text(
-                              'The Tactile Archive is a specialized peer-to-peer textbook rental, book borrowing, and community library marketplace. Designed specifically for students, academic researchers, and passionate readers, our platform enables users to list, borrow, rent, buy, and sell books within their local community — making education affordable and sustainable.',
-                              style: GoogleFonts.inter(
-                                fontSize: 15,
-                                height: 1.6,
-                                color: const Color(0xFF4A5568),
-                              ),
-                            ),
-                            const SizedBox(height: 24),
-                            ElevatedButton(
-                              onPressed: () => context.go('/browse'),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: DSColors.deepForestGreen,
-                                foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                              ),
-                              child: Text(
-                                'Explore Marketplace',
+                              const SizedBox(height: 14),
+                              Text(
+                                'Designed for students, researchers, and book lovers alike, our platform enables community members to list, borrow, rent, buy, and sell physical books with total confidence — making reading affordable and sustainable.',
                                 style: GoogleFonts.inter(
-                                  fontSize: 14,
-                                  fontWeight: FontWeight.bold,
+                                  fontSize: 15,
+                                  height: 1.65,
+                                  color: const Color(0xFF4A5568),
                                 ),
                               ),
-                            ),
-                          ],
+                              const SizedBox(height: 22),
+                              const MarketplaceModePromiseBar(),
+                            ],
+                          ),
                         );
 
-                        final rightGraphic = Center(
-                          child: Container(
-                            height: 280,
-                            constraints: const BoxConstraints(maxWidth: 360),
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(20),
-                              image: const DecorationImage(
-                                image: AssetImage('assets/images/hero.png'),
-                                fit: BoxFit.contain,
+                        final rightGraphic = EditorialFadeSlide(
+                          delayMs: 120,
+                          child: Center(
+                            child: Container(
+                              height: 280,
+                              constraints: const BoxConstraints(maxWidth: 380),
+                              clipBehavior: Clip.antiAlias,
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(20),
+                                border: Border.all(
+                                  color: DSColors.warmGold.withValues(
+                                    alpha: 0.55,
+                                  ),
+                                  width: 1.4,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: DSColors.deepForestGreen.withValues(
+                                      alpha: 0.14,
+                                    ),
+                                    blurRadius: 24,
+                                    offset: const Offset(0, 10),
+                                  ),
+                                ],
+                              ),
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  Image.asset(
+                                    'assets/images/hero.png',
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, _, _) => Container(
+                                      color: DSColors.deepForestGreen,
+                                    ),
+                                  ),
+                                  Positioned(
+                                    left: 14,
+                                    bottom: 14,
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                        vertical: 6,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: DSColors.paperWhite.withValues(
+                                          alpha: 0.94,
+                                        ),
+                                        borderRadius: BorderRadius.circular(
+                                          999,
+                                        ),
+                                      ),
+                                      child: Text(
+                                        'Curated Print Circulation',
+                                        style: GoogleFonts.inter(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: DSColors.deepForestGreen,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
                             ),
                           ),
@@ -106,7 +160,7 @@ class AboutPageV2 extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [
                               Expanded(flex: 6, child: leftText),
-                              const SizedBox(width: 40),
+                              const SizedBox(width: 36),
                               Expanded(flex: 5, child: rightGraphic),
                             ],
                           );
@@ -115,7 +169,7 @@ class AboutPageV2 extends StatelessWidget {
                         return Column(
                           children: [
                             leftText,
-                            const SizedBox(height: 32),
+                            const SizedBox(height: 28),
                             rightGraphic,
                           ],
                         );
@@ -136,34 +190,42 @@ class AboutPageV2 extends StatelessWidget {
                     const SizedBox(height: 24),
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final crossCount = constraints.maxWidth >= 900 ? 4 : (constraints.maxWidth >= 550 ? 2 : 1);
+                        final crossCount = constraints.maxWidth >= 900
+                            ? 4
+                            : (constraints.maxWidth >= 550 ? 2 : 1);
                         return GridView.count(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           crossAxisCount: crossCount,
                           crossAxisSpacing: 16,
                           mainAxisSpacing: 16,
-                          childAspectRatio: constraints.maxWidth >= 900 ? 0.95 : 1.4,
+                          childAspectRatio: constraints.maxWidth >= 900
+                              ? 0.95
+                              : 1.4,
                           children: [
                             _buildValueCard(
                               icon: Icons.school_outlined,
                               title: 'Student Semester Plans',
-                              subtitle: 'Affordable academic textbook rentals tailored for engineering, medical, and degree courses.',
+                              subtitle:
+                                  'Affordable academic textbook rentals tailored for engineering, medical, and degree courses.',
                             ),
                             _buildValueCard(
                               icon: Icons.swap_horiz_outlined,
                               title: 'Peer-to-Peer Sharing',
-                              subtitle: 'Borrow, lend, or sell unused books directly to students and readers in your area.',
+                              subtitle:
+                                  'Borrow, lend, or sell unused books directly to students and readers in your area.',
                             ),
                             _buildValueCard(
                               icon: Icons.auto_awesome_outlined,
                               title: '✨ AI Concierge Assistant',
-                              subtitle: 'Smart AI reading recommendations and study guides based on your syllabus and goals.',
+                              subtitle:
+                                  'Smart AI reading recommendations and study guides based on your syllabus and goals.',
                             ),
                             _buildValueCard(
                               icon: Icons.verified_user_outlined,
                               title: 'Verified Quality',
-                              subtitle: 'Inspected book conditions and secure local pickup points for safe transactions.',
+                              subtitle:
+                                  'Inspected book conditions and secure local pickup points for safe transactions.',
                             ),
                           ],
                         );
@@ -184,38 +246,46 @@ class AboutPageV2 extends StatelessWidget {
                     const SizedBox(height: 24),
                     LayoutBuilder(
                       builder: (context, constraints) {
-                        final crossCount = constraints.maxWidth >= 900 ? 4 : (constraints.maxWidth >= 550 ? 2 : 1);
+                        final crossCount = constraints.maxWidth >= 900
+                            ? 4
+                            : (constraints.maxWidth >= 550 ? 2 : 1);
                         return GridView.count(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           crossAxisCount: crossCount,
                           crossAxisSpacing: 16,
                           mainAxisSpacing: 16,
-                          childAspectRatio: constraints.maxWidth >= 900 ? 1.05 : 1.5,
+                          childAspectRatio: constraints.maxWidth >= 900
+                              ? 1.05
+                              : 1.5,
                           children: [
                             _buildJourneyCard(
                               icon: Icons.search_outlined,
                               year: '01',
                               title: 'Discover Books',
-                              subtitle: 'Search by course, ISBN, author, or category in your local community.',
+                              subtitle:
+                                  'Search by course, ISBN, author, or category in your local community.',
                             ),
                             _buildJourneyCard(
                               icon: Icons.shopping_bag_outlined,
                               year: '02',
                               title: 'Rent or Buy',
-                              subtitle: 'Choose flexible rental durations or buy second-hand at discounted rates.',
+                              subtitle:
+                                  'Choose flexible rental durations or buy second-hand at discounted rates.',
                             ),
                             _buildJourneyCard(
                               icon: Icons.location_on_outlined,
                               year: '03',
                               title: 'Safe Pickup',
-                              subtitle: 'Meet at verified local pickup zones or arrange secure delivery.',
+                              subtitle:
+                                  'Meet at verified local pickup zones or arrange secure delivery.',
                             ),
                             _buildJourneyCard(
                               icon: Icons.monetization_on_outlined,
                               year: '04',
                               title: 'Earn as a Provider',
-                              subtitle: 'List your old textbooks and earn passive income while helping fellow students.',
+                              subtitle:
+                                  'List your old textbooks and earn passive income while helping fellow students.',
                             ),
                           ],
                         );
@@ -267,11 +337,15 @@ class AboutPageV2 extends StatelessWidget {
                           );
 
                           final button = ElevatedButton(
-                            onPressed: () => context.go('/onboarding/user-type'),
+                            onPressed: () =>
+                                context.go('/onboarding/user-type'),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: DSColors.deepForestGreen,
                               foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 24,
+                                vertical: 16,
+                              ),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(10),
                               ),
@@ -294,10 +368,16 @@ class AboutPageV2 extends StatelessWidget {
                                   decoration: BoxDecoration(
                                     color: const Color(0xFFFFF9F0),
                                     borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: const Color(0xFFFFE8D6)),
+                                    border: Border.all(
+                                      color: const Color(0xFFFFE8D6),
+                                    ),
                                   ),
                                   child: const Center(
-                                    child: Icon(Icons.volunteer_activism_outlined, color: Color(0xFFD69E2E), size: 28),
+                                    child: Icon(
+                                      Icons.volunteer_activism_outlined,
+                                      color: Color(0xFFD69E2E),
+                                      size: 28,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 20),
@@ -321,7 +401,11 @@ class AboutPageV2 extends StatelessWidget {
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: const Center(
-                                      child: Icon(Icons.volunteer_activism_outlined, color: Color(0xFFD69E2E), size: 24),
+                                      child: Icon(
+                                        Icons.volunteer_activism_outlined,
+                                        color: Color(0xFFD69E2E),
+                                        size: 24,
+                                      ),
                                     ),
                                   ),
                                   const SizedBox(width: 16),
@@ -353,13 +437,8 @@ class AboutPageV2 extends StatelessWidget {
     required String title,
     required String subtitle,
   }) {
-    return Container(
+    return EditorialHoverLiftCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFEDF2F7)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -401,13 +480,8 @@ class AboutPageV2 extends StatelessWidget {
     required String title,
     required String subtitle,
   }) {
-    return Container(
+    return EditorialHoverLiftCard(
       padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFEDF2F7)),
-      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

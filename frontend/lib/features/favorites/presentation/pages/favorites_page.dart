@@ -1,4 +1,3 @@
-import 'package:google_fonts/google_fonts.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -82,7 +81,9 @@ class _FavoritesPageState extends State<FavoritesPage> {
                 if (state is FavoritesLoading)
                   const Padding(
                     padding: EdgeInsets.symmetric(vertical: 40),
-                    child: Center(child: CircularProgressIndicator(color: DSColors.primary)),
+                    child: Center(
+                      child: CircularProgressIndicator(color: DSColors.primary),
+                    ),
                   )
                 else if (state is FavoritesError)
                   Padding(
@@ -91,7 +92,9 @@ class _FavoritesPageState extends State<FavoritesPage> {
                   )
                 else if (state is FavoritesLoaded)
                   Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: DSSpacing.lg),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: DSSpacing.lg,
+                    ),
                     child: state.favorites.isEmpty
                         ? const Padding(
                             padding: EdgeInsets.symmetric(vertical: 40),
@@ -150,81 +153,12 @@ class _FavoritesPageState extends State<FavoritesPage> {
 class _GuestFavouritesPrompt extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 36),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: DSColors.primary.withValues(alpha: 0.07),
-                shape: BoxShape.circle,
-              ),
-              child: const Icon(
-                Icons.favorite_border_rounded,
-                color: DSColors.primary,
-                size: 36,
-              ),
-            ),
-            const SizedBox(height: 24),
-            Text(
-              'Your Favourites Await',
-              textAlign: TextAlign.center,
-              style: GoogleFonts.playfairDisplay(
-                fontSize: 24,
-                fontWeight: FontWeight.w700,
-                color: DSColors.deepForestGreen,
-                letterSpacing: -0.5,
-              ),
-            ),
-            const SizedBox(height: 10),
-            const Text(
-              'Sign in to save books you love and access them anywhere, anytime.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 14,
-                color: DSColors.textLight,
-                height: 1.55,
-              ),
-            ),
-            const SizedBox(height: 32),
-            SizedBox(
-              width: double.infinity,
-              height: 52,
-              child: ElevatedButton(
-                onPressed: () => context.push('/login'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: DSColors.primary,
-                  foregroundColor: DSColors.textInverse,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(DSRadius.xl),
-                  ),
-                ),
-                child: const Text(
-                  'Sign In',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextButton(
-              onPressed: () => context.push('/register'),
-              child: const Text(
-                'Create Account',
-                style: TextStyle(
-                  color: DSColors.primary,
-                  fontWeight: FontWeight.w600,
-                  fontSize: 14,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+    return const EditorialGuestAuthCard(
+      icon: Icons.favorite_border_rounded,
+      eyebrow: 'PERSONAL BOOKSHELF',
+      title: 'Your Favourites Await',
+      subtitle:
+          'Sign in to save books you love, compare rent vs buy prices, and access your shelf anywhere.',
     );
   }
 }

@@ -317,8 +317,8 @@ void main() {
         );
         expect(find.byType(ArchiveAIPage), findsOneWidget);
 
-        // Close panel using close icon/callback
-        await tester.tap(find.byIcon(Icons.close).first);
+        // Close panel using explicit close button
+        await tester.tap(find.byKey(const ValueKey('chatbot_close_button')));
         await tester.pumpAndSettle();
 
         expect(
@@ -528,6 +528,117 @@ void main() {
           find.text('Ask something specific in my own words'),
           findsOneWidget,
         );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      '12. GlobalChatbotOverlay opens Clio · Archive AI with Overlay ancestor, History close, and no crash',
+      (tester) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            builder: (context, child) => GlobalChatbotOverlay(child: child),
+            home: const Scaffold(body: Center(child: Text('Host App'))),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        // Tap floating launcher to open Clio · Archive AI
+        final desktopLauncher = find.byKey(
+          const ValueKey('floating_chatbot_launcher_desktop'),
+        );
+        expect(desktopLauncher, findsOneWidget);
+        await tester.tap(find.text('Ask Archive AI'));
+        await tester.pumpAndSettle();
+
+        expect(
+          find.byKey(const ValueKey('floating_chatbot_panel')),
+          findsOneWidget,
+        );
+        expect(find.text('Clio · Archive AI'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('chatbot_close_button')),
+          findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+
+        // Open History view, verify Close button stays visible & Back returns cleanly
+        await tester.tap(find.byIcon(Icons.history_rounded));
+        await tester.pumpAndSettle();
+
+        expect(find.text('Chat History'), findsOneWidget);
+        expect(find.text('Back to Active Chat'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('chatbot_close_button')),
+          findsOneWidget,
+        );
+
+        await tester.tap(find.text('Back to Active Chat'));
+        await tester.pumpAndSettle();
+        expect(find.text('Clio · Archive AI'), findsOneWidget);
+
+        // Tap Close (X) to dismiss drawer cleanly
+        await tester.tap(find.byKey(const ValueKey('chatbot_close_button')));
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('floating_chatbot_panel')),
+          findsNothing,
+        );
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    testWidgets(
+      '13. Dragging floating chatbot handle repositions the open panel within viewport',
+      (tester) async {
+        tester.view.physicalSize = const Size(1280, 800);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+
+        await tester.pumpWidget(
+          MaterialApp(
+            debugShowCheckedModeBanner: false,
+            builder: (context, child) => GlobalChatbotOverlay(child: child),
+            home: const Scaffold(body: SizedBox.expand()),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        await tester.tap(find.text('Ask Archive AI'));
+        await tester.pumpAndSettle();
+
+        final posBefore = tester.widget<Positioned>(
+          find.byKey(const ValueKey('global_floating_chatbot_positioned')),
+        );
+        final beforeRight = posBefore.right!;
+        final beforeBottom = posBefore.bottom!;
+
+        await tester.drag(
+          find.byKey(const ValueKey('chatbot_drag_handle')),
+          const Offset(-160, -90),
+        );
+        await tester.pumpAndSettle();
+
+        final posAfter = tester.widget<Positioned>(
+          find.byKey(const ValueKey('global_floating_chatbot_positioned')),
+        );
+        expect(posAfter.right!, greaterThan(beforeRight));
+        expect(posAfter.bottom!, greaterThan(beforeBottom));
+
+        // Dragging directly on the Clio header title area also repositions smoothly
+        await tester.drag(
+          find.byKey(const ValueKey('chatbot_header_drag_area')),
+          const Offset(-80, -40),
+        );
+        await tester.pumpAndSettle();
+
+        final posAfterHeader = tester.widget<Positioned>(
+          find.byKey(const ValueKey('global_floating_chatbot_positioned')),
+        );
+        expect(posAfterHeader.right!, greaterThan(posAfter.right!));
+        expect(posAfterHeader.bottom!, greaterThan(posAfter.bottom!));
         expect(tester.takeException(), isNull);
       },
     );

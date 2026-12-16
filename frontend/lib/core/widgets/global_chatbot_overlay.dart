@@ -87,6 +87,8 @@ class GlobalChatbotOverlay extends StatefulWidget {
 
 class _GlobalChatbotOverlayState extends State<GlobalChatbotOverlay> {
   bool _isChatOpen = false;
+  double? _customRight;
+  double? _customBottom;
 
   void _handleToggle(bool open) {
     if (_isChatOpen != open) {
@@ -96,30 +98,70 @@ class _GlobalChatbotOverlayState extends State<GlobalChatbotOverlay> {
     }
   }
 
+  void _handleDrag(
+    Offset delta, {
+    required Size screenSize,
+    required double widgetWidth,
+    required double widgetHeight,
+    required double baseRight,
+    required double baseBottom,
+  }) {
+    final maxRight = (screenSize.width - widgetWidth - 8.0).clamp(
+      8.0,
+      screenSize.width,
+    );
+    final maxBottom = (screenSize.height - widgetHeight - 8.0).clamp(
+      8.0,
+      screenSize.height,
+    );
+    final curRight = _customRight ?? baseRight;
+    final curBottom = _customBottom ?? baseBottom;
+
+    setState(() {
+      _customRight = (curRight - delta.dx).clamp(8.0, maxRight);
+      _customBottom = (curBottom - delta.dy).clamp(8.0, maxBottom);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final currentPath = GlobalChatbotOverlay.getCurrentPath();
     final showChatbot = GlobalChatbotOverlay.shouldShowChatbot(currentPath);
 
     final mediaQuery = MediaQuery.of(context);
-    final screenWidth = mediaQuery.size.width;
+    final screenSize = mediaQuery.size;
+    final screenWidth = screenSize.width;
     final isDesktop = screenWidth >= 700;
     final hasBottomNavBar = screenWidth < 1024;
     final isShell = GlobalChatbotOverlay.isShellRoute(currentPath);
     final paddingBottom = mediaQuery.padding.bottom;
     final keyboardHeight = mediaQuery.viewInsets.bottom;
 
-    // On mobile and tablet (<1024px) shell routes, elevate 70px to clear the 61px _TactileBottomNavBar cleanly
-    // while keeping the launcher tucked closer to the bottom-right corner during scrolling.
-    // On non-shell routes (like /book/:id, /provider, /admin), elevate 24px + safe area.
-    // When open, position neatly above the bottom edge and keyboard.
-    final bottomOffset = !hasBottomNavBar
+    // Default docked coordinates respecting mobile bottom navigation & keyboard.
+    final defaultBottom = !hasBottomNavBar
         ? 24.0
         : (_isChatOpen
               ? (8.0 + keyboardHeight)
               : (isShell ? (70.0 + paddingBottom) : (24.0 + paddingBottom)));
-    final rightOffset = isDesktop ? 24.0 : (_isChatOpen ? 12.0 : 10.0);
-    final leftOffset = isDesktop ? null : (_isChatOpen ? 12.0 : null);
+    final defaultRight = isDesktop ? 24.0 : (_isChatOpen ? 12.0 : 10.0);
+
+    final widgetWidth = _isChatOpen
+        ? (isDesktop ? 420.0 : (screenWidth - 24.0).clamp(280.0, 480.0))
+        : (isDesktop ? 175.0 : 50.0);
+    final availableHeight =
+        screenSize.height - keyboardHeight - mediaQuery.padding.top - 32.0;
+    final widgetHeight = _isChatOpen
+        ? (isDesktop ? 616.0 : availableHeight.clamp(280.0, 596.0))
+        : 50.0;
+
+    final maxRight = (screenWidth - widgetWidth - 8.0).clamp(8.0, screenWidth);
+    final maxBottom = (screenSize.height - widgetHeight - 8.0).clamp(
+      8.0,
+      screenSize.height,
+    );
+
+    final rightOffset = (_customRight ?? defaultRight).clamp(8.0, maxRight);
+    final bottomOffset = (_customBottom ?? defaultBottom).clamp(8.0, maxBottom);
 
     return Stack(
       children: [
@@ -127,7 +169,6 @@ class _GlobalChatbotOverlayState extends State<GlobalChatbotOverlay> {
         if (showChatbot)
           Positioned(
             key: const ValueKey('global_floating_chatbot_positioned'),
-            left: leftOffset,
             right: rightOffset,
             bottom: bottomOffset,
             child: FloatingChatbot(
@@ -135,6 +176,18 @@ class _GlobalChatbotOverlayState extends State<GlobalChatbotOverlay> {
               currentRoute: currentPath,
               isOpen: _isChatOpen,
               onToggle: _handleToggle,
+              onDragDelta: (delta) => _handleDrag(
+                delta,
+                screenSize: screenSize,
+                widgetWidth: widgetWidth,
+                widgetHeight: widgetHeight,
+                baseRight: defaultRight,
+                baseBottom: defaultBottom,
+              ),
+              onResetPosition: () => setState(() {
+                _customRight = null;
+                _customBottom = null;
+              }),
             ),
           ),
       ],
