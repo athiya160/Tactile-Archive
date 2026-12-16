@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../../core/data/mock_catalog_datasource.dart';
 import '../../../../core/design_system/design_system.dart';
 import '../../../../core/services/api_service.dart';
 import '../../../../core/widgets/tactile_footer.dart';
@@ -312,6 +313,40 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
         }
       }
 
+      if (reset && newBooks.isEmpty) {
+        final (minP, maxP) = _getActivePriceRange();
+        final mockFiltered = MockCatalogDataSource.queryBooks(
+          category:
+              (_selectedCategory != 'All' &&
+                  _selectedCategory != 'All Academic')
+              ? _selectedCategory
+              : null,
+          searchQuery: _searchQuery.isNotEmpty ? _searchQuery : null,
+          listingType: _selectedListingType != 'All'
+              ? _selectedListingType
+              : null,
+          minPrice: minP,
+          maxPrice: maxP,
+          sortBy: _sortBy,
+          persona: _exploreAll ? null : _activePersona,
+          exploreAll: _exploreAll,
+        );
+        final mockMaps = mockFiltered
+            .map(MockCatalogDataSource.toApiJson)
+            .toList();
+        if (mounted) {
+          setState(() {
+            _books = mockMaps;
+            _totalCount = mockMaps.length;
+            _hasMore = false;
+            _isLoadingCatalog = false;
+            _isLoadingMore = false;
+            _catalogError = null;
+          });
+        }
+        return;
+      }
+
       final total = res['total'] as int? ?? newBooks.length;
       final hasMore = res['has_more'] as bool? ?? false;
 
@@ -330,6 +365,36 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
         });
       }
     } catch (e) {
+      if (reset) {
+        final (minP, maxP) = _getActivePriceRange();
+        final mockMaps = MockCatalogDataSource.queryBooks(
+          category:
+              (_selectedCategory != 'All' &&
+                  _selectedCategory != 'All Academic')
+              ? _selectedCategory
+              : null,
+          searchQuery: _searchQuery.isNotEmpty ? _searchQuery : null,
+          listingType: _selectedListingType != 'All'
+              ? _selectedListingType
+              : null,
+          minPrice: minP,
+          maxPrice: maxP,
+          sortBy: _sortBy,
+          persona: _exploreAll ? null : _activePersona,
+          exploreAll: _exploreAll,
+        ).map(MockCatalogDataSource.toApiJson).toList();
+        if (mounted) {
+          setState(() {
+            _books = mockMaps;
+            _totalCount = mockMaps.length;
+            _hasMore = false;
+            _isLoadingCatalog = false;
+            _isLoadingMore = false;
+            _catalogError = null;
+          });
+        }
+        return;
+      }
       if (mounted) {
         setState(() {
           _isLoadingCatalog = false;
@@ -1112,12 +1177,13 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
               itemCount: _books.length,
               itemBuilder: (context, index) {
                 final b = _books[index];
-                final id = int.tryParse(b['id']?.toString() ?? '0') ?? 0;
+                final rawId = b['id']?.toString() ?? '0';
+                final id = int.tryParse(rawId) ?? 0;
                 final price =
                     double.tryParse(b['price']?.toString() ?? '0.0') ?? 0.0;
                 final rating =
                     double.tryParse(b['rating']?.toString() ?? '0.0') ?? 0.0;
-                final isFav = _favoriteBookIds.contains(id);
+                final isFav = id > 0 && _favoriteBookIds.contains(id);
 
                 final availability = _resolveAvailabilityLabel(b);
 
@@ -1135,8 +1201,10 @@ class _BrowseBooksPageState extends State<BrowseBooksPage> {
                   rating: rating > 0 ? rating : null,
                   reviewCount: b['totalReviews'] as int? ?? 0,
                   isFavorite: isFav,
-                  onTap: () => context.go('/book/$id'),
-                  onFavoriteToggle: () => _toggleFavorite(id),
+                  onTap: () => context.go('/book/$rawId'),
+                  onFavoriteToggle: () {
+                    if (id > 0) _toggleFavorite(id);
+                  },
                 );
               },
             ),

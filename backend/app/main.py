@@ -249,3 +249,9 @@ else:
         "[DATABASE] Production environment detected. Automatic Base.metadata.create_all() skipped. "
         "Schema management requires explicit Alembic migration (alembic upgrade head)."
     )
+
+if current_env != "test":
+    @app.on_event("startup")
+    def _seed_empty_catalog_on_startup():
+        from app.core.seed_catalog import ensure_catalog_seeded
+        ensure_catalog_seeded()

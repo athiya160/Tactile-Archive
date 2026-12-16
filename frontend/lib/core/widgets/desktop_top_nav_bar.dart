@@ -164,6 +164,10 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
   @override
   Widget build(BuildContext context) {
     final location = GoRouterState.of(context).uri.path;
+    final barWidth = MediaQuery.of(context).size.width;
+    final isCompactDesktop = barWidth < 1260;
+    final navGap = isCompactDesktop ? 12.0 : 16.0;
+    final navFontSize = isCompactDesktop ? 13.5 : 14.5;
 
     return Container(
       color: Colors.white,
@@ -186,7 +190,9 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
               maxWidth: 1400, // Updated max width
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28),
+              padding: EdgeInsets.symmetric(
+                horizontal: isCompactDesktop ? 16 : 24,
+              ),
               child: SizedBox(
                 height: 84,
                 child: Row(
@@ -201,16 +207,16 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                       child: Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const FaIcon(
+                          FaIcon(
                             FontAwesomeIcons.bookOpen,
                             color: AppColors.tertiary,
-                            size: 20,
+                            size: isCompactDesktop ? 18 : 20,
                           ),
-                          const SizedBox(width: 10),
+                          const SizedBox(width: 8),
                           Text(
                             'The Tactile Archive',
                             style: GoogleFonts.playfairDisplay(
-                              fontSize: 21,
+                              fontSize: isCompactDesktop ? 18 : 20,
                               fontWeight: FontWeight.w800,
                               color: AppColors.primary,
                               letterSpacing: -0.5,
@@ -219,9 +225,9 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                         ],
                       ),
                     ),
-                    const SizedBox(width: 28),
+                    SizedBox(width: isCompactDesktop ? 16 : 24),
 
-                    // CENTER NAV LINKS (Consistent Marketplace Navigation)
+                    // CENTER NAV LINKS (All options scale cleanly to fit without clipping)
                     Expanded(
                       child: ListenableBuilder(
                         listenable: Listenable.merge([
@@ -234,73 +240,86 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                         builder: (context, _) {
                           final isAuth = ApiService.isLoggedIn;
 
-                          return SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              mainAxisAlignment: MainAxisAlignment.start,
-                              children: [
-                                _NavLink(
-                                  label: 'Home',
-                                  isActive:
-                                      location == '/' || location == '/home',
-                                  onTap: () => context.go('/'),
-                                ),
-                                const SizedBox(width: 18),
-                                _NavLink(
-                                  label: 'Browse',
-                                  isActive: location == '/browse',
-                                  onTap: () => context.go('/browse'),
-                                ),
-                                const SizedBox(width: 18),
-                                _NavLink(
-                                  label: 'Categories',
-                                  isActive: location == '/categories',
-                                  onTap: () => context.go('/categories'),
-                                ),
-                                const SizedBox(width: 18),
-                                _NavLink(
-                                  label: 'Exchange Hubs',
-                                  isActive: location == '/exchange-map',
-                                  onTap: () => context.go('/exchange-map'),
-                                ),
-                                const SizedBox(width: 18),
-                                _NavLink(
-                                  label: 'About Us',
-                                  isActive: location == '/about',
-                                  onTap: () => context.go('/about'),
-                                ),
-                                const SizedBox(width: 18),
-                                _NavLink(
-                                  label: 'Contact',
-                                  isActive: location == '/contact',
-                                  onTap: () => context.go('/contact'),
-                                ),
-                                if (isAuth && ApiService.isProvider) ...[
-                                  const SizedBox(width: 18),
+                          return Align(
+                            alignment: Alignment.centerLeft,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                mainAxisAlignment: MainAxisAlignment.start,
+                                children: [
                                   _NavLink(
-                                    label: 'Manage Store',
+                                    label: 'Home',
+                                    fontSize: navFontSize,
                                     isActive:
-                                        location == '/provider' ||
-                                        location == '/lender' ||
-                                        location.startsWith('/sell'),
-                                    onTap: () => context.go('/provider'),
+                                        location == '/' || location == '/home',
+                                    onTap: () => context.go('/'),
                                   ),
-                                ],
-                                if (isAuth && ApiService.isAdmin) ...[
-                                  const SizedBox(width: 18),
+                                  SizedBox(width: navGap),
                                   _NavLink(
-                                    label: 'Admin Hub',
-                                    isActive: location.startsWith('/admin'),
-                                    onTap: () => context.go('/admin'),
+                                    label: 'Browse',
+                                    fontSize: navFontSize,
+                                    isActive: location == '/browse',
+                                    onTap: () => context.go('/browse'),
                                   ),
+                                  SizedBox(width: navGap),
+                                  _NavLink(
+                                    label: 'Categories',
+                                    fontSize: navFontSize,
+                                    isActive: location == '/categories',
+                                    onTap: () => context.go('/categories'),
+                                  ),
+                                  SizedBox(width: navGap),
+                                  _NavLink(
+                                    label: 'Exchange Hubs',
+                                    fontSize: navFontSize,
+                                    isActive: location == '/exchange-map',
+                                    onTap: () => context.go('/exchange-map'),
+                                  ),
+                                  SizedBox(width: navGap),
+                                  _NavLink(
+                                    label: 'About Us',
+                                    fontSize: navFontSize,
+                                    isActive: location == '/about',
+                                    onTap: () => context.go('/about'),
+                                  ),
+                                  SizedBox(width: navGap),
+                                  _NavLink(
+                                    label: 'Contact',
+                                    fontSize: navFontSize,
+                                    isActive: location == '/contact',
+                                    onTap: () => context.go('/contact'),
+                                  ),
+                                  if (isAuth && ApiService.isProvider) ...[
+                                    SizedBox(width: navGap),
+                                    _NavLink(
+                                      label: 'Manage Store',
+                                      fontSize: navFontSize,
+                                      isActive:
+                                          location == '/provider' ||
+                                          location == '/lender' ||
+                                          location.startsWith('/sell'),
+                                      onTap: () => context.go('/provider'),
+                                    ),
+                                  ],
+                                  if (isAuth && ApiService.isAdmin) ...[
+                                    SizedBox(width: navGap),
+                                    _NavLink(
+                                      label: 'Admin Hub',
+                                      fontSize: navFontSize,
+                                      isActive: location.startsWith('/admin'),
+                                      onTap: () => context.go('/admin'),
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                           );
                         },
                       ),
                     ),
-                    const SizedBox(width: 20),
+                    SizedBox(width: isCompactDesktop ? 12 : 18),
 
                     // RIGHT SIDE: SEARCH & NAV ICONS
                     Row(
@@ -313,8 +332,8 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                             duration: const Duration(milliseconds: 300),
                             curve: Curves.easeOutCubic,
                             width: _searchFocusNode.hasFocus
-                                ? 280
-                                : 180, // Reduced width to prevent overflow
+                                ? (isCompactDesktop ? 190 : 240)
+                                : (isCompactDesktop ? 136 : 168),
                             height: 40,
                             decoration: BoxDecoration(
                               color: _searchFocusNode.hasFocus
@@ -407,14 +426,14 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                             ),
                           ),
                         ),
-                        const SizedBox(width: 24),
+                        SizedBox(width: isCompactDesktop ? 12 : 18),
 
                         _IconBtn(
                           icon: FontAwesomeIcons.heart,
                           tooltip: 'Saved Books',
                           onTap: () => context.go('/favorites'),
                         ),
-                        const SizedBox(width: 20),
+                        SizedBox(width: isCompactDesktop ? 10 : 14),
                         ValueListenableBuilder<bool>(
                           valueListenable: ApiService.authState,
                           builder: (context, isLoggedIn, _) {
@@ -437,7 +456,7 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                             );
                           },
                         ),
-                        const SizedBox(width: 24),
+                        SizedBox(width: isCompactDesktop ? 12 : 18),
 
                         // AUTH BUTTON / AVATAR
                         ValueListenableBuilder<bool>(
@@ -476,12 +495,19 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
                                         ),
                                       ),
                                       const SizedBox(width: 8),
-                                      Text(
-                                        ApiService.userName ?? 'User',
-                                        style: GoogleFonts.inter(
-                                          fontWeight: FontWeight.w600,
-                                          color: AppColors.primary,
-                                          fontSize: 14,
+                                      ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 105,
+                                        ),
+                                        child: Text(
+                                          ApiService.userName ?? 'User',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.inter(
+                                            fontWeight: FontWeight.w600,
+                                            color: AppColors.primary,
+                                            fontSize: 14,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 4),
@@ -562,11 +588,13 @@ class _DesktopTopNavBarState extends State<DesktopTopNavBar> {
 
 class _NavLink extends StatefulWidget {
   final String label;
+  final double fontSize;
   final bool isActive;
   final VoidCallback onTap;
 
   const _NavLink({
     required this.label,
+    this.fontSize = 14.5,
     required this.isActive,
     required this.onTap,
   });
@@ -595,7 +623,7 @@ class _NavLinkState extends State<_NavLink> {
               Text(
                 widget.label,
                 style: GoogleFonts.inter(
-                  fontSize: 15,
+                  fontSize: widget.fontSize,
                   fontWeight: widget.isActive
                       ? FontWeight.w700
                       : FontWeight.w600,

@@ -5,6 +5,7 @@ import '../../../home/data/models/book_model.dart';
 import '../../../home/domain/entities/book.dart';
 import '../../domain/repositories/book_repository.dart';
 import '../../../../core/data/favorites_data_source.dart';
+import '../../../../core/data/mock_catalog_datasource.dart';
 
 class RemoteBookRepository implements BookRepository {
   final ApiClient apiClient;
@@ -20,10 +21,30 @@ class RemoteBookRepository implements BookRepository {
         final book = BookModel.fromJson(response);
         return Result.success(book);
       }
-      return Result.failure(const ServerFailure('Book listing not found or unavailable.'));
+      final fallback = MockCatalogDataSource.findById(id);
+      if (fallback != null) {
+        return Result.success(
+          fallback.copyWith(isFavorite: favoritesDataSource.isFavorite(id)),
+        );
+      }
+      return Result.failure(
+        const ServerFailure('Book listing not found or unavailable.'),
+      );
     } on Failure catch (error) {
+      final fallback = MockCatalogDataSource.findById(id);
+      if (fallback != null) {
+        return Result.success(
+          fallback.copyWith(isFavorite: favoritesDataSource.isFavorite(id)),
+        );
+      }
       return Result.failure(error);
     } catch (e) {
+      final fallback = MockCatalogDataSource.findById(id);
+      if (fallback != null) {
+        return Result.success(
+          fallback.copyWith(isFavorite: favoritesDataSource.isFavorite(id)),
+        );
+      }
       return Result.failure(ServerFailure('Unable to load listing: $e'));
     }
   }
@@ -42,7 +63,9 @@ class RemoteBookRepository implements BookRepository {
         }
         return Result.success(isFavorite);
       }
-      return Result.failure(const ServerFailure('Unexpected response updating favorites.'));
+      return Result.failure(
+        const ServerFailure('Unexpected response updating favorites.'),
+      );
     } on Failure catch (error) {
       return Result.failure(error);
     } catch (e) {
@@ -66,7 +89,11 @@ class RemoteBookRepository implements BookRepository {
   }
 
   @override
-  Future<Result<void>> borrowBook(String id, int durationDays, {String? message}) async {
+  Future<Result<void>> borrowBook(
+    String id,
+    int durationDays, {
+    String? message,
+  }) async {
     try {
       await apiClient.postJson(
         '/orders/borrow',

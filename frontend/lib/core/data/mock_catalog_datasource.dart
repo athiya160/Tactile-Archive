@@ -528,4 +528,132 @@ class MockCatalogDataSource {
       totalReviews: 210,
     ),
   ];
+
+  /// Distinct curated catalog entries (excluding legacy numeric ID aliases).
+  static List<Book> get uniqueBooks =>
+      books.where((b) => int.tryParse(b.id) == null).toList();
+
+  /// Looks up a mock book by slug ID or 1-based numeric string ID.
+  static Book? findById(String id) {
+    final clean = id.trim();
+    for (final b in books) {
+      if (b.id == clean) return b;
+    }
+    final numId = int.tryParse(clean);
+    final distinct = uniqueBooks;
+    if (numId != null && numId >= 1 && numId <= distinct.length) {
+      return distinct[numId - 1];
+    }
+    return null;
+  }
+
+  /// Queries curated mock books using optional category, search, persona,
+  /// listing type, price range, and sort filters.
+  static List<Book> queryBooks({
+    String? category,
+    String? searchQuery,
+    String? sortBy,
+    String? listingType,
+    double? minPrice,
+    double? maxPrice,
+    String? persona,
+    bool exploreAll = false,
+  }) {
+    Iterable<Book> result = uniqueBooks;
+
+    if (!exploreAll &&
+        persona != null &&
+        persona.trim().toLowerCase() == 'student') {
+      final academic = result.where((b) {
+        final cats = [
+          b.category,
+          ...b.categories,
+        ].map((e) => e.toLowerCase()).toList();
+        return cats.any(
+              (c) =>
+                  c.contains('textbook') ||
+                  c.contains('academic') ||
+                  c.contains('technology') ||
+                  c.contains('philosophy') ||
+                  c.contains('non-fiction'),
+            ) ||
+            b.title.toLowerCase().contains('calculus');
+      }).toList();
+      if (academic.isNotEmpty) {
+        result = academic;
+      }
+    }
+
+    if (category != null &&
+        category.trim().isNotEmpty &&
+        category.trim().toLowerCase() != 'all' &&
+        category.trim().toLowerCase() != 'all books' &&
+        category.trim().toLowerCase() != 'all academic') {
+      final catLower = category.trim().toLowerCase();
+      result = result.where(
+        (b) =>
+            b.category.toLowerCase().contains(catLower) ||
+            b.categories.any((c) => c.toLowerCase().contains(catLower)),
+      );
+    }
+
+    if (listingType != null &&
+        listingType.trim().isNotEmpty &&
+        listingType != 'All') {
+      result = result.where((b) => b.listingType.name == listingType);
+    }
+
+    if (minPrice != null) {
+      result = result.where((b) => b.price >= minPrice);
+    }
+    if (maxPrice != null) {
+      result = result.where((b) => b.price <= maxPrice);
+    }
+
+    if (searchQuery != null && searchQuery.trim().isNotEmpty) {
+      final q = searchQuery.trim().toLowerCase();
+      result = result.where(
+        (b) =>
+            b.title.toLowerCase().contains(q) ||
+            b.author.toLowerCase().contains(q) ||
+            b.category.toLowerCase().contains(q) ||
+            b.categories.any((c) => c.toLowerCase().contains(q)) ||
+            b.description.toLowerCase().contains(q),
+      );
+    }
+
+    final list = result.toList();
+    if (sortBy == 'price_asc') {
+      list.sort((a, b) => a.price.compareTo(b.price));
+    } else if (sortBy == 'price_desc') {
+      list.sort((a, b) => b.price.compareTo(a.price));
+    } else if (sortBy == 'rating') {
+      list.sort((a, b) => b.rating.compareTo(a.rating));
+    }
+    return list;
+  }
+
+  /// Maps a [Book] entity to the API map structure expected by BrowseBooksPage.
+  static Map<String, dynamic> toApiJson(Book b) {
+    return {
+      'id': b.id,
+      'title': b.title,
+      'author': b.author,
+      'price': b.price,
+      'cover_url': b.coverUrl,
+      'image_url': b.coverUrl,
+      'category': b.category,
+      'rating': b.rating,
+      'listing_type': b.listingType.name,
+      'edition': b.edition,
+      'pages': b.pages,
+      'condition': 'Very Good',
+      'condition_verification': b.conditionVerification,
+      'description': b.description,
+      'publisher': b.publisher,
+      'language': b.language,
+      'totalReviews': b.totalReviews,
+      'is_verified': true,
+    };
+  }
 }

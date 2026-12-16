@@ -177,8 +177,34 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
   final ToggleFavorite toggleFavorite;
   final WatchFavoriteIds watchFavoriteIds;
   StreamSubscription? _favoritesSubscription;
+  bool _usingMockCatalog = false;
 
-  static final List<Book> _defaultMockBooks = MockCatalogDataSource.books;
+  static final List<Book> _defaultMockBooks = MockCatalogDataSource.uniqueBooks;
+
+  List<Book> _resolveCatalogOrFallback(
+    dynamic result, {
+    String? category,
+    String? searchQuery,
+    String? sortBy,
+    String? persona,
+    bool exploreAll = false,
+  }) {
+    final remoteBooks = (result.isSuccess && result.data != null)
+        ? result.data! as List<Book>
+        : <Book>[];
+    final useFallback =
+        !result.isSuccess || (remoteBooks.isEmpty && _usingMockCatalog);
+    if (!useFallback) {
+      return remoteBooks;
+    }
+    return MockCatalogDataSource.queryBooks(
+      category: category,
+      searchQuery: searchQuery,
+      sortBy: sortBy,
+      persona: persona,
+      exploreAll: exploreAll,
+    );
+  }
 
   static final List<String> _defaultMockCategories =
       MockCatalogDataSource.categories;
@@ -291,9 +317,21 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         ? categoriesResult.data as List<String>
         : _defaultMockCategories;
 
-    final catalog = (catalogResult.isSuccess && catalogResult.data != null)
+    final remoteCatalog =
+        (catalogResult.isSuccess && catalogResult.data != null)
         ? catalogResult.data as List<Book>
-        : (hasSearch ? <Book>[] : _defaultMockBooks);
+        : <Book>[];
+
+    _usingMockCatalog = remoteCatalog.isEmpty;
+
+    final catalog = !_usingMockCatalog
+        ? remoteCatalog
+        : MockCatalogDataSource.queryBooks(
+            category: initialCategory,
+            searchQuery: hasSearch ? event.initialSearchQuery : null,
+            persona: event.persona,
+            exploreAll: event.exploreAll,
+          );
 
     List<Book> newArrivals;
     if (newestResult != null &&
@@ -384,9 +422,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         ),
       );
 
-      final books = (result.isSuccess && result.data != null)
-          ? result.data!
-          : <Book>[];
+      final books = _resolveCatalogOrFallback(
+        result,
+        category: event.category,
+        searchQuery: currentState.searchQuery,
+        sortBy: currentState.sortBy,
+        persona: currentState.persona,
+        exploreAll: currentState.exploreAll,
+      );
 
       emit(
         currentState.copyWith(
@@ -415,9 +458,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         ),
       );
 
-      final books = (result.isSuccess && result.data != null)
-          ? result.data!
-          : <Book>[];
+      final books = _resolveCatalogOrFallback(
+        result,
+        category: currentState.selectedCategory,
+        searchQuery: event.query,
+        sortBy: currentState.sortBy,
+        persona: currentState.persona,
+        exploreAll: currentState.exploreAll,
+      );
 
       emit(
         currentState.copyWith(
@@ -446,9 +494,14 @@ class HomeBloc extends Bloc<HomeEvent, HomeState> {
         ),
       );
 
-      final books = (result.isSuccess && result.data != null)
-          ? result.data!
-          : <Book>[];
+      final books = _resolveCatalogOrFallback(
+        result,
+        category: currentState.selectedCategory,
+        searchQuery: currentState.searchQuery,
+        sortBy: event.sortBy,
+        persona: currentState.persona,
+        exploreAll: currentState.exploreAll,
+      );
 
       emit(
         currentState.copyWith(

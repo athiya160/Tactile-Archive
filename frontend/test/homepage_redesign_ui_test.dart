@@ -345,8 +345,8 @@ void main() {
           findsOneWidget,
         );
         expect(find.byType(HeroEditorialImage), findsOneWidget);
-        expect(find.text('Discover your next read'), findsOneWidget);
-        expect(find.text('FEATURED ARCHIVE SHELF'), findsOneWidget);
+        expect(find.text('Discover your next read'), findsNothing);
+        expect(find.text('FEATURED ARCHIVE SHELF'), findsNothing);
         expect(find.text('Rent, borrow or buy'), findsOneWidget);
         expect(find.text('Connect with local book lovers'), findsOneWidget);
         expect(find.text('Get Started'), findsOneWidget);

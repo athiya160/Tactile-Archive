@@ -499,6 +499,18 @@ void main() {
         await ApiService.loadToken();
         await tester.pump();
         expect(find.text('Manage Store'), findsOneWidget);
+
+        // Compact desktop (1024px) fits all nav options cleanly without overflow
+        await tester.binding.setSurfaceSize(const Size(1024, 800));
+        await tester.pump();
+        expect(find.text('Home'), findsOneWidget);
+        expect(find.text('Browse'), findsOneWidget);
+        expect(find.text('Categories'), findsOneWidget);
+        expect(find.text('Exchange Hubs'), findsOneWidget);
+        expect(find.text('About Us'), findsOneWidget);
+        expect(find.text('Contact'), findsOneWidget);
+        expect(find.text('Manage Store'), findsOneWidget);
+        expect(tester.takeException(), isNull);
       },
     );
 

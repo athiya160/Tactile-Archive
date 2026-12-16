@@ -28,12 +28,8 @@ class HomeHeroSection extends StatefulWidget {
   State<HomeHeroSection> createState() => _HomeHeroSectionState();
 }
 
-class _HomeHeroSectionState extends State<HomeHeroSection>
-    with SingleTickerProviderStateMixin {
+class _HomeHeroSectionState extends State<HomeHeroSection> {
   final TextEditingController _heroSearchController = TextEditingController();
-  late final AnimationController _ambientController;
-  late final Animation<double> _floatAnimation;
-  bool _ambientStarted = false;
 
   static const _quickTags = [
     'Academic Textbooks',
@@ -44,62 +40,8 @@ class _HomeHeroSectionState extends State<HomeHeroSection>
     'Rare Finds',
   ];
 
-  static const _fallbackCovers = [
-    {
-      'title': 'The Architect of Forgotten Dreams',
-      'author': 'Julian Thorne',
-      'cover': 'assets/books/hero_architect.jpg',
-      'tag': 'Featured',
-    },
-    {
-      'title': 'Window into Dawn',
-      'author': 'Sarah Penrose',
-      'cover': 'assets/books/window_into_dawn.jpg',
-      'tag': 'Borrow',
-    },
-    {
-      'title': 'Synthesis: The AI Era',
-      'author': 'D. Sterling',
-      'cover': 'assets/books/synthesis_ai_era.jpg',
-      'tag': 'Buy / Rent',
-    },
-  ];
-
-  bool get _isWidgetTest =>
-      WidgetsBinding.instance.runtimeType.toString().contains('Test');
-
-  @override
-  void initState() {
-    super.initState();
-    _ambientController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 3600),
-    );
-    _floatAnimation = CurvedAnimation(
-      parent: _ambientController,
-      curve: Curves.easeInOutSine,
-    );
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final reduceMotion =
-        MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    if (reduceMotion || _isWidgetTest) {
-      if (_ambientController.isAnimating) {
-        _ambientController.stop();
-      }
-      _ambientStarted = false;
-    } else if (!_ambientStarted) {
-      _ambientStarted = true;
-      _ambientController.repeat(reverse: true);
-    }
-  }
-
   @override
   void dispose() {
-    _ambientController.dispose();
     _heroSearchController.dispose();
     super.dispose();
   }
@@ -229,23 +171,7 @@ class _HomeHeroSectionState extends State<HomeHeroSection>
                             ),
                           ),
                           const SizedBox(width: 32),
-                          Expanded(
-                            flex: 5,
-                            child: Align(
-                              alignment: Alignment.bottomRight,
-                              child: _EntranceMotion(
-                                reduceMotion: reduceMotion,
-                                offsetY: 22,
-                                durationMs: 560,
-                                child: _buildEditorialBookShowcase(
-                                  context,
-                                  isDesktop,
-                                  isMobile,
-                                  reduceMotion,
-                                ),
-                              ),
-                            ),
-                          ),
+                          const Expanded(flex: 5, child: SizedBox.shrink()),
                         ],
                       )
                     : Column(
@@ -267,12 +193,7 @@ class _HomeHeroSectionState extends State<HomeHeroSection>
                             reduceMotion: reduceMotion,
                             offsetY: 16,
                             durationMs: 500,
-                            child: _buildEditorialBookShowcase(
-                              context,
-                              isDesktop,
-                              isMobile,
-                              reduceMotion,
-                            ),
+                            child: _buildEditorialBookShowcase(context),
                           ),
                         ],
                       ),
@@ -704,221 +625,44 @@ class _HomeHeroSectionState extends State<HomeHeroSection>
     );
   }
 
-  Widget _buildEditorialBookShowcase(
-    BuildContext context,
-    bool isDesktop,
-    bool isMobile,
-    bool reduceMotion,
-  ) {
-    final liveBooks = widget.showcaseBooks.take(3).toList();
-
-    Widget buildClothTile(int index) {
-      if (liveBooks.isNotEmpty) {
-        final b = liveBooks[index];
-        return _HeroBookPreviewTile(
-          title: b.title,
-          author: b.author,
-          coverUrl: b.coverUrl,
-          tag: b.listingType == ListingType.forRent
-              ? 'Rent'
-              : (b.price <= 0 ? 'Borrow' : 'Buy'),
-          priceLabel: b.price <= 0
-              ? 'Free Borrow'
-              : '₹${b.price.toStringAsFixed(0)}',
-          variantIndex: index,
-          reduceMotion: reduceMotion,
-          onTap: () => context.go('/book/${b.id}'),
-        );
-      }
-      final fallback = _fallbackCovers[index];
-      return _HeroBookPreviewTile(
-        title: fallback['title']!,
-        author: fallback['author']!,
-        coverUrl: fallback['cover']!,
-        tag: fallback['tag']!,
-        priceLabel: fallback['tag']!,
-        variantIndex: index,
-        reduceMotion: reduceMotion,
-        onTap: widget.onExplorePressed,
-      );
-    }
-
-    final tileCount = liveBooks.isNotEmpty
-        ? liveBooks.length
-        : _fallbackCovers.length;
-
-    final spotlightCard = Container(
-      constraints: BoxConstraints(maxWidth: isDesktop ? 390 : double.infinity),
-      padding: EdgeInsets.all(isDesktop ? 16 : 14),
-      decoration: BoxDecoration(
-        color: DSColors.paperWhite.withValues(alpha: isDesktop ? 0.92 : 0.98),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: DSColors.antiqueGold.withValues(alpha: 0.35),
-          width: 1.1,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: DSColors.deepForestGreen.withValues(alpha: 0.14),
-            blurRadius: 28,
-            offset: const Offset(0, 12),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
-            children: [
-              // Circular forest-green seal inspired by PageStory badge
-              Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: DSColors.deepForestGreen,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: DSColors.antiqueGold, width: 1.2),
-                ),
-                child: const Icon(
-                  Icons.auto_stories_rounded,
-                  size: 16,
-                  color: DSColors.antiqueGold,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'FEATURED ARCHIVE SHELF',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.inter(
-                        fontSize: 9.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 1.0,
-                        color: DSColors.deepForestGreen,
-                      ),
-                    ),
-                    const SizedBox(height: 1),
-                    Text(
-                      'Discover your next read',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.playfairDisplay(
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.w700,
-                        color: DSColors.charcoal,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: 6),
-              InkWell(
-                onTap: widget.onExplorePressed,
-                borderRadius: BorderRadius.circular(6),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 6,
-                    vertical: 3,
-                  ),
-                  child: Text(
-                    'See all →',
-                    style: GoogleFonts.inter(
-                      fontSize: 11.5,
-                      fontWeight: FontWeight.w700,
-                      color: DSColors.deepForestGreen,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Clothbound hardcover editions inspired by PageStory aesthetic
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              for (int i = 0; i < tileCount; i++) ...[
-                Expanded(
-                  child: AnimatedBuilder(
-                    animation: _floatAnimation,
-                    builder: (context, child) {
-                      final phase = i == 1 ? -1.0 : 1.0;
-                      final dy = reduceMotion
-                          ? 0.0
-                          : phase * 2.0 * (_floatAnimation.value - 0.5);
-                      return Transform.translate(
-                        offset: Offset(0, dy),
-                        child: child,
-                      );
-                    },
-                    child: buildClothTile(i),
-                  ),
-                ),
-                if (i < tileCount - 1) const SizedBox(width: 8),
-              ],
-            ],
-          ),
-        ],
-      ),
-    );
-
-    if (isDesktop) {
-      return spotlightCard;
-    }
-
-    // Mobile & Tablet: warm framed library photo + clothbound shelf card
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+  Widget _buildEditorialBookShowcase(BuildContext context) {
+    // Mobile & Tablet: clean framed library photo without overlay shelf box
+    return Stack(
       children: [
-        Stack(
-          children: [
-            const HeroEditorialImage(),
-            Positioned(
-              left: 12,
-              bottom: 12,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 6,
-                ),
-                decoration: BoxDecoration(
-                  color: DSColors.paperWhite.withValues(alpha: 0.94),
-                  borderRadius: BorderRadius.circular(999),
-                  border: Border.all(
-                    color: DSColors.antiqueGold.withValues(alpha: 0.5),
-                  ),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const Icon(
-                      Icons.auto_awesome_rounded,
-                      size: 13,
-                      color: DSColors.antiqueGold,
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      'Curated Print Marketplace',
-                      style: GoogleFonts.inter(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w700,
-                        color: DSColors.deepForestGreen,
-                      ),
-                    ),
-                  ],
-                ),
+        const HeroEditorialImage(),
+        Positioned(
+          left: 12,
+          bottom: 12,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: DSColors.paperWhite.withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(
+                color: DSColors.antiqueGold.withValues(alpha: 0.5),
               ),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.auto_awesome_rounded,
+                  size: 13,
+                  color: DSColors.antiqueGold,
+                ),
+                const SizedBox(width: 6),
+                Text(
+                  'Curated Print Marketplace',
+                  style: GoogleFonts.inter(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: DSColors.deepForestGreen,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
-        const SizedBox(height: 14),
-        spotlightCard,
       ],
     );
   }
@@ -1035,166 +779,6 @@ class _EntranceMotion extends StatelessWidget {
         );
       },
       child: child,
-    );
-  }
-}
-
-class _HeroBookPreviewTile extends StatefulWidget {
-  final String title;
-  final String author;
-  final String coverUrl;
-  final String tag;
-  final String priceLabel;
-  final int variantIndex;
-  final bool reduceMotion;
-  final VoidCallback onTap;
-
-  const _HeroBookPreviewTile({
-    required this.title,
-    required this.author,
-    required this.coverUrl,
-    required this.tag,
-    required this.priceLabel,
-    this.variantIndex = 0,
-    required this.reduceMotion,
-    required this.onTap,
-  });
-
-  @override
-  State<_HeroBookPreviewTile> createState() => _HeroBookPreviewTileState();
-}
-
-class _HeroBookPreviewTileState extends State<_HeroBookPreviewTile> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    // Editorial clothbound palette inspired by PageStory hardcover editions
-    const bgColors = [
-      DSColors.deepForestGreen,
-      Color(0xFFEBE2D1),
-      Color(0xFF283A33),
-    ];
-    const textColors = [
-      Color(0xFFF9F4E8),
-      DSColors.deepForestGreen,
-      Color(0xFFF3ECE0),
-    ];
-    const borderColors = [
-      DSColors.antiqueGold,
-      DSColors.deepForestGreen,
-      DSColors.antiqueGold,
-    ];
-
-    final bg = bgColors[widget.variantIndex % bgColors.length];
-    final fg = textColors[widget.variantIndex % textColors.length];
-    final accent = borderColors[widget.variantIndex % borderColors.length];
-
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hovered = true),
-      onExit: (_) => setState(() => _hovered = false),
-      child: InkWell(
-        onTap: widget.onTap,
-        borderRadius: BorderRadius.circular(10),
-        child: AnimatedContainer(
-          duration: Duration(milliseconds: widget.reduceMotion ? 0 : 180),
-          curve: Curves.easeOutCubic,
-          transform: !widget.reduceMotion && _hovered
-              ? Matrix4.translationValues(0, -4, 0)
-              : Matrix4.identity(),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              AspectRatio(
-                aspectRatio: 3 / 4,
-                child: Container(
-                  padding: const EdgeInsets.all(7),
-                  decoration: BoxDecoration(
-                    color: bg,
-                    borderRadius: BorderRadius.circular(8),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.14),
-                        blurRadius: 8,
-                        offset: const Offset(2, 4),
-                      ),
-                    ],
-                  ),
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(4),
-                      border: Border.all(
-                        color: accent.withValues(alpha: 0.55),
-                        width: 0.8,
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 5,
-                            vertical: 2,
-                          ),
-                          decoration: BoxDecoration(
-                            color: accent.withValues(alpha: 0.2),
-                            borderRadius: BorderRadius.circular(4),
-                          ),
-                          child: Text(
-                            widget.tag.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.inter(
-                              fontSize: 7.5,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.6,
-                              color: fg,
-                            ),
-                          ),
-                        ),
-                        Text(
-                          widget.title,
-                          maxLines: 3,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.playfairDisplay(
-                            fontSize: 10.5,
-                            height: 1.15,
-                            fontWeight: FontWeight.w700,
-                            color: fg,
-                          ),
-                        ),
-                        Text(
-                          widget.author,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.inter(
-                            fontSize: 8,
-                            color: fg.withValues(alpha: 0.78),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                widget.priceLabel,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: GoogleFonts.inter(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                  color: DSColors.deepForestGreen,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
